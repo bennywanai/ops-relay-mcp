@@ -54,6 +54,8 @@ projects:
         workdir: /srv/shop-api
         runtime: compose
         service: api                   # 可省略 = compose 里的全部服务
+        health_url: http://127.0.0.1:3000/health   # 部署后检查，不通过算失败
+        auto_rollback: true            # 失败时自动退回部署前的提交
       - server: shop-web-2
         env: prod
         workdir: /srv/shop-api
