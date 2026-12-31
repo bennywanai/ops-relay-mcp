@@ -18,7 +18,7 @@
 ```
 
 - **目标服务器零安装**：中转站用 SSH 连过去执行命令，支持跳板机。
-- **凭据不经过 AI**：SSH 私钥和 GitHub 令牌只能在中转站本机用 CLI 录入，AES‑256‑GCM 加密后存库；对话里只出现它们的名字。
+- **凭据不经过 AI**：SSH 私钥和 GitHub 令牌只能在网页后台或中转站本机的命令行录入，AES‑256‑GCM 加密后存库；对话里只出现它们的名字。
 - **在网页后台配好权限，AI 直接操作**：每个 AI 或每个人一个令牌，按项目勾选运行（查看、更新、重启）、文件（增删改查）、数据（增删改查）；改完立即生效，所有调用写审计日志。
 - **两种接入方式**：能带请求头的客户端直接用 Bearer 令牌；只支持 OAuth 的客户端（claude.ai 网页/手机等）走内置的 OAuth 2.1 登录页。
 
@@ -75,9 +75,21 @@ docker compose exec app opsmcp init
 
 不用 Docker 也可以：`npm ci && npm run build`，然后 `MASTER_KEY=… PUBLIC_URL=… node dist/server.js`，前面自己放一个带 HTTPS 的反向代理。需要 Node 22.13 以上，抗量子的 SSH 需要 24.7 以上（Docker 镜像已满足）。默认只监听 `127.0.0.1`，反向代理在别的机器上时设 `HOST=0.0.0.0`，并用防火墙挡住 8787 端口。
 
-## 录入清单
+## 添加服务器和项目
 
-把私钥文件和清单放到 `./secrets/`（已只读挂载到容器的 `/secrets`），照着 [inventory.example.yaml](inventory.example.yaml) 写一份，然后：
+日常操作都可以在[网页后台](#网页后台)完成，不用碰命令行：
+
+1. **服务器 → SSH 密钥**：生成一把新密钥，把页面给出的命令放到目标服务器上执行。也可以粘贴已有的私钥。
+2. **服务器 → 添加服务器**：保存后页面会显示主机指纹，和服务器控制台里看到的核对一致，再点信任。没有核对就使用的话，第一次连接时会自动记住当时的指纹。
+3. **项目 → GitHub 账号**：私有仓库，或者要看提交和 CI 时才需要。
+4. **项目 → 添加项目**，再给它添加部署位置（哪台服务器、哪个目录、怎么运行），点“检查运行状态”确认填对了。
+5. **接入与权限**：给 AI 勾选这个项目的权限。
+
+私钥、口令、密码和 GitHub 令牌加密保存，之后不会再显示，也不会写进操作记录。
+
+### 用命令行批量导入
+
+服务器很多时，可以写一份清单一次导入。把私钥文件和清单放到 `./secrets/`（已只读挂载到容器的 `/secrets`），照着 [inventory.example.yaml](inventory.example.yaml) 写一份，然后：
 
 ```bash
 docker compose exec app opsmcp import /secrets/inventory.yaml
@@ -85,17 +97,7 @@ docker compose exec app opsmcp import /secrets/inventory.yaml
 
 清单按名字新增或更新，可以反复执行。GitHub 令牌通过 `.env` 里的环境变量传入（清单里只写变量名）。导入完成后私钥文件可以从 `./secrets/` 删掉。
 
-也可以单条录入：
-
-```bash
-docker compose exec app opsmcp ssh-key add main --file /secrets/id_ed25519
-```
-
-```bash
-docker compose exec app opsmcp github add personal --token-env GH_TOKEN_PERSONAL
-```
-
-服务器、项目、部署目标这些不含机密的信息，管理员也可以直接在对话里让 AI 用 `admin_upsert_*` 工具维护。
+服务器、项目、部署目标这些不含机密的信息，管理员也可以在对话里让 AI 用 `admin_upsert_*` 工具维护。
 
 ### 部署目标怎么配
 
@@ -131,7 +133,7 @@ auto_rollback: true                        # 默认关闭
 
 在 `.env` 里填 `NOTIFY_WEBHOOK_URL`，部署和回滚结束后会发一条消息。飞书、钉钉、企业微信、Slack、Discord、Telegram 按域名自动识别格式，其它地址会收到 JSON。Telegram 的写法是 `https://api.telegram.org/bot<令牌>/sendMessage?chat_id=<会话ID>`；钉钉机器人的安全设置请选“自定义关键词”，填 `部署` 和 `回滚`。只想收失败消息就设 `NOTIFY_ON=failure`。
 
-## 网页后台：接入与权限
+## 网页后台
 
 查看后台地址，用管理员令牌登录：
 
@@ -227,7 +229,8 @@ FOFA、Shodan、ZoomEye 这类网络测绘平台会不停扫描全网，按页�
 - 这台机器握有全部服务器的 SSH 权限，请当作最高敏感等级对待：限制登录人员、及时打补丁、备份 `ops-data` 卷和 `MASTER_KEY`（两者要分开存放）。
 - 建议给中转站单独生成一把 SSH 密钥，在目标服务器上用专门的部署用户，只给必要的 sudo（如 `systemctl restart 某服务`），不要直接用 root。
 - GitHub 令牌建议用 fine‑grained PAT，只授予需要的仓库的 Contents 只读和 Actions 只读。
-- 首次连接某台服务器时会记录它的主机指纹，之后指纹变化会拒绝连接；服务器重装后由管理员用 `admin_upsert_server` 的 `reset_host_key` 重置。
+- 首次连接某台服务器时会记录它的主机指纹，之后指纹变化会拒绝连接；服务器重装后，管理员在网页后台点“重新核对指纹”。
+- 能登录网页后台就等于能控制全部服务器，管理员令牌要像 root 密码一样保管，只在 HTTPS 下使用后台。
 - 文件和数据的增删改在有权限时直接执行，没有二次确认，删除后无法恢复。请先做好数据库备份，按需要勾选。
 - `deploy` 和 `restart` 需要显式 `confirm=true`，但最终是否执行取决于 AI 客户端和使用者；给成员授权 `deploy` 前请想清楚。
 - 日志和命令输出返回给 AI 之前，会把常见格式的密码、令牌、私钥、连接串打码（`REDACT_OUTPUT=false` 可关闭）。这是按格式匹配的兜底，不保证识别所有写法；数据库里存的部署输出是原文。

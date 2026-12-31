@@ -350,6 +350,17 @@ export class Store {
     );
   }
 
+  deleteSshKey(name: string) {
+    const used = this.get<{ n: number }>('SELECT COUNT(*) AS n FROM servers WHERE ssh_key_id = (SELECT id FROM ssh_keys WHERE name = ?)', name)!.n;
+    if (used > 0) throw new Error(`还有 ${used} 台服务器在用这把密钥，先给它们换一把`);
+    return this.run('DELETE FROM ssh_keys WHERE name = ?', name).changes > 0;
+  }
+
+  deleteGithubAccount(name: string) {
+    const used = this.get<{ n: number }>('SELECT COUNT(*) AS n FROM projects WHERE github_account_id = (SELECT id FROM github_accounts WHERE name = ?)', name)!.n;
+    if (used > 0) throw new Error(`还有 ${used} 个项目在用这个账号，先改掉它们`);
+    return this.run('DELETE FROM github_accounts WHERE name = ?', name).changes > 0;
+  }
   upsertGithubAccount(name: string, token: string, apiBase?: string) {
     this.run(
       `INSERT INTO github_accounts (name, token_enc, api_base, created_at) VALUES (?,?,?,?)
@@ -389,9 +400,10 @@ export class Store {
   }): Server {
     const existing = this.serverByName(input.name);
     let keyId = existing?.ssh_key_id ?? null;
-    if (input.sshKey !== undefined) {
+    if (input.sshKey === '') keyId = null;
+    else if (input.sshKey !== undefined) {
       keyId = this.sshKeyIdByName(input.sshKey) ?? null;
-      if (keyId === null) throw new Error(`SSH 密钥 "${input.sshKey}" 不存在，请先用 CLI 的 ssh-key add 添加`);
+      if (keyId === null) throw new Error(`SSH 密钥 "${input.sshKey}" 不存在，请先在网页后台添加`);
     }
     let jumpId = existing?.jump_server_id ?? null;
     if (input.jump !== undefined) {
@@ -471,7 +483,7 @@ export class Store {
       if (input.githubAccount === null || input.githubAccount === '') accountId = null;
       else {
         accountId = this.githubAccountIdByName(input.githubAccount) ?? null;
-        if (accountId === null) throw new Error(`GitHub 账号 "${input.githubAccount}" 不存在，请先用 CLI 的 github add 添加`);
+        if (accountId === null) throw new Error(`GitHub 账号 "${input.githubAccount}" 不存在，请先在网页后台添加`);
       }
     }
     const repo = (input.repo ?? existing?.repo ?? '').replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, '');
@@ -593,6 +605,9 @@ export class Store {
     return this.all<{ project_name: string; server_id: number; env: string }>(
       'SELECT p.name AS project_name, t.server_id, t.env FROM targets t JOIN projects p ON p.id = t.project_id',
     );
+  }
+  deleteTargetById(id: number) {
+    return this.run('DELETE FROM targets WHERE id = ?', id).changes > 0;
   }
   deleteTarget(project: string, server: string, env: string) {
     return (
