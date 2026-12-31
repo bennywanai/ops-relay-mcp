@@ -55,7 +55,8 @@ projects:
         runtime: compose
         service: api                   # 可省略 = compose 里的全部服务
         health_url: http://127.0.0.1:3000/health   # 部署后检查，不通过算失败
-        auto_rollback: true            # 失败时自动退回部署前的提交
+        deploy_command: docker compose up -d --build api   # 不填就不能部署和回滚
+        restart_command: docker compose restart api        # 不填就不能重启
         db_engine: postgres            # postgres / mysql / sqlite；可省略，也能在网页后台填
         db_command: docker compose exec -T db psql -U app app   # 在 workdir 里执行，不要写密码
       - server: shop-web-2
@@ -63,8 +64,10 @@ projects:
         workdir: /srv/shop-api
         runtime: compose
         service: api
+        deploy_command: docker compose up -d --build api
+        restart_command: docker compose restart api
 
-  # pm2 项目，需要构建，所以自定义 deploy_command（在 git 更新之后执行）
+  # pm2 项目，deploy_command 在 git 更新之后执行
   - name: pay-bot
     repo: someone/pay-bot
     branch: master
@@ -100,8 +103,6 @@ projects:
         log_path: /var/log/nginx/legacy.error.log
         git_update: false              # deploy.sh 自己会更新代码
         deploy_command: ./deploy.sh
-        preview_command: ./deploy.sh --plan       # 看部署计划时执行，必须只读
         rollback_command: ./deploy.sh --rollback
-        # disabled: [restart]          # 禁止 deploy / rollback / restart
         restart_command: sudo -n systemctl reload php8.2-fpm
         status_command: systemctl is-active php8.2-fpm nginx

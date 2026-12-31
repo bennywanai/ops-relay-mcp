@@ -19,8 +19,8 @@ export function registerPrompts(server: McpServer) {
     ({ project, ref }) =>
       say(`部署项目 ${project}${ref ? ` 的 ${ref}` : ''}。
 1. 用 github_workflow_runs 确认要部署的版本 CI 通过，用 project_status 看线上现在是哪个提交，列出这次会上线的提交。
-2. 不带 confirm 调用 deploy，把计划给我看，等我明确同意。
-3. 同意后带 confirm=true 执行，用 get_deployment 跟到结束。
+2. 用 get_project 看部署命令，把要执行的步骤给我看，等我明确同意。
+3. 同意后调用 deploy，它会立即执行，用 get_deployment 跟到结束。
 4. 成功后用 diagnose_project 验证；失败就说明原因、每台服务器现在是什么版本，并问我要不要 rollback。`),
   );
   server.registerPrompt('estate_check', { title: '全局巡检', description: '检查所有项目和服务器，按紧急程度汇总问题' }, () =>

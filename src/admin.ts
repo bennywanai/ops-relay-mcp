@@ -7,8 +7,8 @@ import { DB_ENGINES } from './data.js';
 import { checkToken } from './github.js';
 import { redact } from './redact.js';
 import { assertRef, statusScript } from './runtime.js';
-import { ACTIONS, RUNTIMES, type Server, type Target, type User } from './store.js';
-import { bypassedScript, runData, type Ctx } from './tools.js';
+import { RUNTIMES, type Server, type Target, type User } from './store.js';
+import { runData, type Ctx } from './tools.js';
 
 const SESSION_SEC = 12 * 3600;
 const COOKIE = 'sid';
@@ -33,10 +33,8 @@ const projectBody = z.object({ create, description: optional, repo: optional, br
 const targetBody = z.object({
   create, project: z.string(), server: z.string().min(1, '请选择服务器'), env: name, runtime: z.enum(RUNTIMES),
   workdir: optional.refine((s) => !s || s.startsWith('/'), '项目目录要写完整路径，以 / 开头'),
-  service: optional, log_path: optional, log_command: optional, deploy_command: optional, restart_command: optional, status_command: optional,
-  git_update: z.boolean(), health_url: optional, health_command: optional, health_timeout: z.number('等待时间要填数字').int().min(5).max(600), auto_rollback: z.boolean(),
-  // 不传就保持原样，免得漏传时把禁用的操作放开
-  rollback_command: z.string().trim().max(2000).optional(), preview_command: z.string().trim().max(2000).optional(), disabled: z.array(z.enum(ACTIONS)).optional(),
+  service: optional, log_path: optional, log_command: optional, deploy_command: optional, restart_command: optional, status_command: optional, rollback_command: optional,
+  git_update: z.boolean(), health_url: optional,
 });
 
 /** 这些字段只进不出：不返回给页面，也不写进操作记录 */
@@ -306,13 +304,11 @@ export function adminRouter(ctx: Ctx): Router {
     if (!store.deleteProject(String(req.params.name))) throw new Error('这个项目不存在');
   });
 
-  action('put', '/targets', 'web_save_target', async (req) => {
+  action('put', '/targets', 'web_save_target', (req) => {
     const { create: isNew, ...t } = targetBody.parse(req.body);
     const p = store.projectByName(t.project);
     if (isNew && p && store.targetsOfProject(p.id).some((x) => x.server_name === t.server && x.env === t.env)) throw new Error(`${t.server} 上已经有 ${t.env} 环境了`);
-    const saved = store.upsertTarget(t);
-    // 只是提醒，连不上服务器也不影响保存
-    return { warning: await bypassedScript(ssh, saved, store.serverById(saved.server_id)!).catch(() => undefined) };
+    store.upsertTarget(t);
   });
 
   action('delete', '/targets/:id', 'web_delete_target', (req) => store.deleteTargetById(targetOf(req).id));
