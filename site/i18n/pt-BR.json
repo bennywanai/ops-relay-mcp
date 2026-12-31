@@ -39,16 +39,15 @@
     "deploy": {
       "tab": "Deploy",
       "ask": "Faça o deploy da versão mais recente do pay-bot",
-      "call": "Chama `deploy`, que mostra o plano sem executar nada",
+      "call": "Chama `deploy_project` para atualizar o código e executar o comando de deploy",
       "version": "Versão",
       "order": "Servidores: pay-1, depois pay-2",
-      "confirm": "Pode seguir",
       "ok": "concluído"
     },
     "scan": {
       "tab": "Verificar tudo",
       "ask": "Quais projetos estão com problema agora?",
-      "call": "Chama `find_issues` para verificar todos os projetos e servidores",
+      "call": "Chama `diagnose` para verificar todos os projetos e servidores",
       "restarting": "o contêiner reinicia sem parar",
       "disk": "disco 91% cheio",
       "answer": "Há dois problemas. Veja primeiro os logs do shop-api e depois libere espaço no shop-web-1."
@@ -76,19 +75,19 @@
       ],
       [
         "Diagnóstico em um passo",
-        "Status, erros, deploys recentes e a comparação com o último commit do GitHub, tudo de uma vez."
+        "Veja de uma vez o status, a versão atual, os logs de erro e os deploys recentes."
       ],
       [
         "Verificação geral",
         "Verifica todos os projetos e servidores e mostra só os que têm problemas."
       ],
       [
-        "Deploy e reversão",
-        "Você vê o plano primeiro, e nada roda sem a sua confirmação. Se algo der errado, uma frase traz a versão anterior de volta."
+        "Deploy e rollback",
+        "Preencha um comando de deploy e a IA poderá atualizar o projeto. Sem ele, ela só pode consultar. Se algo der errado, volte à versão anterior com um único pedido."
       ],
       [
-        "Verificação e reversão automática",
-        "Confirma que o serviço subiu e, se não, volta ao código anterior. Requer configuração. Migrações de banco de dados não são desfeitas."
+        "Verificação de saúde",
+        "Confirma que o serviço realmente iniciou. Se não iniciou, o deploy falha e os demais servidores não são alterados. Requer configuração."
       ],
       [
         "Avisos de deploy",
@@ -116,38 +115,27 @@
       ],
       [
         "Várias contas do GitHub",
-        "Cada projeto usa a própria conta para ver commits e resultados de CI e baixar o código no deploy."
+        "Cada projeto usa sua própria conta para baixar o código."
       ]
     ]
   },
   "start": {
-    "h": "Instalação em cinco passos",
-    "p": "Você precisa de uma máquina com Docker e de um domínio apontado para ela. O certificado HTTPS é emitido automaticamente. Com vários servidores, use um separado. Com apenas um, instale nele mesmo, desde que as portas 80 e 443 estejam livres.",
+    "h": "Instalação em três etapas",
+    "p": "Você precisa de uma máquina com Docker e um domínio apontando para ela. Com vários servidores, use um separado. Com apenas um, instale nele mesmo, ainda que já hospede um site.",
     "steps": [
       [
-        "Baixe o código",
-        "Preencha `DOMAIN` no `.env`. Domínios ficam em registros públicos, então escolha um nome que não revele a finalidade."
+        "Baixar e instalar",
+        "Informe seu domínio quando solicitado. O resto é automático. Domínios ficam em registros públicos, então escolha um nome que não revele a finalidade. No final aparecem o token de administrador e o endereço do painel web. O token é exibido só uma vez, salve-o na hora."
       ],
       [
-        "Gere a chave mestra e o caminho de entrada",
-        "Coloque o primeiro resultado no `.env` como `MASTER_KEY` e guarde uma cópia separada. Depois defina `PUBLIC_URL` como `https://seu-dominio/SEGUNDO_RESULTADO`."
-      ],
-      [
-        "Inicie e crie um administrador",
-        "Aparecem o token de administrador e o endereço do painel web. O token é mostrado só uma vez. Salve-o na hora."
-      ],
-      [
-        "Adicione servidores e projetos",
-        "Entre no painel web, gere uma chave SSH e execute no seu servidor o comando exibido. Depois adicione o servidor, o projeto e o local do deploy."
+        "Adicionar servidores e projetos",
+        "Entre no painel web, adicione um servidor, clique em “查找项目” (Buscar projetos) e marque os que quiser. Para a IA poder fazer deploy, preencha o comando que você usa normalmente."
       ],
       [
         "Defina as permissões da IA",
         "No painel, crie um acesso e marque as permissões. Depois coloque o token dele no cliente de IA. Nunca entregue o token de administrador a uma IA."
       ]
-    ],
-    "example": "Muitos servidores? Importe de um arquivo",
-    "comment": "só o nome da variável de ambiente",
-    "importNote": "Coloque a chave privada e o inventário em `./secrets/` e execute:"
+    ]
   },
   "clients": {
     "h": "Conecte seu cliente de IA",
@@ -168,28 +156,23 @@
   },
   "tools": {
     "h": "Ferramentas para a IA",
-    "p": "Os membros não veem as ferramentas de administração.",
     "groups": [
       {
         "h": "Consulta",
         "items": [
-          "Verifica todos os projetos e servidores e mostra só os problemas",
-          "Status, erros e deploys recentes de um projeto",
-          "Busca projetos e mostra repositório, branch e configuração",
-          "Busca servidores e mostra os projetos que rodam neles",
-          "Lê logs, filtrados por linhas, palavra-chave e período",
-          "Status de processos ou contêineres e o commit em produção",
-          "Carga, memória, disco e processos que mais consomem",
-          "Commits recentes e resultados do GitHub Actions"
+          "Buscar projetos e ver repositório, branch e configuração de deploy",
+          "Ler logs, filtrados por número de linhas, palavra-chave e horário",
+          "Verificar um projeto, um servidor ou tudo, e encontrar o que está errado"
         ]
       },
       {
         "h": "Deploy",
         "items": [
-          "Atualiza o código e reinicia, após confirmação",
-          "Volta à versão anterior, após confirmação",
-          "Só reinicia o serviço, após confirmação",
-          "Progresso, saída e histórico de deploys"
+          "Atualizar o código e executar o comando de deploy",
+          "Voltar à versão anterior",
+          "Executar o comando de reinício",
+          "Progresso, saída e histórico de deploys",
+          "Executar qualquer comando na pasta do projeto. Exige permissão própria"
         ]
       },
       {
@@ -199,16 +182,6 @@
           "Cria, altera e apaga arquivos",
           "Mostra a estrutura das tabelas e consulta uma tabela por vez",
           "Adiciona, altera e apaga dados"
-        ]
-      },
-      {
-        "h": "Administração",
-        "items": [
-          "Mantém a lista de servidores e projetos na conversa, sem credenciais",
-          "Concede acesso e lista usuários",
-          "Mostra os nomes das credenciais guardadas",
-          "Consulta o log de auditoria",
-          "Executa qualquer comando em um servidor. Desativado por padrão"
         ]
       }
     ]
@@ -227,15 +200,15 @@
       ],
       [
         "Dê acesso mínimo aos tokens do GitHub",
-        "Use um fine-grained PAT com leitura de Contents e Actions, só nos repositórios necessários."
+        "Use um PAT fine-grained com acesso somente leitura a Contents, apenas nos repositórios necessários."
       ],
       [
         "Permita só o necessário",
-        "Deploy e reinício pedem confirmação antes. Mudanças em arquivos e dados são feitas na hora e o que for apagado não volta, então faça backup do banco de dados."
+        "Deploys, reinícios e alterações em arquivos e dados são executados na hora, sem nova confirmação. Exclusões não podem ser desfeitas, então faça backup do banco de dados."
       ],
       [
-        "Mantenha `run_command` desativado",
-        "Se ativado, a sessão de IA de um administrador pode executar qualquer comando em todos os servidores."
+        "Cuidado com o `run_command`",
+        "Com ele, a IA pode executar qualquer comando como o usuário que o relay usa para entrar, não só dentro do projeto."
       ]
     ]
   },

@@ -41,40 +41,11 @@ const pages = languages.map((l) => {
 });
 
 const TOOLS = [
-  ['find_issues', 'diagnose_project', 'list_projects get_project', 'list_servers', 'get_logs', 'project_status', 'server_health', 'github_commits github_workflow_runs'],
-  ['deploy', 'rollback', 'restart', 'get_deployment list_deployments'],
+  ['list_projects', 'get_logs', 'diagnose'],
+  ['deploy_project', 'rollback_project', 'restart_project', 'get_deployment', 'run_command'],
   ['list_files read_file', 'write_file edit_file delete_file', 'data_schema query_data', 'insert_data update_data delete_data'],
-  ['admin_upsert_server admin_upsert_project admin_upsert_target admin_delete', 'admin_set_grant admin_list_users', 'admin_list_credentials', 'admin_audit_log', 'run_command'],
 ];
-const CODE = [
-  `git clone ${repo}.git\ncd ops-relay-mcp\ncp .env.example .env`,
-  'docker compose run --rm --no-deps app opsmcp gen-key\ndocker compose run --rm --no-deps app opsmcp gen-path',
-  'docker compose up -d --build\ndocker compose exec app opsmcp init',
-];
-const IMPORT = 'docker compose exec app opsmcp import /secrets/inventory.yaml';
-const inventory = (comment) => `ssh_keys:
-  - name: main
-    file: /secrets/id_ed25519
-github_accounts:
-  - name: company
-    token_env: GH_TOKEN_COMPANY  # ${comment}
-servers:
-  - name: shop-web-1
-    host: 10.0.1.11
-    user: deploy
-    ssh_key: main
-    tags: [prod]
-projects:
-  - name: shop-api
-    repo: my-company/shop-api
-    branch: main
-    github_account: company
-    targets:
-      - server: shop-web-1
-        env: prod
-        workdir: /srv/shop-api
-        runtime: compose
-        service: api`;
+const INSTALL = `git clone ${repo}.git relay\ncd relay\n./install.sh`;
 
 const pre = (s) => `<pre><code>${esc(s)}</code></pre>`;
 const each = (xs, f) => xs.map(f).join('\n');
@@ -135,7 +106,6 @@ ${each(pages, (l) => `          <li><a href="${up}${l.dir || (up ? '' : './')}" 
           <div class="ask">${esc(demo.deploy.ask)}</div>
           <div class="call">${md(demo.deploy.call)}</div>
           <div class="out">${esc(demo.deploy.version)} a41c9e2 → 7f03bd8<br>${esc(demo.deploy.order)}</div>
-          <div class="ask">${esc(demo.deploy.confirm)}</div>
           <div class="out">pay-1 <i>${esc(demo.deploy.ok)}</i><br>pay-2 <i>${esc(demo.deploy.ok)}</i></div>
         </div>
         <div class="talk" data-tab="${esc(demo.logs.tab)}">
@@ -181,15 +151,7 @@ ${each(t.features.items, ([h, p]) => `        <div><h3>${esc(h)}</h3><p>${md(p)}
     <div class="wrap split">
       ${head(t.start)}
       <ol class="steps">
-${each(t.start.steps, ([h, p], i) => {
-  const text = `<p>${md(p)}</p>`;
-  const body = [
-    CODE[i] && pre(CODE[i]),
-    text,
-    i === 3 && `<details><summary>${esc(t.start.example)}</summary><p>${md(t.start.importNote)}</p>${pre(IMPORT)}${pre(inventory(t.start.comment))}</details>`,
-  ].filter(Boolean).join('\n          ');
-  return `        <li>\n          <h3>${esc(h)}</h3>\n          ${body}\n        </li>`;
-})}
+${each(t.start.steps, ([h, p], i) => `        <li>\n          <h3>${esc(h)}</h3>\n          ${i === 0 ? `${pre(INSTALL)}\n          ` : ''}<p>${md(p)}</p>\n        </li>`)}
       </ol>
     </div>
   </section>

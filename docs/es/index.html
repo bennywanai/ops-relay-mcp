@@ -68,9 +68,8 @@
       <div class="stage">
         <div class="talk" data-tab="Desplegar">
           <div class="ask">Despliega la última versión de pay-bot</div>
-          <div class="call">Llama a <code>deploy</code>, que devuelve un plan sin ejecutar nada</div>
+          <div class="call">Llama a <code>deploy_project</code> para actualizar el código y ejecutar el comando de despliegue</div>
           <div class="out">Versión a41c9e2 → 7f03bd8<br>Servidores: pay-1 y luego pay-2</div>
-          <div class="ask">Adelante</div>
           <div class="out">pay-1 <i>correcto</i><br>pay-2 <i>correcto</i></div>
         </div>
         <div class="talk" data-tab="Registros">
@@ -81,7 +80,7 @@
         </div>
         <div class="talk" data-tab="Revisar todo">
           <div class="ask">¿Qué proyectos tienen problemas ahora?</div>
-          <div class="call">Llama a <code>find_issues</code> para revisar todos los proyectos y servidores</div>
+          <div class="call">Llama a <code>diagnose</code> para revisar todos los proyectos y servidores</div>
           <div class="out">shop-api <b>el contenedor se reinicia sin parar</b><br>shop-web-1 <b>disco al 91 %</b></div>
           <p>Hay dos problemas. Mira primero los registros de shop-api y después libera espacio en shop-web-1.</p>
         </div>
@@ -108,70 +107,35 @@
       <div class="head"><h2>Después de publicar, sigue conversando</h2></div>
       <div class="feats">
         <div><h3>Registros de producción</h3><p>Compatible con Docker Compose, Docker, pm2, systemd y archivos de registro. Las contraseñas y tokens en formatos comunes se ocultan automáticamente.</p></div>
-        <div><h3>Diagnóstico en un paso</h3><p>Estado, errores, despliegues recientes y comparación con el último commit de GitHub, todo a la vez.</p></div>
+        <div><h3>Diagnóstico en un paso</h3><p>Obtén de una vez el estado, la versión actual, los registros de errores y los despliegues recientes.</p></div>
         <div><h3>Revisión general</h3><p>Revisa todos los proyectos y servidores y muestra solo los que tienen problemas.</p></div>
-        <div><h3>Desplegar y revertir</h3><p>Primero ves el plan y nada se ejecuta sin tu confirmación. Si algo falla, vuelves a la versión anterior con una frase.</p></div>
-        <div><h3>Comprobación y reversión automática</h3><p>Confirma que el servicio arrancó y, si no, vuelve al código anterior. Requiere configuración. No deshace migraciones de base de datos.</p></div>
+        <div><h3>Desplegar y revertir</h3><p>Indica un comando de despliegue y la IA podrá actualizar el proyecto. Si lo dejas vacío, solo podrá consultar. Si algo falla, vuelve a la versión anterior con una sola petición.</p></div>
+        <div><h3>Comprobaciones de estado</h3><p>Confirma que el servicio arrancó de verdad. Si no, el despliegue falla y no se tocan los demás servidores. Requiere configuración.</p></div>
         <div><h3>Avisos de despliegue</h3><p>Envía los resultados a Slack, Discord, Telegram, Feishu, DingTalk o WeCom. Requiere configuración.</p></div>
         <div><h3>Leer y escribir archivos y datos</h3><p>Consulta, añade, cambia y borra archivos del proyecto y datos en PostgreSQL, MySQL y SQLite, dentro de lo que permitas.</p></div>
         <div><h3>Permisos desde un panel web</h3><p>Da un token a cada IA o compañero y marca qué puede hacer en cada proyecto. Los cambios se aplican al momento y todo queda registrado.</p></div>
         <div><h3>Las credenciales no pasan por la IA</h3><p>Las claves SSH y los tokens de GitHub se introducen solo en el panel web o en el propio relé, y se guardan cifrados. En la conversación solo aparecen sus nombres.</p></div>
         <div><h3>Difícil de encontrar con escaneos</h3><p>La entrada está en una ruta aleatoria. Cualquier otra dirección devuelve un 404 vacío que no revela qué servicio es.</p></div>
         <div><h3>Cifrado poscuántico</h3><p>Las conexiones HTTPS y SSH dan prioridad al intercambio de claves poscuántico. En SSH, el servidor necesita OpenSSH 9.9 o posterior. Si el otro lado no lo admite, se usa el cifrado habitual.</p></div>
-        <div><h3>Varias cuentas de GitHub</h3><p>Cada proyecto usa su propia cuenta para ver commits y resultados de CI y para descargar el código al desplegar.</p></div>
+        <div><h3>Varias cuentas de GitHub</h3><p>Cada proyecto usa su propia cuenta para descargar el código.</p></div>
       </div>
     </div>
   </section>
 
   <section id="start">
     <div class="wrap split">
-      <div class="head"><h2>Instalación en cinco pasos</h2><p>Necesitas una máquina con Docker y un dominio que apunte a ella. El certificado HTTPS se obtiene automáticamente. Si tienes varios servidores, usa uno aparte. Si solo tienes uno, instálalo ahí, siempre que los puertos 80 y 443 estén libres.</p></div>
+      <div class="head"><h2>Instalación en tres pasos</h2><p>Necesitas una máquina con Docker y un dominio que apunte a ella. Si tienes varios servidores, usa uno aparte. Si solo tienes uno, instálalo ahí, aunque ya aloje un sitio web.</p></div>
       <ol class="steps">
         <li>
-          <h3>Descarga el código</h3>
-          <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
-cd ops-relay-mcp
-cp .env.example .env</code></pre>
-          <p>Rellena <code>DOMAIN</code> en <code>.env</code>. Los dominios quedan en registros públicos, así que elige un nombre que no delate su uso.</p>
+          <h3>Descargar e instalar</h3>
+          <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git relay
+cd relay
+./install.sh</code></pre>
+          <p>Escribe tu dominio cuando se te pida. El resto es automático. Los dominios quedan en registros públicos, así que elige uno que no revele su uso. Al final verás el token de administrador y la dirección del panel web. El token se muestra una sola vez: guárdalo enseguida.</p>
         </li>
         <li>
-          <h3>Genera la clave maestra y la ruta de entrada</h3>
-          <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
-docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
-          <p>Copia el primer resultado en <code>.env</code> como <code>MASTER_KEY</code> y guarda una copia aparte. Después pon en <code>PUBLIC_URL</code> el valor <code>https://tu-dominio/SEGUNDO_RESULTADO</code>.</p>
-        </li>
-        <li>
-          <h3>Inicia y crea un administrador</h3>
-          <pre><code>docker compose up -d --build
-docker compose exec app opsmcp init</code></pre>
-          <p>Verás el token de administrador y la dirección del panel web. El token se muestra una sola vez. Guárdalo enseguida.</p>
-        </li>
-        <li>
-          <h3>Añade servidores y proyectos</h3>
-          <p>Entra en el panel web, genera una clave SSH y ejecuta en tu servidor el comando que te muestra. Después añade el servidor, el proyecto y dónde se despliega.</p>
-          <details><summary>¿Muchos servidores? Impórtalos desde un archivo</summary><p>Pon la clave privada y el inventario en <code>./secrets/</code> y ejecuta:</p><pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre><pre><code>ssh_keys:
-  - name: main
-    file: /secrets/id_ed25519
-github_accounts:
-  - name: company
-    token_env: GH_TOKEN_COMPANY  # solo el nombre de la variable de entorno
-servers:
-  - name: shop-web-1
-    host: 10.0.1.11
-    user: deploy
-    ssh_key: main
-    tags: [prod]
-projects:
-  - name: shop-api
-    repo: my-company/shop-api
-    branch: main
-    github_account: company
-    targets:
-      - server: shop-web-1
-        env: prod
-        workdir: /srv/shop-api
-        runtime: compose
-        service: api</code></pre></details>
+          <h3>Añadir servidores y proyectos</h3>
+          <p>Entra en el panel web, añade un servidor, pulsa «查找项目» (Buscar proyectos) y marca los que quieras. Para que la IA pueda desplegar, indica el comando de despliegue que usas normalmente.</p>
         </li>
         <li>
           <h3>Configura los permisos de la IA</h3>
@@ -205,28 +169,24 @@ projects:
 
   <section id="tools">
     <div class="wrap split">
-      <div class="head"><h2>Herramientas para la IA</h2><p>Los miembros no ven las herramientas de administración.</p></div>
+      <div class="head"><h2>Herramientas para la IA</h2></div>
       <div>
         <details>
           <summary>Consulta</summary>
           <dl>
-            <div><dt><code>find_issues</code></dt><dd>Revisa todos los proyectos y servidores y muestra solo los problemas</dd></div>
-            <div><dt><code>diagnose_project</code></dt><dd>Estado, errores y despliegues recientes de un proyecto</dd></div>
-            <div><dt><code>list_projects</code><code>get_project</code></dt><dd>Busca proyectos y muestra repositorio, rama y configuración</dd></div>
-            <div><dt><code>list_servers</code></dt><dd>Busca servidores y muestra qué proyectos alojan</dd></div>
-            <div><dt><code>get_logs</code></dt><dd>Lee registros, filtrados por líneas, palabra clave y tiempo</dd></div>
-            <div><dt><code>project_status</code></dt><dd>Estado de procesos o contenedores y commit desplegado</dd></div>
-            <div><dt><code>server_health</code></dt><dd>Carga, memoria, disco y procesos con más consumo</dd></div>
-            <div><dt><code>github_commits</code><code>github_workflow_runs</code></dt><dd>Commits recientes y resultados de GitHub Actions</dd></div>
+            <div><dt><code>list_projects</code></dt><dd>Buscar proyectos y ver su repositorio, rama y configuración de despliegue</dd></div>
+            <div><dt><code>get_logs</code></dt><dd>Leer registros, filtrados por número de líneas, palabra clave y hora</dd></div>
+            <div><dt><code>diagnose</code></dt><dd>Revisar un proyecto, un servidor o todo, y encontrar qué falla</dd></div>
           </dl>
         </details>
         <details>
           <summary>Despliegue</summary>
           <dl>
-            <div><dt><code>deploy</code></dt><dd>Actualiza el código y reinicia, tras confirmar</dd></div>
-            <div><dt><code>rollback</code></dt><dd>Vuelve a la versión anterior, tras confirmar</dd></div>
-            <div><dt><code>restart</code></dt><dd>Solo reinicia el servicio, tras confirmar</dd></div>
-            <div><dt><code>get_deployment</code><code>list_deployments</code></dt><dd>Progreso, salida e historial de despliegues</dd></div>
+            <div><dt><code>deploy_project</code></dt><dd>Actualizar el código y ejecutar el comando de despliegue</dd></div>
+            <div><dt><code>rollback_project</code></dt><dd>Volver a la versión anterior</dd></div>
+            <div><dt><code>restart_project</code></dt><dd>Ejecutar el comando de reinicio</dd></div>
+            <div><dt><code>get_deployment</code></dt><dd>Progreso, salida e historial de despliegues</dd></div>
+            <div><dt><code>run_command</code></dt><dd>Ejecutar cualquier comando en la carpeta del proyecto. Requiere un permiso aparte</dd></div>
           </dl>
         </details>
         <details>
@@ -236,16 +196,6 @@ projects:
             <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>Crea, cambia y borra archivos</dd></div>
             <div><dt><code>data_schema</code><code>query_data</code></dt><dd>Muestra la estructura de las tablas y consulta una tabla a la vez</dd></div>
             <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>Añade, cambia y borra datos</dd></div>
-          </dl>
-        </details>
-        <details>
-          <summary>Administración</summary>
-          <dl>
-            <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>Mantiene la lista de servidores y proyectos en la conversación, sin credenciales</dd></div>
-            <div><dt><code>admin_set_grant</code><code>admin_list_users</code></dt><dd>Concede acceso y lista usuarios</dd></div>
-            <div><dt><code>admin_list_credentials</code></dt><dd>Muestra los nombres de las credenciales guardadas</dd></div>
-            <div><dt><code>admin_audit_log</code></dt><dd>Consulta el registro de auditoría</dd></div>
-            <div><dt><code>run_command</code></dt><dd>Ejecuta cualquier comando en un servidor. Desactivado por defecto</dd></div>
           </dl>
         </details>
       </div>
@@ -258,9 +208,9 @@ projects:
       <ul class="safe">
         <li><b>Limita quién puede entrar en esta máquina</b>Instala las actualizaciones pronto. Haz copias del volumen de datos y de <code>MASTER_KEY</code>, y guárdalas por separado.</li>
         <li><b>No uses root</b>Crea una clave SSH exclusiva para el relé y un usuario de despliegue en cada servidor, solo con los permisos sudo necesarios.</li>
-        <li><b>Da a los tokens de GitHub el mínimo acceso</b>Usa un fine-grained PAT con lectura de Contents y Actions, solo en los repositorios necesarios.</li>
-        <li><b>Permite solo lo necesario</b>Desplegar y reiniciar piden confirmación antes. Los cambios en archivos y datos se ejecutan al momento y lo borrado no se recupera, así que haz una copia de la base de datos.</li>
-        <li><b>Mantén <code>run_command</code> desactivado</b>Si se activa, la sesión de IA de un administrador puede ejecutar cualquier comando en todos los servidores.</li>
+        <li><b>Da a los tokens de GitHub el mínimo acceso</b>Usa un PAT fine-grained con acceso de solo lectura a Contents, únicamente en los repositorios necesarios.</li>
+        <li><b>Permite solo lo necesario</b>Los despliegues, los reinicios y los cambios en archivos y datos se ejecutan al momento, sin volver a preguntar. Lo borrado no se recupera, así que haz copia de tu base de datos.</li>
+        <li><b>Cuidado con <code>run_command</code></b>Con este permiso, la IA puede ejecutar cualquier comando con el usuario que usa el relay para conectarse, no solo dentro de ese proyecto.</li>
       </ul>
     </div>
   </section>

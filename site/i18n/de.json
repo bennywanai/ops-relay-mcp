@@ -39,16 +39,15 @@
     "deploy": {
       "tab": "Deployen",
       "ask": "Deploye die neueste Version von pay-bot",
-      "call": "Ruft `deploy` auf und zeigt zuerst nur den Plan",
+      "call": "Ruft `deploy_project` auf, aktualisiert den Code und führt den Deploy-Befehl aus",
       "version": "Version",
       "order": "Server: pay-1, dann pay-2",
-      "confirm": "Ausführen",
       "ok": "erfolgreich"
     },
     "scan": {
       "tab": "Alles prüfen",
       "ask": "Welche Projekte haben gerade Probleme?",
-      "call": "Ruft `find_issues` auf und prüft alle Projekte und Server",
+      "call": "Ruft `diagnose` auf und prüft alle Projekte und Server",
       "restarting": "Container startet ständig neu",
       "disk": "Festplatte zu 91 % voll",
       "answer": "Zwei Probleme gefunden. Sehen Sie sich zuerst die Logs von shop-api an und schaffen Sie dann Platz auf shop-web-1."
@@ -76,19 +75,19 @@
       ],
       [
         "Diagnose in einem Schritt",
-        "Status, Fehlerlogs, letzte Deployments und der Vergleich mit dem neuesten GitHub-Commit auf einmal."
+        "Status, aktuelle Version, Fehlerprotokolle und letzte Deployments auf einmal abrufen."
       ],
       [
         "Gesamtprüfung",
         "Prüft alle Projekte und Server und zeigt nur die mit Problemen."
       ],
       [
-        "Deployen und zurückrollen",
-        "Sie sehen zuerst den Plan, und ohne Ihre Bestätigung läuft nichts. Geht etwas schief, genügt ein Satz für die vorherige Version."
+        "Deployment und Rollback",
+        "Mit eingetragenem Deploy-Befehl kann die KI das Projekt aktualisieren. Ohne Befehl kann sie nur lesen. Geht etwas schief, genügt eine Anfrage, um zur vorherigen Version zurückzukehren."
       ],
       [
-        "Health-Check und Auto-Rollback",
-        "Prüft, ob der Dienst wirklich läuft, und kehrt sonst zum vorherigen Code zurück. Muss eingerichtet werden. Datenbankmigrationen werden nicht rückgängig gemacht."
+        "Zustandsprüfung",
+        "Prüft, ob der Dienst wirklich gestartet ist. Falls nicht, gilt das Deployment als fehlgeschlagen und die übrigen Server bleiben unberührt. Muss eingerichtet werden."
       ],
       [
         "Benachrichtigungen",
@@ -116,38 +115,27 @@
       ],
       [
         "Mehrere GitHub-Konten",
-        "Jedes Projekt nutzt sein eigenes Konto für Commits, CI-Ergebnisse und den Code beim Deployment."
+        "Jedes Projekt holt den Code mit seinem eigenen Konto."
       ]
     ]
   },
   "start": {
-    "h": "Einrichtung in fünf Schritten",
-    "p": "Sie brauchen einen Rechner mit Docker und eine Domain, die auf ihn zeigt. Das HTTPS-Zertifikat wird automatisch ausgestellt. Bei mehreren Servern nehmen Sie am besten einen eigenen. Haben Sie nur einen, installieren Sie es dort, sofern die Ports 80 und 443 frei sind.",
+    "h": "Einrichtung in drei Schritten",
+    "p": "Sie brauchen einen Rechner mit Docker und eine Domain, die auf ihn zeigt. Bei mehreren Servern nehmen Sie am besten einen eigenen. Haben Sie nur einen, installieren Sie es dort, auch wenn darauf schon eine Website läuft.",
     "steps": [
       [
-        "Code herunterladen",
-        "Tragen Sie `DOMAIN` in `.env` ein. Domains werden öffentlich protokolliert. Wählen Sie daher einen Namen, der den Zweck nicht verrät."
-      ],
-      [
-        "Hauptschlüssel und Zugangspfad erzeugen",
-        "Tragen Sie die erste Ausgabe in `.env` als `MASTER_KEY` ein und sichern Sie sie separat. Setzen Sie dann `PUBLIC_URL` auf `https://ihre-domain/ZWEITE_AUSGABE`."
-      ],
-      [
-        "Starten und Admin anlegen",
-        "Sie sehen das Admin-Token und die Adresse des Web-Panels. Das Token wird nur einmal angezeigt. Speichern Sie es sofort."
+        "Herunterladen und installieren",
+        "Geben Sie auf Nachfrage Ihre Domain ein. Der Rest läuft automatisch. Domains werden öffentlich erfasst, wählen Sie also einen Namen, der den Zweck nicht verrät. Am Ende sehen Sie das Admin-Token und die Adresse der Weboberfläche. Das Token wird nur einmal angezeigt, speichern Sie es sofort."
       ],
       [
         "Server und Projekte hinzufügen",
-        "Melden Sie sich im Web-Panel an, erzeugen Sie einen SSH-Schlüssel und führen Sie den angezeigten Befehl auf Ihrem Server aus. Fügen Sie dann Server, Projekt und Deploy-Ort hinzu."
+        "Melden Sie sich in der Weboberfläche an, fügen Sie einen Server hinzu, klicken Sie auf „查找项目“ (Projekte suchen) und wählen Sie die gewünschten aus. Damit die KI deployen kann, tragen Sie Ihren üblichen Deploy-Befehl ein."
       ],
       [
         "Rechte der KI festlegen",
         "Legen Sie im Panel einen Zugang an und haken Sie seine Rechte an. Tragen Sie dessen Token im KI-Client ein. Geben Sie das Admin-Token nie an eine KI."
       ]
-    ],
-    "example": "Viele Server? Aus einer Datei importieren",
-    "comment": "nur der Name der Umgebungsvariable",
-    "importNote": "Legen Sie den privaten Schlüssel und das Inventar in `./secrets/` ab und führen Sie aus:"
+    ]
   },
   "clients": {
     "h": "KI-Client verbinden",
@@ -168,28 +156,23 @@
   },
   "tools": {
     "h": "Werkzeuge für die KI",
-    "p": "Mitglieder sehen die Admin-Werkzeuge nicht.",
     "groups": [
       {
         "h": "Abfragen",
         "items": [
-          "Prüft alle Projekte und Server und zeigt nur Probleme",
-          "Status, Fehler und letzte Deployments eines Projekts",
-          "Sucht Projekte und zeigt Repository, Branch und Deploy-Einstellungen",
-          "Sucht Server und zeigt, welche Projekte darauf laufen",
-          "Liest Logs, gefiltert nach Zeilen, Stichwort und Zeitraum",
-          "Status von Prozessen oder Containern und der aktuelle Commit",
-          "Last, Speicher, Festplatte und die aktivsten Prozesse",
-          "Letzte Commits und Ergebnisse von GitHub Actions"
+          "Projekte suchen und Repository, Branch und Deployment-Einstellungen ansehen",
+          "Protokolle lesen, gefiltert nach Zeilenzahl, Stichwort und Zeit",
+          "Ein Projekt, einen Server oder alles prüfen und Probleme finden"
         ]
       },
       {
         "h": "Deployment",
         "items": [
-          "Aktualisiert den Code und startet neu, nach Bestätigung",
-          "Kehrt zur vorherigen Version zurück, nach Bestätigung",
-          "Startet nur den Dienst neu, nach Bestätigung",
-          "Fortschritt, Ausgabe und Verlauf der Deployments"
+          "Code aktualisieren und Deploy-Befehl ausführen",
+          "Zur vorherigen Version zurückkehren",
+          "Neustart-Befehl ausführen",
+          "Fortschritt, Ausgabe und Verlauf der Deployments",
+          "Beliebige Befehle im Projektordner ausführen. Braucht eine eigene Berechtigung"
         ]
       },
       {
@@ -199,16 +182,6 @@
           "Dateien anlegen, ändern und löschen",
           "Tabellenstruktur ansehen und jeweils eine Tabelle abfragen",
           "Daten hinzufügen, ändern und löschen"
-        ]
-      },
-      {
-        "h": "Admin",
-        "items": [
-          "Pflegt Server und Projekte im Gespräch, ohne Zugangsdaten",
-          "Vergibt Rechte und listet Benutzer auf",
-          "Zeigt die Namen gespeicherter Zugangsdaten",
-          "Zeigt das Audit-Log",
-          "Führt beliebige Befehle auf einem Server aus. Standardmäßig aus"
         ]
       }
     ]
@@ -227,15 +200,15 @@
       ],
       [
         "GitHub-Tokens minimal berechtigen",
-        "Nutzen Sie ein fine-grained PAT mit Lesezugriff auf Contents und Actions, nur für die benötigten Repositorys."
+        "Verwenden Sie ein Fine-grained PAT mit Lesezugriff auf Contents, nur für die nötigen Repositorys."
       ],
       [
         "Nur nötige Rechte vergeben",
-        "Deployments und Neustarts werden vorher bestätigt. Änderungen an Dateien und Daten laufen sofort, Gelöschtes ist nicht wiederherstellbar. Sichern Sie daher Ihre Datenbank."
+        "Deployments, Neustarts und Änderungen an Dateien und Daten werden sofort und ohne Rückfrage ausgeführt. Gelöschtes lässt sich nicht wiederherstellen, sichern Sie daher Ihre Datenbank."
       ],
       [
-        "`run_command` ausgeschaltet lassen",
-        "Ist es aktiv, kann die KI-Sitzung eines Admins auf allen Servern beliebige Befehle ausführen."
+        "Vorsicht mit `run_command`",
+        "Damit kann die KI beliebige Befehle als der Benutzer ausführen, mit dem sich das Relay anmeldet, nicht nur in diesem Projekt."
       ]
     ]
   },

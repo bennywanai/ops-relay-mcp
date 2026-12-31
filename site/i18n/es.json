@@ -39,16 +39,15 @@
     "deploy": {
       "tab": "Desplegar",
       "ask": "Despliega la última versión de pay-bot",
-      "call": "Llama a `deploy`, que devuelve un plan sin ejecutar nada",
+      "call": "Llama a `deploy_project` para actualizar el código y ejecutar el comando de despliegue",
       "version": "Versión",
       "order": "Servidores: pay-1 y luego pay-2",
-      "confirm": "Adelante",
       "ok": "correcto"
     },
     "scan": {
       "tab": "Revisar todo",
       "ask": "¿Qué proyectos tienen problemas ahora?",
-      "call": "Llama a `find_issues` para revisar todos los proyectos y servidores",
+      "call": "Llama a `diagnose` para revisar todos los proyectos y servidores",
       "restarting": "el contenedor se reinicia sin parar",
       "disk": "disco al 91 %",
       "answer": "Hay dos problemas. Mira primero los registros de shop-api y después libera espacio en shop-web-1."
@@ -76,7 +75,7 @@
       ],
       [
         "Diagnóstico en un paso",
-        "Estado, errores, despliegues recientes y comparación con el último commit de GitHub, todo a la vez."
+        "Obtén de una vez el estado, la versión actual, los registros de errores y los despliegues recientes."
       ],
       [
         "Revisión general",
@@ -84,11 +83,11 @@
       ],
       [
         "Desplegar y revertir",
-        "Primero ves el plan y nada se ejecuta sin tu confirmación. Si algo falla, vuelves a la versión anterior con una frase."
+        "Indica un comando de despliegue y la IA podrá actualizar el proyecto. Si lo dejas vacío, solo podrá consultar. Si algo falla, vuelve a la versión anterior con una sola petición."
       ],
       [
-        "Comprobación y reversión automática",
-        "Confirma que el servicio arrancó y, si no, vuelve al código anterior. Requiere configuración. No deshace migraciones de base de datos."
+        "Comprobaciones de estado",
+        "Confirma que el servicio arrancó de verdad. Si no, el despliegue falla y no se tocan los demás servidores. Requiere configuración."
       ],
       [
         "Avisos de despliegue",
@@ -116,38 +115,27 @@
       ],
       [
         "Varias cuentas de GitHub",
-        "Cada proyecto usa su propia cuenta para ver commits y resultados de CI y para descargar el código al desplegar."
+        "Cada proyecto usa su propia cuenta para descargar el código."
       ]
     ]
   },
   "start": {
-    "h": "Instalación en cinco pasos",
-    "p": "Necesitas una máquina con Docker y un dominio que apunte a ella. El certificado HTTPS se obtiene automáticamente. Si tienes varios servidores, usa uno aparte. Si solo tienes uno, instálalo ahí, siempre que los puertos 80 y 443 estén libres.",
+    "h": "Instalación en tres pasos",
+    "p": "Necesitas una máquina con Docker y un dominio que apunte a ella. Si tienes varios servidores, usa uno aparte. Si solo tienes uno, instálalo ahí, aunque ya aloje un sitio web.",
     "steps": [
       [
-        "Descarga el código",
-        "Rellena `DOMAIN` en `.env`. Los dominios quedan en registros públicos, así que elige un nombre que no delate su uso."
+        "Descargar e instalar",
+        "Escribe tu dominio cuando se te pida. El resto es automático. Los dominios quedan en registros públicos, así que elige uno que no revele su uso. Al final verás el token de administrador y la dirección del panel web. El token se muestra una sola vez: guárdalo enseguida."
       ],
       [
-        "Genera la clave maestra y la ruta de entrada",
-        "Copia el primer resultado en `.env` como `MASTER_KEY` y guarda una copia aparte. Después pon en `PUBLIC_URL` el valor `https://tu-dominio/SEGUNDO_RESULTADO`."
-      ],
-      [
-        "Inicia y crea un administrador",
-        "Verás el token de administrador y la dirección del panel web. El token se muestra una sola vez. Guárdalo enseguida."
-      ],
-      [
-        "Añade servidores y proyectos",
-        "Entra en el panel web, genera una clave SSH y ejecuta en tu servidor el comando que te muestra. Después añade el servidor, el proyecto y dónde se despliega."
+        "Añadir servidores y proyectos",
+        "Entra en el panel web, añade un servidor, pulsa «查找项目» (Buscar proyectos) y marca los que quieras. Para que la IA pueda desplegar, indica el comando de despliegue que usas normalmente."
       ],
       [
         "Configura los permisos de la IA",
         "En el panel, crea un acceso y marca sus permisos. Después pon su token en el cliente de IA. Nunca des a una IA el token de administrador."
       ]
-    ],
-    "example": "¿Muchos servidores? Impórtalos desde un archivo",
-    "comment": "solo el nombre de la variable de entorno",
-    "importNote": "Pon la clave privada y el inventario en `./secrets/` y ejecuta:"
+    ]
   },
   "clients": {
     "h": "Conecta tu cliente de IA",
@@ -168,28 +156,23 @@
   },
   "tools": {
     "h": "Herramientas para la IA",
-    "p": "Los miembros no ven las herramientas de administración.",
     "groups": [
       {
         "h": "Consulta",
         "items": [
-          "Revisa todos los proyectos y servidores y muestra solo los problemas",
-          "Estado, errores y despliegues recientes de un proyecto",
-          "Busca proyectos y muestra repositorio, rama y configuración",
-          "Busca servidores y muestra qué proyectos alojan",
-          "Lee registros, filtrados por líneas, palabra clave y tiempo",
-          "Estado de procesos o contenedores y commit desplegado",
-          "Carga, memoria, disco y procesos con más consumo",
-          "Commits recientes y resultados de GitHub Actions"
+          "Buscar proyectos y ver su repositorio, rama y configuración de despliegue",
+          "Leer registros, filtrados por número de líneas, palabra clave y hora",
+          "Revisar un proyecto, un servidor o todo, y encontrar qué falla"
         ]
       },
       {
         "h": "Despliegue",
         "items": [
-          "Actualiza el código y reinicia, tras confirmar",
-          "Vuelve a la versión anterior, tras confirmar",
-          "Solo reinicia el servicio, tras confirmar",
-          "Progreso, salida e historial de despliegues"
+          "Actualizar el código y ejecutar el comando de despliegue",
+          "Volver a la versión anterior",
+          "Ejecutar el comando de reinicio",
+          "Progreso, salida e historial de despliegues",
+          "Ejecutar cualquier comando en la carpeta del proyecto. Requiere un permiso aparte"
         ]
       },
       {
@@ -199,16 +182,6 @@
           "Crea, cambia y borra archivos",
           "Muestra la estructura de las tablas y consulta una tabla a la vez",
           "Añade, cambia y borra datos"
-        ]
-      },
-      {
-        "h": "Administración",
-        "items": [
-          "Mantiene la lista de servidores y proyectos en la conversación, sin credenciales",
-          "Concede acceso y lista usuarios",
-          "Muestra los nombres de las credenciales guardadas",
-          "Consulta el registro de auditoría",
-          "Ejecuta cualquier comando en un servidor. Desactivado por defecto"
         ]
       }
     ]
@@ -227,15 +200,15 @@
       ],
       [
         "Da a los tokens de GitHub el mínimo acceso",
-        "Usa un fine-grained PAT con lectura de Contents y Actions, solo en los repositorios necesarios."
+        "Usa un PAT fine-grained con acceso de solo lectura a Contents, únicamente en los repositorios necesarios."
       ],
       [
         "Permite solo lo necesario",
-        "Desplegar y reiniciar piden confirmación antes. Los cambios en archivos y datos se ejecutan al momento y lo borrado no se recupera, así que haz una copia de la base de datos."
+        "Los despliegues, los reinicios y los cambios en archivos y datos se ejecutan al momento, sin volver a preguntar. Lo borrado no se recupera, así que haz copia de tu base de datos."
       ],
       [
-        "Mantén `run_command` desactivado",
-        "Si se activa, la sesión de IA de un administrador puede ejecutar cualquier comando en todos los servidores."
+        "Cuidado con `run_command`",
+        "Con este permiso, la IA puede ejecutar cualquier comando con el usuario que usa el relay para conectarse, no solo dentro de ese proyecto."
       ]
     ]
   },

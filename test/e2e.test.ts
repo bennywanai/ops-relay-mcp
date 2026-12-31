@@ -15,7 +15,9 @@ import { discoverAuthorizationServerMetadata, discoverOAuthProtectedResourceMeta
 import ssh2 from 'ssh2';
 import { createApp, createContext } from '../src/app.js';
 import { PRESETS } from '../src/permissions.js';
-import { PQ_SUPPORTED } from '../src/ssh.js';
+import { PQ_SUPPORTED, SshPool } from '../src/ssh.js';
+import { Vault } from '../src/crypto.js';
+import { Store } from '../src/store.js';
 import type { Ctx } from '../src/tools.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'opsmcp-test-'));
@@ -177,6 +179,9 @@ test('工具数量保持精简，管理员和成员看到的一样', async () =>
   const names = async (t: string) => (await (await connect(t)).listTools()).tools.map((x) => x.name);
   const tools = await names(adminToken);
   assert.equal(tools.length, 18, tools.join(' '));
+  // 旧版客户端不带 confirm 调用只为看计划，旧名字必须报错而不是执行
+  const c = await connect(adminToken);
+  for (const old of ['deploy', 'rollback', 'restart']) assert.ok((await call(c, old, { project: 'shop-api' })).isError);
   assert.deepEqual(await names(memberToken), tools);
 });
 
@@ -211,10 +216,10 @@ test('成员只能读被授权的项目，不能部署，也看不到别的项�
 
   const hidden = await call(c, 'get_logs', { project: 'secret-billing' });
   assert.ok(hidden.isError && !hidden.text.includes('top-secret'));
-  const deploy = await call(c, 'deploy', { project: 'shop-api' });
+  const deploy = await call(c, 'deploy_project', { project: 'shop-api' });
   assert.ok(deploy.isError);
   assert.match(deploy.text, /没有“运行-更新”权限/);
-  const restart = await call(c, 'restart', { project: 'shop-api' });
+  const restart = await call(c, 'restart_project', { project: 'shop-api' });
   assert.ok(restart.isError);
 });
 
@@ -223,7 +228,7 @@ test('部署：更新代码并执行部署命令，返回实际步骤', async ()
   const workdir = path.join(tmp, 'srv', 'shop-api');
   const beforeSha = git(workdir, 'rev-parse', 'HEAD');
 
-  const started = JSON.parse((await call(c, 'deploy', { project: 'shop-api' })).text);
+  const started = JSON.parse((await call(c, 'deploy_project', { project: 'shop-api' })).text);
   assert.ok(started.servers[0].steps.some((x: string) => x.startsWith('echo "deployed')));
   const done = JSON.parse((await call(c, 'get_deployment', { id: started.deployment_id, wait_seconds: 30 })).text);
   assert.equal(done.status, 'success', done.output_tail);
@@ -233,7 +238,7 @@ test('部署：更新代码并执行部署命令，返回实际步骤', async ()
   assert.equal(fs.readFileSync(path.join(workdir, 'deployed.txt'), 'utf8'), 'deployed shop-api@main\n');
 
   // 回滚到旧提交
-  const back = JSON.parse((await call(c, 'deploy', { project: 'shop-api', ref: beforeSha })).text);
+  const back = JSON.parse((await call(c, 'deploy_project', { project: 'shop-api', ref: beforeSha })).text);
   const rolled = JSON.parse((await call(c, 'get_deployment', { id: back.deployment_id, wait_seconds: 30 })).text);
   assert.equal(rolled.status, 'success', rolled.output_tail);
   assert.equal(fs.readFileSync(path.join(workdir, 'app.txt'), 'utf8'), 'v1\n');
@@ -247,7 +252,7 @@ test('部署：更新代码并执行部署命令，返回实际步骤', async ()
 test('部署命令失败会如实报告', async () => {
   const c = await connect(adminToken);
   ctx.store.upsertTarget({ project: 'secret-billing', server: 'fake-1', workdir: tmp, git_update: false, deploy_command: 'echo about-to-fail; exit 3' });
-  const started = JSON.parse((await call(c, 'deploy', { project: 'secret-billing' })).text);
+  const started = JSON.parse((await call(c, 'deploy_project', { project: 'secret-billing' })).text);
   const done = JSON.parse((await call(c, 'get_deployment', { id: started.deployment_id, wait_seconds: 30 })).text);
   assert.equal(done.status, 'failed');
   assert.equal(done.results[0].exit_code, 3);
@@ -256,11 +261,11 @@ test('部署命令失败会如实报告', async () => {
 
 test('重启', async () => {
   const c = await connect(adminToken);
-  assert.match((await call(c, 'restart', { project: 'shop-api' })).text, /fake-1: 成功/);
+  assert.match((await call(c, 'restart_project', { project: 'shop-api' })).text, /fake-1: 成功/);
   assert.ok(fs.existsSync(path.join(tmp, 'srv', 'shop-api', 'restarted.txt')));
 });
 
-async function deployAndWait(c: Client, tool: 'deploy' | 'rollback', args: Record<string, unknown>) {
+async function deployAndWait(c: Client, tool: 'deploy_project' | 'rollback_project', args: Record<string, unknown>) {
   const started = await call(c, tool, args);
   assert.equal(started.isError, false, started.text);
   return JSON.parse((await call(c, 'get_deployment', { id: JSON.parse(started.text).deployment_id, wait_seconds: 40 })).text);
@@ -285,29 +290,29 @@ test('健康检查、一步回滚、通知', async () => {
   ctx.store.upsertTarget({ project: 'web', server: 'fake-1', workdir, runtime: 'custom', log_command: 'echo "ERROR db password=hunter2x"', deploy_command: '! grep -q broken app.txt', health_url: `http://127.0.0.1:${sitePort}/` });
 
   const v3 = push('v3\n');
-  const good = await deployAndWait(c, 'deploy', { project: 'web' });
+  const good = await deployAndWait(c, 'deploy_project', { project: 'web' });
   assert.equal(good.status, 'success', good.output_tail);
   assert.equal(good.results[0].health, 'passed');
 
   assert.equal(git(workdir, 'rev-parse', 'HEAD'), v3);
 
-  const back = await deployAndWait(c, 'rollback', { project: 'web' });
+  const back = await deployAndWait(c, 'rollback_project', { project: 'web' });
   assert.equal(back.status, 'success', back.output_tail);
   assert.equal(back.kind, 'rollback');
   assert.equal(git(workdir, 'rev-parse', 'HEAD'), v2);
-  const none = await call(c, 'rollback', { project: 'web' });
+  const none = await call(c, 'rollback_project', { project: 'web' });
   assert.ok(none.isError && /找不到/.test(none.text));
 
   // 失败时停在新版本，如实报告
   push('broken\n');
-  assert.equal((await deployAndWait(c, 'deploy', { project: 'web' })).status, 'failed');
+  assert.equal((await deployAndWait(c, 'deploy_project', { project: 'web' })).status, 'failed');
   assert.equal(fs.readFileSync(path.join(workdir, 'app.txt'), 'utf8'), 'broken\n');
 
   const mine = hooks.filter((h) => h.deployment.project === 'web').map((h) => h.event);
   assert.deepEqual(mine, ['deploy.success', 'rollback.success', 'deploy.failed']);
 
   const member = await connect(memberToken);
-  assert.ok((await call(member, 'rollback', { project: 'web' })).isError);
+  assert.ok((await call(member, 'rollback_project', { project: 'web' })).isError);
 });
 
 test('一键诊断与全局巡检能发现问题，日志里的密钥被打码', async () => {
@@ -489,10 +494,10 @@ test('网页后台：登录、改权限立即生效、吊销令牌连带断开 O
   const grant = (permissions: string[]) => api('PUT', `/users/${created.id}/grants`, { grants: [{ pattern: 'shop-*', permissions }] });
   assert.equal((await grant(['view', 'nope'])).status, 400);
   assert.equal((await grant(['restart'])).status, 200);
-  assert.equal((await call(c, 'restart', { project: 'shop-api' })).isError, false);
-  assert.ok((await call(c, 'deploy', { project: 'shop-api' })).isError);
+  assert.equal((await call(c, 'restart_project', { project: 'shop-api' })).isError, false);
+  assert.ok((await call(c, 'deploy_project', { project: 'shop-api' })).isError);
   await grant(['view']);
-  assert.ok((await call(c, 'restart', { project: 'shop-api' })).isError, '收回权限立即生效');
+  assert.ok((await call(c, 'restart_project', { project: 'shop-api' })).isError, '收回权限立即生效');
 
   const patId = ctx.store.listTokens(created.id)[0].id;
   const derived = ctx.store.issueToken(created.id, 'oauth_refresh', { parentId: patId, ttlSec: 60 });
@@ -570,6 +575,71 @@ test('网页后台：从密钥、服务器到项目都能添加，机密只进�
   await ok('PUT', '/servers/behind', { ...server, create: true, jump: 'web-new' });
   assert.match((await api('DELETE', '/servers/web-new')).data.error, /跳板机/);
   for (const u of ['/servers/behind', '/servers/web-new', '/ssh-keys/made', '/ssh-keys/pasted']) await ok('DELETE', u);
+});
+
+test('查找项目：列出服务器上还没添加的，添加后不再列出', async () => {
+  const base = `${baseUrl}/test-admin-path`;
+  const login = await fetch(`${base}/login`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ token: adminToken }) });
+  const headers = { cookie: login.headers.get('set-cookie')!.split(';')[0], 'content-type': 'application/json', 'x-requested-with': 'fetch' };
+  const discover = async () => (await (await fetch(`${base}/api/servers/fake-1/discover`, { method: 'POST', headers })).json()) as any;
+  const dir = path.join(tmp, 'home', 'found-me');
+  fs.mkdirSync(dir);
+  git(dir, 'init', '-q');
+  const mine = (r: any) => r.found.filter((f: any) => f.workdir === dir).map((f: any) => [f.runtime, f.name, f.branch]);
+  assert.deepEqual(mine(await discover()), [['custom', 'found-me', 'main']]);
+  ctx.store.upsertProject({ name: 'found-me' });
+  ctx.store.upsertTarget({ project: 'found-me', server: 'fake-1', workdir: dir, runtime: 'custom' });
+  const again = await discover();
+  assert.deepEqual(mine(again), []);
+  assert.ok(again.added >= 1);
+  ctx.store.deleteTargetById(ctx.store.targetsOfProject(ctx.store.projectByName('found-me')!.id)[0].id);
+});
+
+test('添加本机：指纹和本机文件一致才信任，重复运行不换密钥', async () => {
+  const s = ctx.store.serverByName('fake-1')!;
+  const hostKey = await new Promise<Buffer>((resolve) => {
+    const c = new ssh2.Client();
+    c.on('error', () => {}).connect({ host: s.host, port: s.port, username: 'x', hostVerifier: (k: Buffer) => { resolve(k); return false; } });
+  });
+  const env = { ...process.env, DATA_DIR: path.join(tmp, 'local-data'), MASTER_KEY: 'local-test-master-key', PUBLIC_URL: 'http://127.0.0.1:1', NODE_NO_WARNINGS: '1' };
+  const cli = (args: string[], input = '') =>
+    new Promise<{ code: number | null; out: string }>((resolve) => {
+      const p = spawn(process.execPath, ['--import', 'tsx', 'src/cli.ts', ...args], { env });
+      let out = '';
+      p.stdout.on('data', (d) => (out += d));
+      p.stderr.on('data', (d) => (out += d));
+      p.on('close', (code) => resolve({ code, out }));
+      p.stdin.end(input);
+    });
+  const local = ['--user', 'me', '--host', s.host, '--port', String(s.port)];
+  const mine = `ssh-ed25519 ${hostKey.toString('base64')} root@x\n`;
+  const key = await cli(['local', 'key', ...local], mine);
+  assert.match(key.out, /^ssh-ed25519 \S+/);
+  assert.equal((await cli(['local', 'key', ...local], mine)).out, key.out);
+  const other = await cli(['local', 'add', ...local], `${ssh2.utils.generateKeyPairSync('ed25519').public} root@x\n`);
+  assert.equal(other.code, 1);
+  assert.match(other.out, /指纹和本机的不一样/);
+  const ok = await cli(['local', 'add', ...local], mine);
+  assert.equal(ok.code, 0, ok.out);
+  // 同一台机器换个名字再添加：不重复添加，也不生成新密钥
+  assert.match((await cli(['local', 'key', ...local, '--name', 'again'], mine)).out, /已经添加过了，名字是 local/);
+});
+
+test('init --reset：令牌丢了能重发，旧令牌和它的会话都失效', async () => {
+  const dir = path.join(tmp, 'reset-data');
+  const env = { ...process.env, DATA_DIR: dir, MASTER_KEY: 'reset-test-master-key', PUBLIC_URL: 'http://127.0.0.1:1', NODE_NO_WARNINGS: '1' };
+  const init = (...args: string[]) => execFileSync(process.execPath, ['--import', 'tsx', 'src/cli.ts', 'init', ...args], { env, encoding: 'utf8', stdio: 'pipe' });
+  const tokenIn = (out: string) => /ops_[\w-]+/.exec(out)![0];
+  const old = tokenIn(init());
+  assert.throws(() => init(), /init --reset/);
+  assert.equal(init('--if-needed'), '');
+  const store = new Store(dir, new Vault(env.MASTER_KEY));
+  const { user, row } = store.verifyToken(old, ['pat'])!;
+  const session = store.issueToken(user.id, 'web', { parentId: row.id });
+  const fresh = tokenIn(init('--reset'));
+  assert.equal(store.verifyToken(old, ['pat']), undefined);
+  assert.equal(store.verifyToken(session, ['web']), undefined);
+  assert.equal(store.verifyToken(fresh, ['pat'])?.user.role, 'admin');
 });
 
 test('主机指纹变化时拒绝连接', async () => {

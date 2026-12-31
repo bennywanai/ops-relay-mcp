@@ -68,9 +68,8 @@
       <div class="stage">
         <div class="talk" data-tab="Triển khai">
           <div class="ask">Triển khai bản mới nhất của pay-bot</div>
-          <div class="call">Gọi <code>deploy</code>, chỉ trả về kế hoạch, chưa thực hiện</div>
+          <div class="call">Gọi <code>deploy_project</code> để cập nhật mã và chạy lệnh triển khai</div>
           <div class="out">Phiên bản a41c9e2 → 7f03bd8<br>Máy chủ pay-1, sau đó pay-2</div>
-          <div class="ask">Làm đi</div>
           <div class="out">pay-1 <i>thành công</i><br>pay-2 <i>thành công</i></div>
         </div>
         <div class="talk" data-tab="Xem log">
@@ -81,7 +80,7 @@
         </div>
         <div class="talk" data-tab="Kiểm tra">
           <div class="ask">Hiện dự án nào đang có vấn đề?</div>
-          <div class="call">Gọi <code>find_issues</code> để kiểm tra mọi dự án và máy chủ</div>
+          <div class="call">Gọi <code>diagnose</code> để kiểm tra mọi dự án và máy chủ</div>
           <div class="out">shop-api <b>container liên tục khởi động lại</b><br>shop-web-1 <b>ổ đĩa đã dùng 91%</b></div>
           <p>Có hai vấn đề. Hãy xem log của shop-api trước, sau đó dọn ổ đĩa trên shop-web-1.</p>
         </div>
@@ -108,70 +107,35 @@
       <div class="head"><h2>Sau khi lên mạng, cứ tiếp tục trò chuyện</h2></div>
       <div class="feats">
         <div><h3>Xem log trực tuyến</h3><p>Hỗ trợ Docker Compose, Docker, pm2, systemd và tệp log. Mật khẩu và token ở các định dạng phổ biến được tự động ẩn.</p></div>
-        <div><h3>Chẩn đoán một bước</h3><p>Xem cùng lúc trạng thái, log lỗi, các lần triển khai gần đây và so sánh với commit mới nhất trên GitHub.</p></div>
+        <div><h3>Chẩn đoán một bước</h3><p>Xem cùng lúc trạng thái, phiên bản hiện tại, nhật ký lỗi và các lần triển khai gần đây.</p></div>
         <div><h3>Kiểm tra toàn bộ</h3><p>Kiểm tra mọi dự án và máy chủ, chỉ liệt kê những nơi có vấn đề.</p></div>
-        <div><h3>Triển khai và khôi phục</h3><p>Bạn xem kế hoạch trước, và chỉ khi bạn xác nhận thì mới thực hiện. Nếu có sự cố, chỉ cần một câu để quay lại bản trước.</p></div>
-        <div><h3>Kiểm tra và tự động khôi phục</h3><p>Xác nhận dịch vụ đã thực sự chạy, nếu không thì tự quay về mã trước đó. Cần cấu hình. Không hoàn tác việc di chuyển cơ sở dữ liệu.</p></div>
+        <div><h3>Triển khai và quay lại</h3><p>Điền lệnh triển khai thì AI có thể cập nhật dự án. Để trống thì chỉ xem được. Nếu có sự cố, chỉ cần một câu để quay lại phiên bản trước.</p></div>
+        <div><h3>Kiểm tra sức khỏe</h3><p>Xác nhận dịch vụ thực sự đã chạy. Nếu không, lần triển khai bị coi là thất bại và các máy chủ còn lại không bị động tới. Cần cấu hình.</p></div>
         <div><h3>Thông báo triển khai</h3><p>Gửi kết quả tới Telegram, Slack, Discord, Feishu, DingTalk hoặc WeCom. Cần cấu hình.</p></div>
         <div><h3>Đọc và ghi tệp, dữ liệu</h3><p>Xem, thêm, sửa và xóa tệp dự án cùng dữ liệu trong PostgreSQL, MySQL và SQLite, trong phạm vi bạn cho phép.</p></div>
         <div><h3>Phân quyền trên trang quản trị</h3><p>Cấp cho mỗi AI hoặc đồng nghiệp một token và chọn việc được làm trong từng dự án. Thay đổi có hiệu lực ngay, mọi thao tác đều được ghi lại.</p></div>
         <div><h3>Thông tin đăng nhập không qua AI</h3><p>Khóa SSH và token GitHub chỉ được nhập trên trang quản trị hoặc ngay trên máy chủ trung chuyển, và lưu ở dạng mã hóa. Hội thoại chỉ hiện tên của chúng.</p></div>
         <div><h3>Khó bị quét ra</h3><p>Lối vào nằm dưới một đường dẫn ngẫu nhiên. Mọi địa chỉ khác chỉ trả về trang 404 trống, không lộ đây là dịch vụ gì.</p></div>
         <div><h3>Mã hóa kháng lượng tử</h3><p>Kết nối HTTPS và SSH ưu tiên trao đổi khóa kháng lượng tử. Với SSH, máy chủ cần OpenSSH 9.9 trở lên. Nếu bên kia không hỗ trợ, hệ thống dùng mã hóa thông thường.</p></div>
-        <div><h3>Nhiều tài khoản GitHub</h3><p>Mỗi dự án dùng tài khoản riêng để xem commit, kết quả CI và lấy mã khi triển khai.</p></div>
+        <div><h3>Nhiều tài khoản GitHub</h3><p>Mỗi dự án dùng tài khoản riêng để lấy mã.</p></div>
       </div>
     </div>
   </section>
 
   <section id="start">
     <div class="wrap split">
-      <div class="head"><h2>Cài đặt trong năm bước</h2><p>Bạn cần một máy có Docker và một tên miền trỏ tới máy đó. Chứng chỉ HTTPS được cấp tự động. Nếu có nhiều máy chủ, nên dùng riêng một máy. Nếu chỉ có một, bạn có thể cài ngay trên đó, miễn là cổng 80 và 443 còn trống.</p></div>
+      <div class="head"><h2>Cài đặt trong ba bước</h2><p>Bạn cần một máy có Docker và một tên miền trỏ tới máy đó. Nếu có nhiều máy chủ, nên dùng một máy riêng. Nếu chỉ có một, cứ cài ngay trên đó, kể cả khi đã có trang web.</p></div>
       <ol class="steps">
         <li>
-          <h3>Tải mã nguồn</h3>
-          <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
-cd ops-relay-mcp
-cp .env.example .env</code></pre>
-          <p>Điền <code>DOMAIN</code> trong <code>.env</code>. Tên miền sẽ nằm trong hồ sơ công khai, nên hãy chọn tên không lộ mục đích sử dụng.</p>
-        </li>
-        <li>
-          <h3>Tạo khóa chính và đường dẫn vào</h3>
-          <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
-docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
-          <p>Ghi kết quả thứ nhất vào <code>.env</code> ở mục <code>MASTER_KEY</code> và sao lưu riêng. Sau đó đặt <code>PUBLIC_URL</code> thành <code>https://ten-mien-cua-ban/KET_QUA_THU_HAI</code>.</p>
-        </li>
-        <li>
-          <h3>Khởi động và tạo quản trị viên</h3>
-          <pre><code>docker compose up -d --build
-docker compose exec app opsmcp init</code></pre>
-          <p>Token quản trị và địa chỉ trang quản trị sẽ hiện ra. Token chỉ hiện một lần. Hãy lưu lại ngay.</p>
+          <h3>Tải về và cài đặt</h3>
+          <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git relay
+cd relay
+./install.sh</code></pre>
+          <p>Nhập tên miền khi được hỏi, phần còn lại là tự động. Tên miền được ghi công khai, nên hãy chọn tên không lộ mục đích. Cuối cùng, mã token quản trị và địa chỉ trang quản trị sẽ hiện ra. Token chỉ hiện một lần, hãy lưu ngay.</p>
         </li>
         <li>
           <h3>Thêm máy chủ và dự án</h3>
-          <p>Đăng nhập trang quản trị, tạo khóa SSH rồi chạy lệnh được hiển thị trên máy chủ của bạn. Sau đó lần lượt thêm máy chủ, dự án và nơi triển khai.</p>
-          <details><summary>Có nhiều máy chủ? Nhập từ tệp</summary><p>Đặt khóa riêng và tệp danh sách vào <code>./secrets/</code>, rồi chạy:</p><pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre><pre><code>ssh_keys:
-  - name: main
-    file: /secrets/id_ed25519
-github_accounts:
-  - name: company
-    token_env: GH_TOKEN_COMPANY  # chỉ ghi tên biến môi trường
-servers:
-  - name: shop-web-1
-    host: 10.0.1.11
-    user: deploy
-    ssh_key: main
-    tags: [prod]
-projects:
-  - name: shop-api
-    repo: my-company/shop-api
-    branch: main
-    github_account: company
-    targets:
-      - server: shop-web-1
-        env: prod
-        workdir: /srv/shop-api
-        runtime: compose
-        service: api</code></pre></details>
+          <p>Đăng nhập trang quản trị, thêm máy chủ, bấm “查找项目” (Tìm dự án) rồi chọn những dự án có sẵn. Để AI triển khai được, hãy điền lệnh triển khai bạn thường dùng.</p>
         </li>
         <li>
           <h3>Đặt quyền cho AI</h3>
@@ -205,28 +169,24 @@ projects:
 
   <section id="tools">
     <div class="wrap split">
-      <div class="head"><h2>Công cụ dành cho AI</h2><p>Thành viên không thấy các công cụ quản trị.</p></div>
+      <div class="head"><h2>Công cụ dành cho AI</h2></div>
       <div>
         <details>
           <summary>Tra cứu</summary>
           <dl>
-            <div><dt><code>find_issues</code></dt><dd>Kiểm tra mọi dự án và máy chủ, chỉ liệt kê vấn đề</dd></div>
-            <div><dt><code>diagnose_project</code></dt><dd>Trạng thái, lỗi và các lần triển khai gần đây của một dự án</dd></div>
-            <div><dt><code>list_projects</code><code>get_project</code></dt><dd>Tìm dự án, xem kho mã, nhánh và cấu hình triển khai</dd></div>
-            <div><dt><code>list_servers</code></dt><dd>Tìm máy chủ và xem các dự án đang chạy trên đó</dd></div>
-            <div><dt><code>get_logs</code></dt><dd>Đọc log, lọc theo số dòng, từ khóa và thời gian</dd></div>
-            <div><dt><code>project_status</code></dt><dd>Trạng thái tiến trình hoặc container và commit hiện tại</dd></div>
-            <div><dt><code>server_health</code></dt><dd>Tải, bộ nhớ, ổ đĩa và các tiến trình tốn tài nguyên nhất</dd></div>
-            <div><dt><code>github_commits</code><code>github_workflow_runs</code></dt><dd>Commit gần đây và kết quả GitHub Actions</dd></div>
+            <div><dt><code>list_projects</code></dt><dd>Tìm dự án, xem kho mã, nhánh và cấu hình triển khai</dd></div>
+            <div><dt><code>get_logs</code></dt><dd>Đọc nhật ký, lọc theo số dòng, từ khóa và thời gian</dd></div>
+            <div><dt><code>diagnose</code></dt><dd>Kiểm tra một dự án, một máy chủ hoặc tất cả để tìm vấn đề</dd></div>
           </dl>
         </details>
         <details>
           <summary>Triển khai</summary>
           <dl>
-            <div><dt><code>deploy</code></dt><dd>Cập nhật mã và khởi động lại, sau khi xác nhận</dd></div>
-            <div><dt><code>rollback</code></dt><dd>Quay lại bản trước, sau khi xác nhận</dd></div>
-            <div><dt><code>restart</code></dt><dd>Chỉ khởi động lại dịch vụ, sau khi xác nhận</dd></div>
-            <div><dt><code>get_deployment</code><code>list_deployments</code></dt><dd>Tiến độ, kết quả và lịch sử triển khai</dd></div>
+            <div><dt><code>deploy_project</code></dt><dd>Cập nhật mã và chạy lệnh triển khai</dd></div>
+            <div><dt><code>rollback_project</code></dt><dd>Quay lại phiên bản trước</dd></div>
+            <div><dt><code>restart_project</code></dt><dd>Chạy lệnh khởi động lại</dd></div>
+            <div><dt><code>get_deployment</code></dt><dd>Tiến độ, kết quả và lịch sử triển khai</dd></div>
+            <div><dt><code>run_command</code></dt><dd>Chạy lệnh bất kỳ trong thư mục dự án. Cần cấp quyền riêng</dd></div>
           </dl>
         </details>
         <details>
@@ -236,16 +196,6 @@ projects:
             <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>Tạo, sửa và xóa tệp</dd></div>
             <div><dt><code>data_schema</code><code>query_data</code></dt><dd>Xem cấu trúc bảng và truy vấn từng bảng một</dd></div>
             <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>Thêm, sửa và xóa dữ liệu</dd></div>
-          </dl>
-        </details>
-        <details>
-          <summary>Quản trị</summary>
-          <dl>
-            <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>Quản lý danh sách máy chủ và dự án trong hội thoại, không gồm thông tin đăng nhập</dd></div>
-            <div><dt><code>admin_set_grant</code><code>admin_list_users</code></dt><dd>Cấp quyền và xem người dùng</dd></div>
-            <div><dt><code>admin_list_credentials</code></dt><dd>Xem tên các thông tin đăng nhập đã lưu</dd></div>
-            <div><dt><code>admin_audit_log</code></dt><dd>Xem nhật ký thao tác</dd></div>
-            <div><dt><code>run_command</code></dt><dd>Chạy lệnh bất kỳ trên một máy chủ. Mặc định tắt</dd></div>
           </dl>
         </details>
       </div>
@@ -258,9 +208,9 @@ projects:
       <ul class="safe">
         <li><b>Giới hạn người được đăng nhập máy này</b>Cập nhật bản vá kịp thời. Sao lưu cả ổ dữ liệu và <code>MASTER_KEY</code>, và cất ở hai nơi khác nhau.</li>
         <li><b>Không dùng root</b>Tạo khóa SSH riêng cho máy chủ trung chuyển và một người dùng triển khai trên từng máy chủ, chỉ với quyền sudo cần thiết.</li>
-        <li><b>Cấp quyền tối thiểu cho token GitHub</b>Dùng fine-grained PAT chỉ có quyền đọc Contents và Actions, cho đúng những kho mã cần thiết.</li>
-        <li><b>Chỉ cấp quyền cần thiết</b>Triển khai và khởi động lại sẽ hỏi xác nhận trước. Thay đổi tệp và dữ liệu được thực hiện ngay và không thể khôi phục khi đã xóa, nên hãy sao lưu cơ sở dữ liệu.</li>
-        <li><b>Luôn tắt <code>run_command</code></b>Khi bật, phiên AI của quản trị viên có thể chạy bất kỳ lệnh nào trên mọi máy chủ.</li>
+        <li><b>Cấp quyền tối thiểu cho token GitHub</b>Dùng fine-grained PAT chỉ có quyền đọc Contents, và chỉ cho những kho mã cần thiết.</li>
+        <li><b>Chỉ cấp quyền cần thiết</b>Triển khai, khởi động lại và thay đổi tệp, dữ liệu đều chạy ngay, không hỏi lại. Dữ liệu đã xóa không khôi phục được, hãy sao lưu cơ sở dữ liệu trước.</li>
+        <li><b>Cẩn thận với <code>run_command</code></b>Khi bật, AI có thể chạy lệnh bất kỳ với người dùng mà trạm trung chuyển đăng nhập, không chỉ trong dự án đó.</li>
       </ul>
     </div>
   </section>

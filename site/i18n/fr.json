@@ -39,16 +39,15 @@
     "deploy": {
       "tab": "Déployer",
       "ask": "Déploie la dernière version de pay-bot",
-      "call": "Appelle `deploy`, qui renvoie un plan sans rien exécuter",
+      "call": "Appelle `deploy_project` pour mettre à jour le code et lancer la commande de déploiement",
       "version": "Version",
       "order": "Serveurs : pay-1, puis pay-2",
-      "confirm": "Vas-y",
       "ok": "réussi"
     },
     "scan": {
       "tab": "Tout vérifier",
       "ask": "Quels projets ont un problème en ce moment ?",
-      "call": "Appelle `find_issues` pour vérifier tous les projets et serveurs",
+      "call": "Appelle `diagnose` pour vérifier tous les projets et serveurs",
       "restarting": "le conteneur redémarre en boucle",
       "disk": "disque plein à 91 %",
       "answer": "Deux problèmes trouvés. Regardez d'abord les journaux de shop-api, puis libérez de l'espace sur shop-web-1."
@@ -76,7 +75,7 @@
       ],
       [
         "Diagnostic en une étape",
-        "État, erreurs, déploiements récents et comparaison avec le dernier commit GitHub, en une seule fois."
+        "Obtenez d’un coup l’état, la version actuelle, les journaux d’erreurs et les déploiements récents."
       ],
       [
         "Vérification globale",
@@ -84,11 +83,11 @@
       ],
       [
         "Déployer et revenir en arrière",
-        "Vous voyez d'abord le plan, et rien ne s'exécute sans votre accord. En cas de souci, une phrase suffit pour retrouver la version précédente."
+        "Indiquez une commande de déploiement et l’IA peut mettre à jour le projet. Sans commande, elle ne peut que consulter. En cas de problème, une seule demande suffit pour revenir à la version précédente."
       ],
       [
-        "Contrôle et retour automatiques",
-        "Vérifie que le service a bien démarré et, sinon, revient au code précédent. À configurer. Les migrations de base de données ne sont pas annulées."
+        "Contrôles de santé",
+        "Vérifie que le service a vraiment démarré. Sinon, le déploiement échoue et les autres serveurs ne sont pas touchés. À configurer."
       ],
       [
         "Notifications de déploiement",
@@ -116,38 +115,27 @@
       ],
       [
         "Plusieurs comptes GitHub",
-        "Chaque projet utilise son propre compte pour consulter les commits et la CI, et récupérer le code au déploiement."
+        "Chaque projet utilise son propre compte pour récupérer le code."
       ]
     ]
   },
   "start": {
-    "h": "Installation en cinq étapes",
-    "p": "Il vous faut une machine avec Docker et un domaine qui pointe vers elle. Le certificat HTTPS est obtenu automatiquement. Avec plusieurs serveurs, réservez-en un. Avec un seul, installez-le dessus, si les ports 80 et 443 sont libres.",
+    "h": "Installation en trois étapes",
+    "p": "Il vous faut une machine avec Docker et un domaine qui pointe vers elle. Avec plusieurs serveurs, réservez-en un. Avec un seul, installez-le dessus, même s’il héberge déjà un site.",
     "steps": [
       [
-        "Téléchargez le code",
-        "Renseignez `DOMAIN` dans `.env`. Les noms de domaine figurent dans des registres publics : choisissez-en un qui ne révèle pas son usage."
+        "Télécharger et installer",
+        "Saisissez votre domaine quand on vous le demande. Le reste est automatique. Les domaines figurent dans des registres publics : choisissez un nom qui ne révèle pas son usage. À la fin s’affichent le jeton d’administrateur et l’adresse du panneau web. Le jeton n’est affiché qu’une fois, enregistrez-le aussitôt."
       ],
       [
-        "Générez la clé maîtresse et le chemin d'entrée",
-        "Placez le premier résultat dans `.env` sous `MASTER_KEY` et gardez-en une copie à part. Donnez ensuite à `PUBLIC_URL` la valeur `https://votre-domaine/SECOND_RESULTAT`."
-      ],
-      [
-        "Démarrez et créez un administrateur",
-        "Le jeton administrateur et l'adresse du panneau web s'affichent. Le jeton n'apparaît qu'une fois. Enregistrez-le tout de suite."
-      ],
-      [
-        "Ajoutez serveurs et projets",
-        "Connectez-vous au panneau web, générez une clé SSH et lancez sur votre serveur la commande affichée. Ajoutez ensuite le serveur, le projet et son emplacement de déploiement."
+        "Ajouter des serveurs et des projets",
+        "Connectez-vous au panneau web, ajoutez un serveur, puis cliquez sur « 查找项目 » (Rechercher des projets) et cochez ceux que vous voulez. Pour que l’IA puisse déployer, indiquez votre commande de déploiement habituelle."
       ],
       [
         "Réglez les droits de l'IA",
         "Dans le panneau, créez un accès et cochez ses droits. Placez ensuite son jeton dans le client d'IA. Ne donnez jamais le jeton administrateur à une IA."
       ]
-    ],
-    "example": "Beaucoup de serveurs ? Importez-les depuis un fichier",
-    "comment": "uniquement le nom de la variable d'environnement",
-    "importNote": "Placez la clé privée et l'inventaire dans `./secrets/`, puis lancez :"
+    ]
   },
   "clients": {
     "h": "Connectez votre client d'IA",
@@ -168,28 +156,23 @@
   },
   "tools": {
     "h": "Les outils à disposition de l'IA",
-    "p": "Les membres ne voient pas les outils d'administration.",
     "groups": [
       {
         "h": "Consultation",
         "items": [
-          "Vérifie tous les projets et serveurs et n'affiche que les problèmes",
-          "État, erreurs et déploiements récents d'un projet",
-          "Recherche des projets, avec dépôt, branche et configuration",
-          "Recherche des serveurs et des projets qu'ils hébergent",
-          "Lit les journaux, filtrés par lignes, mot-clé et durée",
-          "État des processus ou conteneurs et commit déployé",
-          "Charge, mémoire, disque et processus les plus gourmands",
-          "Commits récents et résultats GitHub Actions"
+          "Rechercher des projets et voir leur dépôt, leur branche et leur configuration",
+          "Lire les journaux, filtrés par nombre de lignes, mot-clé et période",
+          "Vérifier un projet, un serveur ou l’ensemble, et trouver ce qui ne va pas"
         ]
       },
       {
         "h": "Déploiement",
         "items": [
-          "Met à jour le code et redémarre, après confirmation",
-          "Revient à la version précédente, après confirmation",
-          "Redémarre seulement le service, après confirmation",
-          "Progression, sortie et historique des déploiements"
+          "Mettre à jour le code et lancer la commande de déploiement",
+          "Revenir à la version précédente",
+          "Lancer la commande de redémarrage",
+          "Progression, sortie et historique des déploiements",
+          "Exécuter n’importe quelle commande dans le dossier du projet. Autorisation distincte requise"
         ]
       },
       {
@@ -199,16 +182,6 @@
           "Crée, modifie et supprime des fichiers",
           "Affiche la structure des tables et interroge une table à la fois",
           "Ajoute, modifie et supprime des données"
-        ]
-      },
-      {
-        "h": "Administration",
-        "items": [
-          "Gère la liste des serveurs et projets en conversation, sans identifiants",
-          "Accorde des droits et liste les utilisateurs",
-          "Affiche les noms des identifiants enregistrés",
-          "Consulte le journal d'audit",
-          "Exécute une commande sur un serveur choisi. Désactivé par défaut"
         ]
       }
     ]
@@ -227,15 +200,15 @@
       ],
       [
         "Donnez un accès minimal aux jetons GitHub",
-        "Utilisez un fine-grained PAT en lecture seule sur Contents et Actions, pour les seuls dépôts nécessaires."
+        "Utilisez un PAT fine-grained avec un accès en lecture seule à Contents, limité aux dépôts nécessaires."
       ],
       [
         "N'autorisez que le nécessaire",
-        "Déployer et redémarrer demandent d'abord une confirmation. Les changements de fichiers et de données sont immédiats et une suppression est définitive : sauvegardez votre base de données."
+        "Les déploiements, les redémarrages et les modifications de fichiers et de données s’exécutent immédiatement, sans nouvelle confirmation. Une suppression est définitive : sauvegardez votre base de données."
       ],
       [
-        "Laissez `run_command` désactivé",
-        "Une fois activé, la session d'IA d'un administrateur peut exécuter n'importe quelle commande sur tous les serveurs."
+        "Prudence avec `run_command`",
+        "Avec cette autorisation, l’IA peut exécuter n’importe quelle commande sous l’utilisateur du relais, pas seulement dans ce projet."
       ]
     ]
   },
