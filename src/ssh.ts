@@ -202,7 +202,19 @@ export class SshPool {
     if (conn.parent) this.close(conn.parent);
   }
 
-  private async connect(server: Server, depth: number): Promise<Conn> {
+  /** 只取主机公钥的指纹，不登录，给管理员核对用。 */
+  async hostKey(server: Server): Promise<{ type: string; fingerprint: string }> {
+    let found: { type: string; fingerprint: string } | undefined;
+    try {
+      this.close(await this.connect(server, 0, (k) => (found = k)));
+    } catch (e) {
+      if (!found) throw e;
+    }
+    return found!;
+  }
+
+  /** 传了 probe 就只上报主机指纹，然后断开，不会把凭据发给对方。 */
+  private async connect(server: Server, depth: number, probe?: (k: { type: string; fingerprint: string }) => void): Promise<Conn> {
     if (depth > 3) throw new Error('跳板机层级过深（最多 3 层）');
     const cfg: ConnectConfig = {
       host: server.host,
@@ -229,6 +241,10 @@ export class SshPool {
     let fingerprintMismatch: string | undefined;
     cfg.hostVerifier = (hostKey: Buffer) => {
       const fp = 'SHA256:' + createHash('sha256').update(hostKey).digest('base64').replace(/=+$/, '');
+      if (probe) {
+        probe({ type: hostKey.toString('latin1', 4, 4 + hostKey.readUInt32BE(0)), fingerprint: fp });
+        return false;
+      }
       const known = this.store.serverById(server.id)?.host_fingerprint;
       if (!known) {
         this.store.setServerFingerprint(server.id, fp);
@@ -270,7 +286,7 @@ export class SshPool {
         reject(
           new Error(
             fingerprintMismatch
-              ? `服务器 ${server.name} 的主机指纹变了（现在是 ${fingerprintMismatch}）。如果是重装了系统，请管理员用 admin_upsert_server 的 reset_host_key 重置；否则可能存在中间人攻击。`
+              ? `服务器 ${server.name} 的主机指纹变了（现在是 ${fingerprintMismatch}）。如果是重装了系统，请管理员在网页后台重新核对指纹，或用 admin_upsert_server 的 reset_host_key 重置；否则可能存在中间人攻击。`
               : `SSH 连接 ${server.name} (${server.username}@${server.host}:${server.port}) 失败: ${e.message}${this.opts.requirePq && /key exchange/i.test(e.message) ? '（已设置 SSH_REQUIRE_PQ=true，服务器需要 OpenSSH 9.9 以上）' : ''}`,
           ),
         );
