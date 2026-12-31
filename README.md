@@ -114,6 +114,20 @@ docker compose exec app opsmcp import /secrets/inventory.yaml
 
 任何一项都可以用 `log_command` / `deploy_command` / `restart_command` / `status_command` 覆盖。
 
+### 项目有自己的部署脚本
+
+项目目录里有 `deploy.sh`、`scripts/deploy.sh`、`bin/deploy` 这类脚本、却没填 `deploy_command` 时，中转站会**拒绝部署和回滚**，因为默认命令会绕过脚本里的检查和分步切换。保存部署目标和查看部署计划时都会提醒。要么填上脚本，要么把默认命令原样写进 `deploy_command`，表示确认不用脚本。
+
+```yaml
+git_update: false                        # 脚本自己会拉代码时关掉，免得中转站抢先更新
+deploy_command: ./deploy.sh
+preview_command: ./deploy.sh --plan      # 可选，必须只读：每次看部署计划都会执行，输出附在计划里，最多 50 秒
+rollback_command: ./deploy.sh --rollback # 可选；不填则检出旧提交后重新执行部署命令
+disabled: [restart]                      # 可选；禁止 deploy / rollback / restart，对管理员也生效
+```
+
+关掉 `git_update` 后，`deploy_command` 里没有用到 `$DEPLOY_REF` 的，不接受指定版本；没填 `rollback_command` 的，不能用 `rollback`；`auto_rollback` 也不会执行。填了 `rollback_command` 时同样不会自动回滚，由项目脚本自己处理失败。部署最长执行 30 分钟，超时按失败处理；脚本如果把工作放到后台，可能还在服务器上继续跑。
+
 部署流程：进入 `workdir` → 如果是 git 仓库就 `fetch`，切到目标分支并 **只允许快进**（服务器上有分叉的本地提交会直接失败，不会被覆盖）；目标是标签或提交哈希时 detach 到该版本 → 执行 `deploy_command` 或上表默认命令。项目关联了 GitHub 账号时，令牌只在更新代码这一步通过环境变量提供给 git（仅对 `https://github.com` 远端生效），不落盘，`deploy_command` 读不到。`deploy_command` 里可以用 `$DEPLOY_PROJECT`、`$DEPLOY_ENV`、`$DEPLOY_REF`。
 
 ### 健康检查与自动回滚

@@ -370,6 +370,8 @@ function serversTab() {
 const RUNTIME_LABELS = [['compose', 'Docker Compose'], ['docker', '单个 Docker 容器'], ['pm2', 'PM2'], ['systemd', 'systemd 服务'], ['file', '只有日志文件'], ['custom', '全部自定义命令']];
 const SERVICE_LABELS = { compose: '服务名（可不填）', docker: '容器名', pm2: '进程名', systemd: '单元名' };
 
+const ACTIONS = [['deploy', '部署'], ['rollback', '回滚'], ['restart', '重启']];
+
 function targetForm(p, t) {
   const result = el('pre', { hidden: true });
   const service = el('span', {}, '');
@@ -381,17 +383,19 @@ function targetForm(p, t) {
     { key: 'service', label: service, value: t?.service, show: (v) => { service.textContent = SERVICE_LABELS[v.runtime] || ''; return v.runtime in SERVICE_LABELS; } },
     { key: 'log_path', label: '日志文件', value: t?.log_path, placeholder: '/var/log/my-app.log', show: (v) => v.runtime === 'file' },
     { key: 'git_update', label: '部署时先从 GitHub 更新代码', type: 'check', value: t ? t.git_update : true },
-    { key: 'more', label: '显示高级设置（自定义命令、健康检查、自动回滚）', type: 'check', value: !!t && !!(t.log_command || t.deploy_command || t.restart_command || t.status_command || t.health_url || t.health_command || t.auto_rollback) },
-    ...[['deploy_command', '部署命令', '留空用默认命令，例如 npm ci && npm run build && pm2 reload api'], ['restart_command', '重启命令', '留空用默认命令'], ['log_command', '日志命令', '留空用默认命令'], ['status_command', '状态命令', '留空用默认命令'], ['health_url', '健康检查地址', 'http://127.0.0.1:3000/health'], ['health_command', '健康检查命令', '没有地址时用，退出码 0 算健康']]
+    { key: 'more', label: '显示高级设置（自定义命令、健康检查、回滚、禁用操作）', type: 'check', value: !!t && !!(t.log_command || t.deploy_command || t.restart_command || t.status_command || t.health_url || t.health_command || t.auto_rollback || t.rollback_command || t.preview_command || t.disabled) },
+    ...[['deploy_command', '部署命令', '留空用默认命令；项目有自己的部署脚本时填它，例如 ./deploy.sh'], ['preview_command', '预览命令（只读）', '看部署计划时执行，例如 ./deploy.sh --plan'], ['rollback_command', '回滚命令', '留空则退回旧提交后重新执行部署命令'], ['restart_command', '重启命令', '留空用默认命令'], ['log_command', '日志命令', '留空用默认命令'], ['status_command', '状态命令', '留空用默认命令'], ['health_url', '健康检查地址', 'http://127.0.0.1:3000/health'], ['health_command', '健康检查命令', '没有地址时用，退出码 0 算健康']]
       .map(([key, label, placeholder]) => ({ key, label, placeholder, value: t?.[key], show: (v) => v.more })),
     { key: 'health_timeout', label: '最多等几秒', value: t?.health_timeout ?? 60, show: (v) => v.more },
     { key: 'auto_rollback', label: '部署失败时自动退回上一个版本', type: 'check', value: t?.auto_rollback, show: (v) => v.more },
+    ...ACTIONS.map(([key, label]) => ({ key: 'no_' + key, label: '禁止' + label, type: 'check', value: t?.disabled.split(',').includes(key), show: (v) => v.more })),
   ];
   return el('div', { class: 'rule' }, t && el('b', {}, t.env + ' @ ' + t.server), form(fields, t ? '保存' : '添加部署位置', async (v) => {
-    await api('PUT', '/targets', { ...v, more: undefined, project: p.name, create: !t, health_timeout: Number(v.health_timeout) });
+    const disabled = ACTIONS.map((a) => a[0]).filter((a) => v['no_' + a]);
+    const r = await api('PUT', '/targets', { ...v, more: undefined, project: p.name, create: !t, health_timeout: Number(v.health_timeout), disabled });
     opened.delete('target:new:' + p.name);
     await reload();
-    toast('已保存');
+    r.warning ? toast('已保存。注意：' + r.warning, true) : toast('已保存');
   }, t && [
     button('检查运行状态', async () => { result.textContent = '检查中…'; result.hidden = false; try { result.textContent = (await api('POST', '/targets/' + t.id + '/check')).output || '(没有输出)'; } catch (e) { result.textContent = '失败：' + e.message; } }),
     confirmButton('删除', '确定删除', async () => { await api('DELETE', '/targets/' + t.id); await reload(); }),

@@ -49,7 +49,7 @@ after(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-const target = (t: Partial<Target>) => ({ workdir: '', runtime: 'custom', service: '', env: 'prod', health_url: '', health_command: '', health_timeout: 5, log_command: '', deploy_command: '', ...t }) as Target;
+const target = (t: Partial<Target>) => ({ workdir: '', runtime: 'custom', service: '', env: 'prod', health_url: '', health_command: '', health_timeout: 5, log_command: '', deploy_command: '', rollback_command: '', disabled: '', ...t }) as Target;
 
 test('没有 bash、timeout 的系统也能执行，且支持 keyboard-interactive 密码', async () => {
   // 登录 shell 是 sh，PATH 里没有 bash；[ -z "$BASH_VERSION" ] 确认确实走了 sh

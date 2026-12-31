@@ -98,6 +98,10 @@ projects:
         workdir: /var/www/legacy
         runtime: file
         log_path: /var/log/nginx/legacy.error.log
+        git_update: false              # deploy.sh 自己会更新代码
         deploy_command: ./deploy.sh
+        preview_command: ./deploy.sh --plan       # 看部署计划时执行，必须只读
+        rollback_command: ./deploy.sh --rollback
+        # disabled: [restart]          # 禁止 deploy / rollback / restart
         restart_command: sudo -n systemctl reload php8.2-fpm
         status_command: systemctl is-active php8.2-fpm nginx

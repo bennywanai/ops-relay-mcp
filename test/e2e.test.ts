@@ -324,6 +324,50 @@ test('健康检查、自动回滚、一步回滚、通知', async () => {
   assert.ok((await call(member, 'rollback', { project: 'web', confirm: true })).isError);
 });
 
+test('项目自带部署脚本：不会被默认命令绕过，可用自己的预览和回滚，操作可单独禁用', async () => {
+  const c = await connect(adminToken);
+  const workdir = path.join(tmp, 'srv', 'scripted');
+  fs.mkdirSync(workdir);
+  fs.writeFileSync(path.join(workdir, 'deploy.sh'), 'echo "$DEPLOY_PROJECT ${1:-deploy}" | tee -a ran.txt\n');
+  const ran = () => (fs.existsSync(path.join(workdir, 'ran.txt')) ? fs.readFileSync(path.join(workdir, 'ran.txt'), 'utf8') : '');
+  const plan = async (tool: string, args = {}) => JSON.parse((await call(c, tool, { project: 'scripted', ...args })).text).plan[0];
+  ctx.store.upsertProject({ name: 'scripted' });
+
+  const saved = JSON.parse((await call(c, 'admin_upsert_target', { project: 'scripted', server: 'fake-1', workdir, runtime: 'compose' })).text);
+  assert.match(saved.warning, /deploy\.sh/);
+  for (const tool of ['deploy', 'rollback']) {
+    // 没有 git 仓库也先报绕过脚本，不去碰服务器
+    assert.match((await plan(tool)).blocked, /deploy\.sh/, tool);
+    const r = await call(c, tool, { project: 'scripted', confirm: true });
+    assert.ok(r.isError && /deploy\.sh/.test(r.text), r.text);
+  }
+  assert.match((await plan('restart')).note, /全部容器/);
+
+  const own = { project: 'scripted', server: 'fake-1', git_update: false, deploy_command: 'sh deploy.sh' };
+  ctx.store.upsertTarget(own);
+  assert.match((await plan('deploy', { ref: 'v1' })).blocked, /ref/);
+  assert.match((await plan('rollback')).blocked, /回滚命令/);
+  assert.equal(ran(), '');
+
+  ctx.store.upsertTarget({ ...own, preview_command: 'sh deploy.sh --plan', rollback_command: 'sh deploy.sh --rollback', auto_rollback: true });
+  const p = await plan('deploy');
+  assert.deepEqual([p.blocked, p.preview.exit_code, p.preview.output], [undefined, 0, 'scripted --plan']);
+  assert.ok(p.steps.includes('sh deploy.sh') && p.steps.some((x: string) => /自动回滚不会执行/.test(x)) && !p.steps.some((x: string) => x.startsWith('git ')), p.steps.join('\n'));
+  assert.ok((await plan('rollback')).steps.includes('sh deploy.sh --rollback'));
+  assert.equal((await deployAndWait(c, 'deploy', { project: 'scripted' })).status, 'success');
+  assert.equal((await deployAndWait(c, 'rollback', { project: 'scripted' })).status, 'success');
+  assert.equal(ran(), 'scripted --plan\nscripted deploy\nscripted --rollback\n');
+
+  ctx.store.upsertTarget({ ...own, disabled: ['deploy', 'rollback', 'restart'] });
+  for (const tool of ['deploy', 'rollback', 'restart']) {
+    assert.match((await plan(tool)).blocked, /禁用/, tool);
+    const r = await call(c, tool, { project: 'scripted', confirm: true });
+    assert.ok(r.isError && /禁用/.test(r.text), r.text);
+  }
+  assert.ok(!/deploy$/m.test(ran().replace('scripted deploy\n', '')), '禁用后不应再执行');
+  assert.throws(() => ctx.store.upsertTarget({ ...own, disabled: ['reboot'] }), /reboot/);
+});
+
 test('一键诊断与全局巡检能发现问题，日志里的密钥被打码', async () => {
   const c = await connect(adminToken);
   const d = await call(c, 'diagnose_project', { project: 'web' });
@@ -564,6 +608,12 @@ test('网页后台：从密钥、服务器到项目都能添加，机密只进�
   assert.equal((await api('PUT', '/targets', { ...target, workdir: 'relative' })).status, 400);
   await ok('PUT', '/targets', { ...target, create: true });
   assert.equal((await api('PUT', '/targets', { ...target, create: true })).status, 400);
+  // 有自带脚本时提醒；没传 disabled 的保存不会把禁用的操作放开
+  fs.writeFileSync(path.join(tmp, 'deploy.sh'), '');
+  assert.match((await ok('PUT', '/targets', { ...target, disabled: ['restart'] })).warning, /deploy\.sh/);
+  fs.rmSync(path.join(tmp, 'deploy.sh'));
+  assert.equal((await ok('PUT', '/targets', target)).warning, undefined);
+  assert.equal(ctx.store.targetsOfProject(ctx.store.projectByName('web-app')!.id)[0].disabled, 'restart');
   const state = await ok('GET', '/state');
   const p = state.projects.find((x: any) => x.name === 'web-app');
   assert.deepEqual([p.repo, p.targets[0].server], ['acme/web-app', 'web-new']);

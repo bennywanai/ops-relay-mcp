@@ -1,4 +1,4 @@
-import type { Project, Target } from './store.js';
+import type { Action, Project, Target } from './store.js';
 
 /** 把任意字符串安全地作为单个 shell 参数。所有来自调用方的值都必须经过它。 */
 export const sh = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
@@ -137,6 +137,26 @@ export function deployCommand(t: Target): string {
   return t.deploy_command || defaultDeploy(t);
 }
 
+const ACTION_LABELS: Record<Action, string> = { deploy: '部署', rollback: '回滚', restart: '重启' };
+
+/** 管理员关掉了这个操作时返回原因。 */
+export function disabledReason(t: Target, action: Action): string | undefined {
+  if (!t.disabled.split(',').includes(action)) return undefined;
+  return `管理员在这个部署目标上禁用了${ACTION_LABELS[action]}，需要的话请管理员在网页后台的“项目”里打开`;
+}
+
+/** 部署失败后能否由中转站检出旧提交来恢复。项目有自己的回滚方式时不能替它做。 */
+export const canAutoRollback = (t: Target) => !!(t.auto_rollback && t.git_update && !t.rollback_command && !disabledReason(t, 'rollback'));
+
+/** 找项目自带的部署脚本，找到就打印 ::script 路径。 */
+export const FIND_DEPLOY_SCRIPT = (t: Target) => `${cd(t, true)}for f in deploy.sh scripts/deploy.sh script/deploy bin/deploy bin/deploy.sh deploy/deploy.sh; do
+  if [ -f "$f" ]; then echo "::script $f"; break; fi
+done
+true`;
+
+export const bypassWarning = (script: string) =>
+  `项目自带部署脚本 ${script}，但没有配置部署命令。默认命令会绕过它里面的检查和回滚，所以不会执行。请管理员填写部署命令：用这个脚本，或者确认不需要它，把默认命令原样填进去`;
+
 /** 人能看懂的部署步骤，用于 confirm 之前的预览（不含任何凭据）。 */
 export function describeDeploy(t: Target, project: Project, ref: string): string[] {
   const steps: string[] = [`cd ${t.workdir || '(未配置 workdir)'}`];
@@ -144,11 +164,19 @@ export function describeDeploy(t: Target, project: Project, ref: string): string
   if (t.git_update) {
     steps.push('git fetch --prune --tags origin   # 仅当 workdir 是 git 仓库');
     steps.push(target ? `git checkout ${target} 并快进到 origin/${target}（若是标签/提交则 detach 到该版本）` : 'git pull --ff-only');
-  }
+  } else steps.push('（中转站不更新代码，由下面的命令自己处理）');
   steps.push(deployCommand(t));
   if (hasHealthCheck(t)) steps.push(`健康检查（最多等 ${t.health_timeout} 秒）: ${t.health_url || t.health_command}`);
-  if (t.auto_rollback) steps.push('如果部署命令或健康检查失败：自动回滚到部署前的提交');
+  if (canAutoRollback(t)) steps.push('如果部署命令或健康检查失败：自动回滚到部署前的提交');
+  else if (t.auto_rollback) steps.push('（自动回滚不会执行：中转站没有负责更新代码，或者项目有自己的回滚命令，或者回滚被禁用）');
   return steps;
+}
+
+const deployEnv = (t: Target, project: Project, ref: string) => `export DEPLOY_PROJECT=${sh(project.name)} DEPLOY_ENV=${sh(t.env)} DEPLOY_REF=${sh(ref || project.branch)}`;
+
+/** 在项目目录里执行项目自己的命令（回滚、预览），环境变量和部署命令相同。 */
+export function projectCommandScript(t: Target, project: Project, command: string, ref = ''): string {
+  return ['set -e', cd(t, false).trimEnd(), deployEnv(t, project, ref), command].join('\n');
 }
 
 export function deployScript(t: Target, project: Project, ref: string, githubToken?: string): string {
@@ -196,7 +224,7 @@ export function deployScript(t: Target, project: Project, ref: string, githubTok
     if (githubToken) lines.push(')');
   }
   lines.push(
-    `export DEPLOY_PROJECT=${sh(project.name)} DEPLOY_ENV=${sh(t.env)} DEPLOY_REF=${sh(target)}`,
+    deployEnv(t, project, ref),
     `echo "+ ${cmd.replace(/["$\`\\]/g, '').split('\n')[0]}"`,
     cmd,
   );

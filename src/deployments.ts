@@ -1,5 +1,5 @@
 import type { Notifier } from './notify.js';
-import { deployScript, hasHealthCheck, healthCheckScript } from './runtime.js';
+import { canAutoRollback, deployScript, hasHealthCheck, healthCheckScript, projectCommandScript } from './runtime.js';
 import type { SshPool } from './ssh.js';
 import type { Deployment, Project, Server, Store, Target } from './store.js';
 
@@ -56,7 +56,11 @@ export class DeploymentRunner {
     }
     const githubToken = project.github_account_id !== null ? this.store.githubCredential(project.github_account_id)?.token : undefined;
     // 先把脚本全部生成出来：配置有问题就在任何服务器被改动之前报错
-    const jobs: Job[] = targets.map(({ target, server, ref: own }) => ({ server, target, script: deployScript(target, project, own ?? ref, githubToken) }));
+    const jobs: Job[] = targets.map(({ target, server, ref: own }) => ({
+      server,
+      target,
+      script: kind === 'rollback' && target.rollback_command ? projectCommandScript(target, project, target.rollback_command) : deployScript(target, project, own ?? ref, githubToken),
+    }));
 
     const shownRef = ref || project.branch;
     const id = this.store.createDeployment(project.name, env, shownRef, userName, kind);
@@ -70,7 +74,7 @@ export class DeploymentRunner {
       void this.notify({ id, kind, project: project.name, env, ref: shownRef, user: userName, status, results: live.results });
     };
     // 回滚本身失败时不再自动「回滚」，否则会切回刚刚要离开的坏版本
-    const rollbackScript = (t: Target, before: string) => (kind === 'deploy' && t.auto_rollback && t.git_update ? deployScript(t, project, before, githubToken) : undefined);
+    const rollbackScript = (t: Target, before: string) => (kind === 'deploy' && canAutoRollback(t) ? deployScript(t, project, before, githubToken) : undefined);
     this.run(id, live, jobs, rollbackScript, githubToken).then(
       (ok) => finish(ok ? 'success' : 'failed'),
       (e) => {
