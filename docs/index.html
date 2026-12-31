@@ -3,220 +3,278 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ops-relay-mcp —— 运维中转 MCP 服务器</title>
-<meta name="description" content="部署一个 MCP 服务器，让 Claude、Codex、Gemini 等 AI 客户端在几百个项目和服务器之间查看线上日志、部署、回滚、重启。">
+<title>ops-relay-mcp：用一句话管理所有服务器</title>
+<meta name="description" content="自托管的 MCP 服务器。让 Claude、Codex、Gemini 等 AI 客户端通过一个入口查看线上日志、检查状态、部署、回滚和重启。">
 <style>
   :root {
-    --bg: #ffffff; --surface: #ffffff; --ink: #1c1b18; --muted: #6b675e; --line: #e5e7eb;
-    --accent: #0f6b52; --accent-soft: #e3f1ec; --code-bg: #16181d; --code-ink: #e8e6df; --warn: #9a5b00; --warn-soft: #f5f5f5;
+    color-scheme: light;
+    --ink: #14171a; --muted: #5b636b; --line: #e4e7ea; --soft: #f5f7f8;
+    --accent: #0f6b52; --accent-soft: #e6f3ee; --bad: #b3261e;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #121310; --surface: #1a1c18; --ink: #ecebe5; --muted: #a3a093; --line: #2d302a;
-      --accent: #5fd0a8; --accent-soft: #17332a; --code-bg: #0b0c0a; --code-ink: #e2e0d8; --warn: #f0c26a; --warn-soft: #33290f;
-    }
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.7 -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
-  code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-  code { background: var(--accent-soft); color: var(--accent); padding: 1px 6px; border-radius: 4px; font-size: .88em; }
-  pre { background: var(--code-bg); color: var(--code-ink); padding: 16px 18px; border-radius: 10px; overflow-x: auto; font-size: 13.5px; line-height: 1.6; margin: 12px 0; }
-  pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
-  pre .c { color: #8a8f84; }
+  * { box-sizing: border-box; min-width: 0; }
+  html { scroll-behavior: smooth; scroll-padding-top: 80px; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.7 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font-size: clamp(34px, 4.6vw, 52px); line-height: 1.18; letter-spacing: -.02em; }
+  h1 span { display: inline-block; }
+  p { text-wrap: pretty; }
+  h2 { font-size: clamp(26px, 3vw, 34px); line-height: 1.25; letter-spacing: -.01em; }
+  h3 { font-size: 18px; line-height: 1.5; }
+  code { font-family: var(--mono); font-size: .9em; overflow-wrap: anywhere; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  .muted { color: var(--muted); }
 
-  header.nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
-  header.nav .wrap { display: flex; align-items: center; gap: 24px; height: 56px; }
-  .brand { font-weight: 700; color: var(--ink); letter-spacing: -.01em; }
-  .brand span { color: var(--accent); }
-  nav { margin-left: auto; display: flex; gap: 20px; font-size: 14px; }
-  nav a { color: var(--muted); }
-  nav a.gh { color: var(--ink); font-weight: 600; }
-  @media (max-width: 720px) { nav a:not(.gh) { display: none; } }
+  /* 顶栏 */
+  .top { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--line); }
+  .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 60px; }
+  .brand { color: var(--ink); font-weight: 700; font-size: 17px; text-decoration: none; white-space: nowrap; }
+  .top nav { display: flex; gap: 28px; font-size: 15px; }
+  .top nav a { color: var(--muted); text-decoration: none; line-height: 44px; white-space: nowrap; }
+  .top nav a:hover { color: var(--ink); }
 
-  .hero { padding-top: 72px; padding-bottom: 40px; }
-  .eyebrow { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
-  h1 { font-size: clamp(32px, 5.2vw, 52px); line-height: 1.18; letter-spacing: -.02em; margin: 14px 0 18px; max-width: 16em; }
-  .lead { font-size: 18px; color: var(--muted); max-width: 40em; margin: 0 0 28px; }
+  /* 首屏 */
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 64px; align-items: center; padding-top: 80px; padding-bottom: 96px; }
+  .hero .lead { margin: 20px 0 32px; font-size: 18px; color: var(--muted); max-width: 30em; }
   .cta { display: flex; flex-wrap: wrap; gap: 12px; }
-  .btn { display: inline-block; padding: 11px 20px; border-radius: 8px; font-weight: 600; font-size: 15px; border: 1px solid var(--line); color: var(--ink); background: var(--surface); }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
-  .btn:hover { text-decoration: none; filter: brightness(1.06); }
+  .btn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 24px; border-radius: 8px; border: 1px solid #c9ced3; color: var(--ink); font-weight: 600; text-decoration: none; }
+  .btn:hover { border-color: var(--ink); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: #0b5541; }
 
-  .chat { margin-top: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media (max-width: 760px) { .chat { grid-template-columns: 1fr; } }
-  .bubble { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
-  .bubble .who { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-  .bubble p { margin: 0; }
-  .bubble .call { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  /* 选项卡 */
+  .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; }
+  .tabs button { flex: none; min-height: 48px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 15px; cursor: pointer; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button[aria-selected=true] { color: var(--ink); font-weight: 600; border-color: var(--accent); }
+  .tabs button:focus-visible { outline-offset: -3px; }
+  [hidden] { display: none !important; }
 
-  section { padding: 56px 0; border-top: 1px solid var(--line); }
-  h2 { font-size: 28px; letter-spacing: -.01em; margin: 0 0 8px; }
-  .sub { color: var(--muted); margin: 0 0 28px; max-width: 44em; }
-  h3 { font-size: 17px; margin: 0 0 6px; }
+  /* 对话示例 */
+  .demo { border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 48px -24px rgb(20 23 26 / .22); overflow: hidden; }
+  .demo .tabs { padding: 0 24px; }
+  .demo .stage { display: grid; }
+  .demo .talk { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 14px; padding: 24px; font-size: 15px; }
+  .js .demo .talk[hidden] { display: flex !important; visibility: hidden; }
+  .ask { align-self: flex-end; max-width: 88%; padding: 9px 15px; border-radius: 14px 14px 3px 14px; background: var(--accent); color: #fff; }
+  .call { color: var(--muted); font-size: 13px; }
+  .call code { color: var(--accent); font-weight: 600; font-size: 13px; }
+  .out { padding: 13px 15px; border-radius: 8px; background: var(--soft); font: 13px/1.75 var(--mono); overflow-wrap: anywhere; }
+  .out b { color: var(--bad); font-weight: 600; }
+  .out i { color: var(--accent); font-style: normal; font-weight: 600; }
+  .demo .foot { padding: 10px 24px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-  @media (max-width: 860px) { .grid { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
-  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  /* 通用分区 */
+  section { padding: 88px 0; border-top: 1px solid var(--line); }
+  .head { margin-bottom: 40px; }
+  .head p { margin-top: 10px; color: var(--muted); max-width: 42em; }
 
-  .flow { display: grid; grid-template-columns: 1fr auto 1.2fr auto 1fr; gap: 12px; align-items: stretch; }
-  .flow .box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; font-size: 14.5px; }
-  .flow .box b { display: block; margin-bottom: 6px; }
-  .flow .box.mid { border-color: var(--accent); }
-  .flow .arrow { align-self: center; color: var(--muted); font-size: 13px; text-align: center; white-space: nowrap; }
-  @media (max-width: 860px) { .flow { grid-template-columns: 1fr; } .flow .arrow { transform: rotate(90deg); } }
+  /* 工作方式 */
+  .flow { display: grid; grid-template-columns: 1fr 88px 1.15fr 88px 1fr; align-items: center; }
+  .node { align-self: stretch; padding: 24px; border-radius: 12px; background: var(--soft); }
+  .node.mid { background: var(--accent); color: #fff; }
+  .node p { margin-top: 6px; font-size: 15px; color: var(--muted); }
+  .node.mid p { color: #dcefe8; }
+  .link { position: relative; text-align: center; font-size: 13px; color: var(--muted); padding-bottom: 26px; }
+  .link::before { content: ""; position: absolute; left: 12px; right: 14px; bottom: 16px; border-top: 1.5px solid #9aa3ab; }
+  .link::after { content: ""; position: absolute; right: 14px; bottom: 12px; width: 8px; height: 8px; border: solid #9aa3ab; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
 
-  table { width: 100%; border-collapse: collapse; font-size: 14.5px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-size: 13px; color: var(--muted); font-weight: 600; background: color-mix(in srgb, var(--line) 35%, transparent); }
-  tr:last-child td { border-bottom: 0; }
-  td:first-child { white-space: nowrap; }
-  .scroll { overflow-x: auto; }
+  /* 功能 */
+  .feats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 44px 48px; }
+  .feats p { margin-top: 6px; color: var(--muted); }
 
-  ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 0; }
-  ol.steps > li { counter-increment: s; position: relative; padding: 0 0 26px 52px; }
-  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; display: grid; place-items: center; }
-  ol.steps p { margin: 4px 0; color: var(--muted); }
+  /* 步骤 */
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 64px; }
+  .split .head { margin: 0; }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  .steps > li { position: relative; counter-increment: s; padding: 0 0 36px 52px; }
+  .steps > li:last-child { padding-bottom: 0; }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: -2px; width: 32px; height: 32px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 15px; display: grid; place-items: center; }
+  .steps p { margin-top: 4px; color: var(--muted); }
 
-  .note { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 14px 18px; font-size: 14.5px; margin-top: 20px; }
-  ul.plain { padding-left: 20px; margin: 0; }
-  ul.plain li { margin: 8px 0; }
-  footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--muted); font-size: 14px; }
+  .code { position: relative; margin-top: 12px; }
+  pre { margin: 0; padding: 15px 76px 15px 18px; border-radius: 8px; background: var(--soft); overflow-x: auto; font: 14px/1.7 var(--mono); }
+  pre code { font: inherit; overflow-wrap: inherit; }
+  .copy { position: absolute; top: 5px; right: 5px; min-width: 60px; min-height: 44px; border: 0; border-radius: 6px; background: var(--soft); color: var(--accent); font: 600 14px/1 inherit; font-family: inherit; cursor: pointer; }
+  .copy:hover { background: var(--accent-soft); }
+
+  details { border-top: 1px solid var(--line); }
+  details:last-of-type { border-bottom: 1px solid var(--line); }
+  summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 60px; font-weight: 600; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 6px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  details[open] > summary::after { transform: rotate(-135deg); }
+  summary:hover { color: var(--accent); }
+  .steps details { margin-top: 14px; }
+  .steps summary { min-height: 48px; font-size: 15px; }
+  .steps details .code { margin: 0 0 16px; }
+  .panel { padding-top: 24px; }
+  .panel p + p { margin-top: 8px; }
+
+  dl { margin: 0; padding-bottom: 20px; }
+  dl div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 4px 24px; padding: 9px 0; font-size: 15px; }
+  dt code { color: var(--accent); display: block; }
+  dd { margin: 0; color: var(--muted); }
+
+  .safe { margin: 0; padding: 0; list-style: none; }
+  .safe li { padding: 16px 0; border-top: 1px solid var(--line); color: var(--muted); }
+  .safe li:last-child { border-bottom: 1px solid var(--line); }
+  .safe b { display: block; color: var(--ink); }
+
+  footer { border-top: 1px solid var(--line); padding: 32px 0; font-size: 14px; color: var(--muted); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+  footer a { color: var(--muted); }
+  footer span { margin-right: auto; }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: minmax(0, 1fr); gap: 44px; padding-top: 52px; padding-bottom: 64px; }
+    section { padding: 60px 0; }
+    .feats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+    .split { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .flow { grid-template-columns: minmax(0, 1fr); }
+    .link { padding: 12px 0 12px 44px; text-align: left; }
+    .link::before { left: 28px; right: auto; top: 8px; bottom: 8px; border-top: 0; border-left: 1.5px solid #9aa3ab; }
+    .link::after { left: 24.5px; right: auto; bottom: 9px; transform: rotate(135deg); }
+  }
+  @media (max-width: 600px) {
+    .wrap { padding-left: 20px; padding-right: 20px; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+    .top nav { gap: 20px; }
+    .top nav .opt { display: none; }
+    .hero .lead { font-size: 17px; }
+    .feats { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+    .demo .tabs, .demo .foot { padding-left: 18px; padding-right: 18px; }
+    .demo .talk { padding: 18px; }
+    .steps > li { padding-left: 44px; }
+    dl div { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
 
-<header class="nav">
+<header class="top">
   <div class="wrap">
-    <a class="brand" href="#top">ops-relay<span>-mcp</span></a>
-    <nav>
-      <a href="#features">功能</a>
-      <a href="#tools">工具</a>
+    <a class="brand" href="#top">ops-relay-mcp</a>
+    <nav aria-label="主导航">
+      <a class="opt" href="#features">功能</a>
       <a href="#start">部署</a>
-      <a href="#clients">连接客户端</a>
-      <a href="#security">安全</a>
-      <a class="gh" href="https://github.com/bennywanai/ops-relay-mcp">GitHub →</a>
+      <a class="opt" href="#clients">连接</a>
+      <a class="opt" href="#security">安全</a>
+      <a href="https://github.com/bennywanai/ops-relay-mcp">GitHub</a>
     </nav>
   </div>
 </header>
 
 <main id="top">
   <div class="wrap hero">
-    <div class="eyebrow">运维中转 MCP 服务器</div>
-    <h1>一个入口，让 AI 管理你所有的项目和服务器</h1>
-    <p class="lead">把它部署到一台服务器上。Claude、Codex、Gemini 等任何支持 MCP 的客户端连上之后，就能用一句话在几百个项目、几百台服务器、多个 GitHub 账号之间查看线上日志、查状态、部署、回滚、重启。</p>
-    <div class="cta">
-      <a class="btn primary" href="#start">开始部署</a>
-      <a class="btn" href="https://github.com/bennywanai/ops-relay-mcp">查看源码</a>
+    <div>
+      <h1><span>用一句话，</span><span>管理所有服务器</span></h1>
+      <p class="lead">把 ops-relay-mcp 部署到一台机器上，Claude、Codex、Gemini 等 AI 客户端就能通过它查日志、看状态、部署和回滚。</p>
+      <div class="cta">
+        <a class="btn primary" href="#start">开始部署</a>
+        <a class="btn" href="https://github.com/bennywanai/ops-relay-mcp">查看源码</a>
+      </div>
     </div>
 
-    <div class="chat">
-      <div class="bubble">
-        <div class="who">你</div>
-        <p>shop-api 线上最近半小时报了什么错？</p>
-        <div class="call">→ <code>get_logs</code> project=shop-api grep="ERROR|Exception" since=30m</div>
+    <div class="demo" data-tabs="对话示例">
+      <div class="stage">
+        <div class="talk" data-tab="查日志">
+          <div class="ask">shop-api 最近半小时报了什么错？</div>
+          <div class="call">调用 <code>get_logs</code>，范围 30 分钟，筛选 ERROR</div>
+          <div class="out">14:02:11 <b>ERROR</b> connect ETIMEDOUT 10.0.1.20:5432<br>14:02:41 <b>ERROR</b> connect ETIMEDOUT 10.0.1.20:5432<br>14:03:11 <b>ERROR</b> connect ETIMEDOUT 10.0.1.20:5432</div>
+          <p>三条都是连接数据库 10.0.1.20 超时，建议先检查这台数据库是否在线。</p>
+        </div>
+        <div class="talk" data-tab="部署">
+          <div class="ask">把 pay-bot 部署到最新</div>
+          <div class="call">调用 <code>deploy</code>，先返回计划，不执行</div>
+          <div class="out">版本 a41c9e2 → 7f03bd8<br>服务器 pay-1，然后 pay-2</div>
+          <div class="ask">确认</div>
+          <div class="out">pay-1 <i>成功</i><br>pay-2 <i>成功</i></div>
+        </div>
+        <div class="talk" data-tab="巡检">
+          <div class="ask">现在哪些项目有问题？</div>
+          <div class="call">调用 <code>find_issues</code>，检查所有项目和服务器</div>
+          <div class="out">shop-api <b>容器反复重启</b><br>shop-web-1 <b>磁盘已用 91%</b></div>
+          <p>发现两处问题。建议先看 shop-api 的日志，再清理 shop-web-1 的磁盘。</p>
+        </div>
       </div>
-      <div class="bubble">
-        <div class="who">你</div>
-        <p>把 pay-bot 部署到最新，有问题就回滚。</p>
-        <div class="call">→ <code>deploy</code> 预览计划 → 你确认 → 执行 → <code>get_deployment</code></div>
-      </div>
+      <div class="foot">对话和数据均为示例</div>
     </div>
   </div>
 
   <section id="how">
     <div class="wrap">
-      <h2>它是怎么工作的</h2>
-      <p class="sub">中转站保存项目、服务器和账号的清单。AI 只说「哪个项目、做什么」，中转站负责鉴权、查权限、通过 SSH 到对应服务器执行，并记下审计日志。</p>
+      <div class="head">
+        <h2>AI 不直接接触你的服务器</h2>
+        <p>AI 只说“哪个项目，做什么”。鉴权、权限检查和执行都由中转站完成。</p>
+      </div>
       <div class="flow">
-        <div class="box"><b>AI 客户端</b>Claude Code、claude.ai、Codex、Gemini CLI……通过 HTTPS 访问 <code>/mcp</code></div>
-        <div class="arrow">HTTPS →</div>
-        <div class="box mid"><b>ops-relay-mcp</b>鉴权 → 权限检查 → 审计<br>清单：项目 / 服务器 / GitHub 账号<br>加密保存 SSH 密钥和 GitHub 令牌</div>
-        <div class="arrow">SSH →</div>
-        <div class="box"><b>你的服务器</b>不用安装任何东西；内网机器可经跳板机连接</div>
+        <div class="node"><h3>AI 客户端</h3><p>Claude、Codex、Gemini 等支持 MCP 的客户端</p></div>
+        <div class="link">HTTPS</div>
+        <div class="node mid"><h3>ops-relay-mcp</h3><p>检查权限，加密保存凭据，记录每次操作</p></div>
+        <div class="link">SSH</div>
+        <div class="node"><h3>你的服务器</h3><p>不用安装任何东西，内网机器可以走跳板机</p></div>
       </div>
     </div>
   </section>
 
   <section id="features">
     <div class="wrap">
-      <h2>功能</h2>
-      <p class="sub">为「项目很多、服务器很多、部署方式很杂、多人一起用」的情况设计。</p>
-      <div class="grid">
-        <div class="card"><h3>看线上日志</h3><p>自动适配 docker compose、docker、pm2、journald 和日志文件。支持在服务器端先 grep 再返回，多台服务器的日志分段显示。</p></div>
-        <div class="card"><h3>部署与回滚</h3><p>先给出执行计划，确认后才执行。后台运行，多台服务器滚动部署，一台失败就停。回滚就是把版本指定为旧提交再部署一次。</p></div>
-        <div class="card"><h3>状态与健康检查</h3><p>查看进程或容器状态、服务器当前部署的提交，以及主机负载、内存、磁盘。</p></div>
-        <div class="card"><h3>多个 GitHub 账号</h3><p>每个项目关联自己的 GitHub 账号，用来查提交和 CI 结果，并在部署时为 git 提供临时凭据。</p></div>
-        <div class="card"><h3>团队权限</h3><p>每人一个令牌。成员按项目名通配符授权为只读或可部署，看不到没有授权的项目和服务器。</p></div>
-        <div class="card"><h3>审计日志</h3><p>谁在什么时候调用了什么工具、参数是什么、成功还是失败，全部记录。</p></div>
-        <div class="card"><h3>凭据不经过 AI</h3><p>SSH 私钥和 GitHub 令牌只能在中转站本机用命令行录入，加密后存库。对话里只出现它们的名字。</p></div>
-        <div class="card"><h3>目标服务器零安装</h3><p>通过 SSH 执行，支持跳板机。首次连接记录主机指纹，之后指纹变化会拒绝连接。</p></div>
-        <div class="card"><h3>两种接入方式</h3><p>能带请求头的客户端直接用 Bearer 令牌；只支持 OAuth 的客户端走内置的登录页。</p></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="tools">
-    <div class="wrap">
-      <h2>提供的 MCP 工具</h2>
-      <p class="sub">成员只能看到前面这些；<code>admin_*</code> 工具只对管理员可见。</p>
-      <div class="scroll">
-      <table>
-        <tr><th>工具</th><th>作用</th></tr>
-        <tr><td><code>list_projects</code> <code>get_project</code></td><td>按关键字或标签搜索项目，查看仓库、分支和每个部署目标的配置</td></tr>
-        <tr><td><code>list_servers</code></td><td>搜索服务器，查看每台服务器上部署了哪些项目</td></tr>
-        <tr><td><code>get_logs</code></td><td>取最新日志；支持 <code>lines</code>、<code>grep</code>、<code>since</code>，可只看某一台服务器</td></tr>
-        <tr><td><code>project_status</code></td><td>各服务器上的进程或容器状态，以及当前部署的 git 提交</td></tr>
-        <tr><td><code>server_health</code></td><td>一台服务器的负载、内存、磁盘、占用最高的进程和容器列表</td></tr>
-        <tr><td><code>github_commits</code> <code>github_workflow_runs</code></td><td>仓库最近的提交和 GitHub Actions 运行结果</td></tr>
-        <tr><td><code>deploy</code></td><td>更新代码并重新启动；不带 <code>confirm</code> 只返回计划</td></tr>
-        <tr><td><code>get_deployment</code> <code>list_deployments</code></td><td>部署进度、输出和历史，包含部署前后的提交</td></tr>
-        <tr><td><code>restart</code></td><td>只重启服务，不更新代码；同样需要 <code>confirm</code></td></tr>
-        <tr><td><code>run_command</code></td><td>管理员在指定服务器执行任意命令；默认关闭</td></tr>
-        <tr><td><code>admin_upsert_server</code> <code>admin_upsert_project</code> <code>admin_upsert_target</code> <code>admin_delete</code></td><td>在对话里维护清单（不含凭据）</td></tr>
-        <tr><td><code>admin_set_grant</code> <code>admin_list_users</code> <code>admin_list_credentials</code> <code>admin_audit_log</code></td><td>授权、查看用户、查看已录入凭据的名字、查审计日志</td></tr>
-      </table>
+      <div class="head"><h2>日常运维，一个入口就够</h2></div>
+      <div class="feats">
+        <div><h3>查看线上日志</h3><p>支持 Docker Compose、Docker、pm2、systemd 和日志文件。常见格式的密码和令牌会自动隐藏。</p></div>
+        <div><h3>一键诊断</h3><p>一次拿到运行状态、报错日志、最近部署，以及和 GitHub 最新提交的对比。</p></div>
+        <div><h3>全局巡检</h3><p>检查所有项目和服务器，只列出有问题的。</p></div>
+        <div><h3>部署与回滚</h3><p>先看计划，确认后才执行。出了问题，一句话退回上一版。</p></div>
+        <div><h3>健康检查与自动回滚</h3><p>部署后确认服务真的起来了，不行就自动退回之前的代码。需要配置，不会撤销数据库迁移。</p></div>
+        <div><h3>部署通知</h3><p>结果发到飞书、钉钉、企业微信、Slack、Discord 或 Telegram。需要配置。</p></div>
+        <div><h3>凭据不经过 AI</h3><p>SSH 私钥和 GitHub 令牌只在中转站本机录入，加密保存，对话里只出现名字。</p></div>
+        <div><h3>团队权限与审计</h3><p>每人一个令牌，按项目授权只读或可部署。谁做过什么都有记录。</p></div>
+        <div><h3>多个 GitHub 账号</h3><p>每个项目使用自己的账号，查看提交和 CI 结果，部署时拉取代码。</p></div>
       </div>
     </div>
   </section>
 
   <section id="start">
-    <div class="wrap">
-      <h2>部署</h2>
-      <p class="sub">需要一台带公网域名的机器和 Docker。网页端客户端要求 MCP 地址是 HTTPS，自带的 Caddy 会自动申请证书。</p>
+    <div class="wrap split">
+      <div class="head">
+        <h2>五步完成部署</h2>
+        <p>准备一台装有 Docker 的机器，并把域名解析到它。HTTPS 证书会自动申请。</p>
+      </div>
       <ol class="steps">
         <li>
-          <h3>拿到代码，准备配置</h3>
-<pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
+          <h3>下载代码</h3>
+          <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
 cd ops-relay-mcp
 cp .env.example .env</code></pre>
-          <p>编辑 <code>.env</code>，填上 <code>DOMAIN</code> 和 <code>PUBLIC_URL</code>（先把域名解析到这台机器）。</p>
+          <p>在 <code>.env</code> 里填写 <code>DOMAIN</code> 和 <code>PUBLIC_URL</code>。</p>
         </li>
         <li>
-          <h3>生成主密钥并启动</h3>
-<pre><code>docker compose run --rm app opsmcp gen-key   <span class="c"># 把输出填到 .env 的 MASTER_KEY</span>
-docker compose up -d --build</code></pre>
-          <p>主密钥用来加密库里的 SSH 密钥和 GitHub 令牌，请单独备份。</p>
+          <h3>生成主密钥</h3>
+          <pre><code>docker compose run --rm app opsmcp gen-key</code></pre>
+          <p>把输出填到 <code>.env</code> 的 <code>MASTER_KEY</code>，并单独备份。</p>
         </li>
         <li>
-          <h3>创建管理员</h3>
-<pre><code>docker compose exec app opsmcp init</code></pre>
-          <p>会输出管理员令牌，只显示一次。</p>
+          <h3>启动并创建管理员</h3>
+          <pre><code>docker compose up -d --build
+docker compose exec app opsmcp init</code></pre>
+          <p>管理员令牌只显示一次，请立即保存。</p>
         </li>
         <li>
           <h3>导入服务器和项目</h3>
-          <p>把私钥文件和清单放进 <code>./secrets/</code>，参考仓库里的 <code>inventory.example.yaml</code> 写一份：</p>
-<pre><code>ssh_keys:
+          <p>把私钥和清单文件放进 <code>./secrets/</code>，然后运行：</p>
+          <pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre>
+          <details>
+            <summary>查看清单示例</summary>
+            <pre><code>ssh_keys:
   - name: main
     file: /secrets/id_ed25519
 github_accounts:
   - name: company
-    token_env: GH_TOKEN_COMPANY        <span class="c"># 只写环境变量名</span>
+    token_env: GH_TOKEN_COMPANY  # 只写环境变量名
 servers:
   - name: shop-web-1
     host: 10.0.1.11
@@ -234,68 +292,97 @@ projects:
         workdir: /srv/shop-api
         runtime: compose
         service: api</code></pre>
-<pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre>
-          <p>清单按名字新增或更新，可以反复执行。导入后私钥文件可以从 <code>./secrets/</code> 删掉。</p>
+          </details>
         </li>
         <li>
-          <h3>给团队成员发令牌并授权</h3>
-<pre><code>docker compose exec app opsmcp user add alice
-docker compose exec app opsmcp grant alice 'shop-*' deploy   <span class="c"># 可部署 shop- 开头的项目</span>
-docker compose exec app opsmcp grant alice '*' read          <span class="c"># 其它项目只读</span></code></pre>
-          <p>成员默认什么都看不到。<code>opsmcp user disable alice</code> 会让他的全部令牌立即失效。</p>
+          <h3>邀请团队成员</h3>
+          <pre><code>docker compose exec app opsmcp user add alice
+docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
+          <p>成员默认什么都看不到。上面的例子允许 alice 部署名字以 shop- 开头的项目。</p>
         </li>
       </ol>
-
-      <h3 style="margin-top:20px">各种运行方式的默认行为</h3>
-      <p class="sub" style="margin-bottom:14px">每个项目在每台服务器上单独配置 <code>runtime</code>。任何一项都可以用 <code>log_command</code>、<code>deploy_command</code>、<code>restart_command</code>、<code>status_command</code> 覆盖。</p>
-      <div class="scroll">
-      <table>
-        <tr><th>runtime</th><th>service 的含义</th><th>默认日志</th><th>默认部署（git 更新之后）</th><th>默认重启</th></tr>
-        <tr><td><code>compose</code></td><td>服务名，可省略</td><td>docker compose logs</td><td>docker compose up -d --build</td><td>docker compose restart</td></tr>
-        <tr><td><code>docker</code></td><td>容器名</td><td>docker logs</td><td>需配置 deploy_command</td><td>docker restart</td></tr>
-        <tr><td><code>pm2</code></td><td>进程名</td><td>pm2 logs</td><td>pm2 reload</td><td>pm2 restart</td></tr>
-        <tr><td><code>systemd</code></td><td>单元名</td><td>journalctl -u</td><td>sudo systemctl restart</td><td>sudo systemctl restart</td></tr>
-        <tr><td><code>file</code></td><td>—</td><td>tail 日志文件</td><td>需配置 deploy_command</td><td>需配置 restart_command</td></tr>
-        <tr><td><code>custom</code></td><td>—</td><td>需配置 log_command</td><td>需配置 deploy_command</td><td>需配置 restart_command</td></tr>
-      </table>
-      </div>
-      <div class="note">部署时代码更新只允许快进：服务器上如果有分叉的本地提交，部署会直接失败，不会被覆盖。</div>
     </div>
   </section>
 
   <section id="clients">
-    <div class="wrap">
-      <h2>连接客户端</h2>
-      <p class="sub">MCP 地址是 <code>https://你的域名/mcp</code>，传输方式是 Streamable HTTP。</p>
-      <div class="grid" style="grid-template-columns:1fr">
-        <div class="card">
-          <h3>Claude Code</h3>
-<pre><code>claude mcp add --transport http ops https://ops.example.com/mcp \
+    <div class="wrap split">
+      <div class="head">
+        <h2>连接你的 AI 客户端</h2>
+        <p>MCP 地址是 <code>https://你的域名/mcp</code></p>
+      </div>
+      <div data-tabs="客户端">
+        <div class="panel" data-tab="Claude Code">
+          <p class="muted">把域名和令牌换成你自己的，然后运行：</p>
+          <pre><code>claude mcp add --transport http ops https://ops.example.com/mcp \
   --header "Authorization: Bearer ops_你的令牌"</code></pre>
         </div>
-        <div class="card">
-          <h3>claude.ai 网页、手机、桌面版</h3>
-          <p>设置 → Connectors → 添加自定义连接器，填入 MCP 地址。浏览器会跳到中转站的授权页，粘贴你的个人令牌即可。令牌只用于这次登录，客户端拿到的是 1 小时有效、可自动续期的 OAuth 令牌。</p>
+        <div class="panel" data-tab="claude.ai">
+          <p>打开“设置 → Connectors → 添加自定义连接器”，填入 MCP 地址。</p>
+          <p>浏览器会跳到授权页，粘贴你的个人令牌即可。网页、手机和桌面版都适用。</p>
         </div>
-        <div class="card">
-          <h3>Codex、Gemini CLI、Grok 等其它客户端</h3>
-          <p>支持远程 MCP 的客户端都可以接入。能自定义请求头的，加上 <code>Authorization: Bearer ops_…</code>；只支持 OAuth 的，填地址后会自动发现并走同一个授权页（支持动态客户端注册和 PKCE）。配置文件的具体写法以各客户端文档为准。</p>
+        <div class="panel" data-tab="其他客户端">
+          <p>能自定义请求头的客户端，加上 <code>Authorization: Bearer ops_你的令牌</code>。</p>
+          <p>只支持 OAuth 的客户端，填入 MCP 地址后会自动打开授权页。具体写法以各客户端文档为准。</p>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tools">
+    <div class="wrap split">
+      <div class="head">
+        <h2>AI 可以使用的工具</h2>
+        <p>成员看不到管理员工具。</p>
+      </div>
+      <div>
+        <details>
+          <summary>查询</summary>
+          <dl>
+            <div><dt><code>find_issues</code></dt><dd>巡检所有项目和服务器，只列出有问题的</dd></div>
+            <div><dt><code>diagnose_project</code></dt><dd>一次查清一个项目的状态、报错和最近部署</dd></div>
+            <div><dt><code>list_projects</code><code>get_project</code></dt><dd>搜索项目，查看仓库、分支和部署配置</dd></div>
+            <div><dt><code>list_servers</code></dt><dd>搜索服务器，查看上面部署了哪些项目</dd></div>
+            <div><dt><code>get_logs</code></dt><dd>读取日志，可按行数、关键字和时间筛选</dd></div>
+            <div><dt><code>project_status</code></dt><dd>进程或容器状态，以及当前部署的提交</dd></div>
+            <div><dt><code>server_health</code></dt><dd>负载、内存、磁盘和占用最高的进程</dd></div>
+            <div><dt><code>github_commits</code><code>github_workflow_runs</code></dt><dd>最近的提交和 GitHub Actions 结果</dd></div>
+          </dl>
+        </details>
+        <details>
+          <summary>部署</summary>
+          <dl>
+            <div><dt><code>deploy</code></dt><dd>更新代码并重新启动，确认后才执行</dd></div>
+            <div><dt><code>rollback</code></dt><dd>退回上一版，确认后才执行</dd></div>
+            <div><dt><code>restart</code></dt><dd>只重启服务，确认后才执行</dd></div>
+            <div><dt><code>get_deployment</code><code>list_deployments</code></dt><dd>部署进度、输出和历史</dd></div>
+          </dl>
+        </details>
+        <details>
+          <summary>管理员</summary>
+          <dl>
+            <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>在对话里维护服务器和项目清单，不含凭据</dd></div>
+            <div><dt><code>admin_set_grant</code><code>admin_list_users</code></dt><dd>授权和查看用户</dd></div>
+            <div><dt><code>admin_list_credentials</code></dt><dd>查看已录入凭据的名字</dd></div>
+            <div><dt><code>admin_audit_log</code></dt><dd>查看审计日志</dd></div>
+            <div><dt><code>run_command</code></dt><dd>在指定服务器执行任意命令，默认关闭</dd></div>
+          </dl>
+        </details>
       </div>
     </div>
   </section>
 
   <section id="security">
-    <div class="wrap">
-      <h2>安全须知</h2>
-      <p class="sub">这台中转站握有全部服务器的 SSH 权限，请按最高敏感等级对待。</p>
-      <ul class="plain">
-        <li>限制能登录中转站的人，及时打补丁；数据卷和 <code>MASTER_KEY</code> 都要备份，并且分开存放。</li>
-        <li>给中转站单独生成一把 SSH 密钥，在目标服务器上用专门的部署用户，只给必要的 sudo 权限，不要直接用 root。</li>
-        <li>GitHub 令牌建议用 fine-grained PAT，只授予需要的仓库的 Contents 只读和 Actions 只读。</li>
-        <li><code>deploy</code> 和 <code>restart</code> 需要显式确认，但是否执行最终取决于 AI 客户端和使用者；给成员授予部署权限前请想清楚。</li>
-        <li><code>run_command</code> 等于把所有服务器的 shell 交给管理员的 AI 会话，默认关闭，设置 <code>ALLOW_RUN_COMMAND=true</code> 才会出现。</li>
-        <li>服务器重装导致主机指纹变化时，由管理员用 <code>admin_upsert_server</code> 的 <code>reset_host_key</code> 重置。</li>
+    <div class="wrap split">
+      <div class="head">
+        <h2>上线前请确认</h2>
+        <p>中转站能通过 SSH 登录你的全部服务器，请按最高敏感等级保护它。</p>
+      </div>
+      <ul class="safe">
+        <li><b>限制谁能登录这台机器</b>及时打补丁。数据卷和 <code>MASTER_KEY</code> 都要备份，并分开存放。</li>
+        <li><b>不要直接用 root</b>给中转站单独生成 SSH 密钥，在服务器上使用专门的部署用户，只给必要的 sudo 权限。</li>
+        <li><b>GitHub 令牌只给最小权限</b>建议使用 fine-grained PAT，只开放所需仓库的 Contents 和 Actions 只读权限。</li>
+        <li><b>谨慎授予部署权限</b>部署和重启需要确认，但最终是否执行取决于 AI 客户端和使用者。</li>
+        <li><b>保持 <code>run_command</code> 关闭</b>开启后，管理员的 AI 会话可以在所有服务器上执行任意命令。</li>
       </ul>
     </div>
   </section>
@@ -303,9 +390,71 @@ docker compose exec app opsmcp grant alice '*' read          <span class="c"># �
 
 <footer>
   <div class="wrap">
-    ops-relay-mcp · <a href="https://github.com/bennywanai/ops-relay-mcp">GitHub 仓库</a> · <a href="https://github.com/bennywanai/ops-relay-mcp#readme">完整文档</a> · MIT 许可证
+    <span>ops-relay-mcp，MIT 许可证</span>
+    <a href="https://github.com/bennywanai/ops-relay-mcp#readme">完整文档</a>
+    <a href="https://github.com/bennywanai/ops-relay-mcp">GitHub</a>
   </div>
 </footer>
 
+<script>
+{
+  document.documentElement.classList.add('js');
+
+  // 选项卡：没有 JavaScript 时所有内容依次显示
+  document.querySelectorAll('[data-tabs]').forEach((box, n) => {
+    const panels = [...box.querySelectorAll('[data-tab]')];
+    const bar = document.createElement('div');
+    bar.className = 'tabs';
+    bar.setAttribute('role', 'tablist');
+    bar.setAttribute('aria-label', box.dataset.tabs);
+    const select = (i, focus) => {
+      panels.forEach((p, j) => {
+        p.hidden = i !== j;
+        buttons[j].setAttribute('aria-selected', i === j);
+        buttons[j].tabIndex = i === j ? 0 : -1;
+      });
+      if (focus) buttons[i].focus();
+    };
+    const buttons = panels.map((p, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = `tab-${n}-${i}`;
+      b.textContent = p.dataset.tab;
+      b.setAttribute('role', 'tab');
+      p.id = `panel-${n}-${i}`;
+      p.setAttribute('role', 'tabpanel');
+      p.setAttribute('aria-labelledby', b.id);
+      b.setAttribute('aria-controls', p.id);
+      b.onclick = () => select(i);
+      b.onkeydown = e => {
+        const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+        if (step) { e.preventDefault(); select((i + step + panels.length) % panels.length, true); }
+      };
+      bar.append(b);
+      return b;
+    });
+    box.prepend(bar);
+    select(0);
+  });
+
+  // 复制按钮
+  if (navigator.clipboard) document.querySelectorAll('pre').forEach(pre => {
+    const box = document.createElement('div');
+    box.className = 'code';
+    pre.replaceWith(box);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'copy';
+    b.textContent = '复制';
+    b.setAttribute('aria-live', 'polite');
+    b.onclick = async () => {
+      try { await navigator.clipboard.writeText(pre.textContent); b.textContent = '已复制'; }
+      catch { b.textContent = '失败'; }
+      setTimeout(() => { b.textContent = '复制'; }, 1600);
+    };
+    box.append(pre, b);
+  });
+}
+</script>
 </body>
 </html>
