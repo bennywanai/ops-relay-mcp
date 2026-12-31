@@ -305,6 +305,41 @@ function hostKeyView(s) {
     }, 'main'), button('先不管', async () => { hostKeys.delete(s.name); await render(); })));
 }
 
+/** 在服务器上找到、还没添加的项目，按服务器名存 */
+const discovered = new Map();
+async function discover(name) { discovered.set(name, await api('POST', path('servers', name, 'discover'))); opened.add('server:' + name); await render(); }
+
+function discoverView(s) {
+  const d = discovered.get(s.name);
+  if (!d) return null;
+  const rows = d.found.map((f) => {
+    // 只有代码目录的不知道怎么运行，默认不勾
+    const box = el('input', { type: 'checkbox', checked: f.runtime !== 'custom' });
+    const kind = f.runtime === 'custom' ? '只有代码，要自己填运行命令' : RUNTIME_LABELS.find((r) => r[0] === f.runtime)[1];
+    return { f, box, row: el('label', { class: 'check' }, box, el('span', {}, el('b', {}, f.name), ' ', el('span', { class: 'muted' }, [kind, f.workdir, f.repo].filter(Boolean).join(' · ')))) };
+  });
+  return el('div', { class: 'rule' },
+    el('b', {}, d.found.length ? '找到 ' + d.found.length + ' 个还没添加的项目' : '没有找到新的项目'), d.added ? el('p', { class: 'muted' }, '另外 ' + d.added + ' 个已经添加过了。') : '',
+    d.notes.map((n) => el('p', { class: 'err' }, n)), rows.map((r) => r.row),
+    el('div', { class: 'row' }, rows.length ? button('添加选中的', async () => {
+      const failed = [];
+      const picked = rows.filter((r) => r.box.checked).map((r) => r.f);
+      for (const f of picked) {
+        try {
+          // 重名时加上服务器名；同一个仓库部署在多台服务器则算同一个项目
+          const same = state.projects.find((p) => p.name === f.name);
+          const reuse = same && f.repo && same.repo === f.repo && !same.targets.some((t) => t.server === s.name);
+          const name = same && !reuse ? f.name + '-' + s.name : f.name;
+          if (!reuse) await api('PUT', path('projects', name), { create: true, repo: f.repo, branch: f.branch });
+          await api('PUT', '/targets', { create: true, project: name, server: s.name, env: 'prod', runtime: f.runtime, workdir: f.workdir, service: f.service, git_update: !!f.branch, health_timeout: 60, auto_rollback: false });
+        } catch (e) { failed.push(f.name + '：' + e.message); }
+      }
+      discovered.delete(s.name);
+      await reload();
+      failed.length ? toast(failed.join('；'), true) : toast('已添加 ' + picked.length + ' 个项目，接着到“接入与权限”给 AI 勾权限');
+    }, 'main') : '', button('关闭', async () => { discovered.delete(s.name); await render(); })));
+}
+
 function serverForm(s) {
   const fields = [
     !s && { key: 'name', label: '名字', placeholder: '例如 web-1，保存后不能改' },
@@ -327,6 +362,7 @@ function serverForm(s) {
     toast('已保存');
     if (!state.servers.find((x) => x.name === name).fingerprint) { await readHostKey(name); await render(); }
   }, s && [
+    button('查找项目', () => discover(s.name)),
     button('测试连接', async () => {
       if (!s.fingerprint) { await readHostKey(s.name); return render(); }
       toast('连接成功：' + (await api('POST', path('servers', s.name, 'test'))).output);
@@ -345,8 +381,11 @@ function keyView(k) {
 
 function serversTab() {
   if (!state.servers.length) opened.add(state.sshKeys.length ? 'server:new' : 'keys');
+  // 只有一台服务器、还没有项目时，直接展开
+  if (state.servers.length === 1 && !state.projects.length) opened.add('server:' + state.servers[0].name);
   return [
     location.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(location.hostname) && el('p', { class: 'err' }, '现在不是 HTTPS，提交的私钥和密码可能被中途截获，请先配置 HTTPS。'),
+    !state.servers.length && el('p', { class: 'muted' }, '项目和中转站在同一台服务器上？在中转站的目录里执行 ./install.sh，会自动添加本机，不用在这里填。'),
     fold('keys', 'SSH 密钥', state.sshKeys.length ? state.sshKeys.length + ' 把' : '第一步：先添加一把',
       state.sshKeys.map(keyView),
       form([
@@ -361,7 +400,7 @@ function serversTab() {
         toast('已添加，接着在服务器上授权它');
       })),
     fold('server:new', '添加服务器', '', serverForm(null)),
-    ...state.servers.map((s) => fold('server:' + s.name, s.name, s.username + '@' + s.host + ':' + s.port + (s.fingerprint ? '' : '，还没核对指纹'), hostKeyView(s), serverForm(s))),
+    ...state.servers.map((s) => fold('server:' + s.name, s.name, s.username + '@' + s.host + ':' + s.port + (s.fingerprint ? '' : '，还没核对指纹'), hostKeyView(s), discoverView(s), serverForm(s))),
   ];
 }
 

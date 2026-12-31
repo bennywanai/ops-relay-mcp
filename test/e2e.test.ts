@@ -584,6 +584,53 @@ test('网页后台：从密钥、服务器到项目都能添加，机密只进�
   for (const u of ['/servers/behind', '/servers/web-new', '/ssh-keys/made', '/ssh-keys/pasted']) await ok('DELETE', u);
 });
 
+test('查找项目：列出服务器上还没添加的，添加后不再列出', async () => {
+  const base = `${baseUrl}/test-admin-path`;
+  const login = await fetch(`${base}/login`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ token: adminToken }) });
+  const headers = { cookie: login.headers.get('set-cookie')!.split(';')[0], 'content-type': 'application/json', 'x-requested-with': 'fetch' };
+  const discover = async () => (await (await fetch(`${base}/api/servers/fake-1/discover`, { method: 'POST', headers })).json()) as any;
+  const dir = path.join(tmp, 'home', 'found-me');
+  fs.mkdirSync(dir);
+  git(dir, 'init', '-q');
+  const mine = (r: any) => r.found.filter((f: any) => f.workdir === dir).map((f: any) => [f.runtime, f.name, f.branch]);
+  assert.deepEqual(mine(await discover()), [['custom', 'found-me', 'main']]);
+  ctx.store.upsertProject({ name: 'found-me' });
+  ctx.store.upsertTarget({ project: 'found-me', server: 'fake-1', workdir: dir, runtime: 'custom' });
+  const again = await discover();
+  assert.deepEqual(mine(again), []);
+  assert.ok(again.added >= 1);
+  ctx.store.deleteTargetById(ctx.store.targetsOfProject(ctx.store.projectByName('found-me')!.id)[0].id);
+});
+
+test('添加本机：指纹和本机文件一致才信任，重复运行不换密钥', async () => {
+  const s = ctx.store.serverByName('fake-1')!;
+  const hostKey = await new Promise<Buffer>((resolve) => {
+    const c = new ssh2.Client();
+    c.on('error', () => {}).connect({ host: s.host, port: s.port, username: 'x', hostVerifier: (k: Buffer) => { resolve(k); return false; } });
+  });
+  const env = { ...process.env, DATA_DIR: path.join(tmp, 'local-data'), MASTER_KEY: 'local-test-master-key', PUBLIC_URL: 'http://127.0.0.1:1', NODE_NO_WARNINGS: '1' };
+  const cli = (args: string[], input = '') =>
+    new Promise<{ code: number | null; out: string }>((resolve) => {
+      const p = spawn(process.execPath, ['--import', 'tsx', 'src/cli.ts', 'local', ...args, '--host', s.host], { env });
+      let out = '';
+      p.stdout.on('data', (d) => (out += d));
+      p.stderr.on('data', (d) => (out += d));
+      p.on('close', (code) => resolve({ code, out }));
+      p.stdin.end(input);
+    });
+  assert.equal((await cli(['exists'])).code, 1);
+  const key = await cli(['key']);
+  assert.match(key.out, /^ssh-ed25519 \S+/);
+  assert.equal((await cli(['key'])).out, key.out);
+  const add = ['add', '--user', 'me', '--port', String(s.port)];
+  const other = await cli(add, `${ssh2.utils.generateKeyPairSync('ed25519').public} root@x\n`);
+  assert.equal(other.code, 1);
+  assert.match(other.out, /指纹和本机的不一样/);
+  const ok = await cli(add, `ssh-ed25519 ${hostKey.toString('base64')} root@x\n`);
+  assert.equal(ok.code, 0, ok.out);
+  assert.equal((await cli(['exists'])).code, 0);
+});
+
 test('主机指纹变化时拒绝连接', async () => {
   const c = await connect(adminToken);
   const s = ctx.store.serverByName('fake-1')!;

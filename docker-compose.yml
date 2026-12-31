@@ -6,6 +6,9 @@ services:
     environment:
       DATA_DIR: /data
       TRUST_PROXY: "1"
+    # 让容器能用 SSH 连到这台机器本身
+    extra_hosts:
+      - host.docker.internal:host-gateway
     volumes:
       - ops-data:/data
       # 导入时用到的 SSH 私钥和 inventory.yaml 放这里，只读挂载

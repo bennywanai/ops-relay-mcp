@@ -48,41 +48,41 @@
 需要一台有公网域名的机器（网页端客户端要求 HTTPS）。
 
 ```bash
-cp .env.example .env
+git clone https://github.com/bennywanai/ops-relay-mcp.git relay && cd relay
+./install.sh
 ```
 
-编辑 `.env`：填 `DOMAIN`，并生成主密钥填到 `MASTER_KEY`：
+脚本会问域名，然后自动完成剩下的事：生成主密钥和随机入口路径、启动容器、创建管理员、添加这台机器本身，最后打印管理员令牌（只显示一次）和网页后台的地址。生成的 `.env` 里有 `MASTER_KEY`，丢了就无法解密已保存的凭据，请另外备份。
+
+升级也是同一个脚本，已有的配置不会变：
 
 ```bash
-docker compose run --rm --no-deps app opsmcp gen-key
+git pull && ./install.sh
 ```
 
-再生成一段随机入口路径，接在 `PUBLIC_URL` 的域名后面，例如 `https://blue.example.com/3f9c…`：
+### 中转站和项目在同一台服务器上
 
-```bash
-docker compose run --rm --no-deps app opsmcp gen-path
-```
+中转站跑在容器里，碰不到外面的机器，所以管理本机也要走 SSH。`install.sh` 会替你配好：生成一把专用密钥，加到当前用户的 `~/.ssh/authorized_keys`（限定只能从内网地址使用），主机指纹直接从本机文件核对。装完后在后台的服务器 `local` 里点“查找项目”，勾选就能添加。
 
-```bash
-docker compose up -d --build
-```
+- 中转站会以运行脚本的那个用户登录本机。用 root 运行，拿到中转站管理员令牌的人就等于拿到了这台机器的 root；想收紧，就换一个能用 Docker 的普通用户运行。
+- 不想让它管理本机：`./install.sh --no-local`。
+- SSH 端口识别错了：`SSH_PORT=2222 ./install.sh`。
+- 撤销：在后台删掉服务器 `local`，再从 `authorized_keys` 里删掉以 `relay-local` 结尾的那行。
 
-创建管理员，拿到令牌（只显示一次）和网页后台的地址：
+没有把 Docker 的控制接口或整个磁盘挂进容器，因为那样容器一旦被攻破，整台机器就直接失守，而且没有办法按用户收紧。
 
-```bash
-docker compose exec app opsmcp init
-```
+### 不用 Docker
 
-不用 Docker 也可以：`npm ci && npm run build`，然后 `MASTER_KEY=… PUBLIC_URL=… node dist/server.js`，前面自己放一个带 HTTPS 的反向代理。需要 Node 22.13 以上，抗量子的 SSH 需要 24.7 以上（Docker 镜像已满足）。默认只监听 `127.0.0.1`，反向代理在别的机器上时设 `HOST=0.0.0.0`，并用防火墙挡住 8787 端口。
+`npm ci && npm run build`，然后 `MASTER_KEY=… PUBLIC_URL=… node dist/server.js`，前面自己放一个带 HTTPS 的反向代理。需要 Node 22.13 以上，抗量子的 SSH 需要 24.7 以上（Docker 镜像已满足）。默认只监听 `127.0.0.1`，反向代理在别的机器上时设 `HOST=0.0.0.0`，并用防火墙挡住 8787 端口。
 
 ## 添加服务器和项目
 
-日常操作都可以在[网页后台](#网页后台)完成，不用碰命令行：
+日常操作都可以在[网页后台](#网页后台)完成，不用碰命令行。中转站所在的机器由 `install.sh` 自动添加，下面第 1、2 步只用于其它服务器：
 
 1. **服务器 → SSH 密钥**：生成一把新密钥，把页面给出的命令放到目标服务器上执行。也可以粘贴已有的私钥。
 2. **服务器 → 添加服务器**：保存后页面会显示主机指纹，和服务器控制台里看到的核对一致，再点信任。没有核对就使用的话，第一次连接时会自动记住当时的指纹。
 3. **项目 → GitHub 账号**：私有仓库，或者要看提交和 CI 时才需要。
-4. **项目 → 添加项目**，再给它添加部署位置（哪台服务器、哪个目录、怎么运行），点“检查运行状态”确认填对了。
+4. **服务器 → 查找项目**：列出这台服务器上已有的 Docker Compose、Docker、pm2、systemd 项目和 git 目录，勾选后一次添加。也可以在**项目 → 添加项目**里手动填，再给它添加部署位置（哪台服务器、哪个目录、怎么运行），点“检查运行状态”确认填对了。
 5. **接入与权限**：给 AI 勾选这个项目的权限。
 
 私钥、口令、密码和 GitHub 令牌加密保存，之后不会再显示，也不会写进操作记录。

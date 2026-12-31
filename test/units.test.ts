@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { loadConfig } from '../src/config.js';
 import { Vault } from '../src/crypto.js';
 import { previousCommit } from '../src/deployments.js';
+import { DISCOVER_SCRIPT, parseDiscover } from '../src/discover.js';
 import { buildSql } from '../src/data.js';
 import { normalizePath } from '../src/files.js';
 import { buildPayload, type DeployEvent } from '../src/notify.js';
@@ -120,4 +122,43 @@ test('PUBLIC_URL 可以带随机路径，格式不对会报错；默认只监听
   assert.equal(load('https://a.example.com/3f9c/').publicUrl, 'https://a.example.com/3f9c');
   assert.equal(load('https://a.example.com').host, '127.0.0.1');
   for (const bad of ['a.example.com', 'https://a.example.com/换成随机路径', 'https://a.example.com/x?y=1']) assert.throws(() => load(bad), /PUBLIC_URL/);
+});
+
+test('查找项目：去重、排除中转站自己、不带出令牌', () => {
+  const self = 'aaaaaaaaaaaa';
+  const { found, notes } = parseDiscover(
+    [
+      `::found|compose|relay|/srv/relay||${self}1234|https://github.com/a/relay|main`,
+      '::found|compose|relay|/srv/relay||bbbb|https://github.com/a/relay|main',
+      '::found|compose|blog|/srv/blog||cccc|https://x:ghp_secret@github.com/acme/blog.git|main',
+      '::found|compose|blog|/srv/blog||dddd|https://x:ghp_secret@github.com/acme/blog.git|main',
+      '::found|pm2|api|/srv/api|api||git@github.com:acme/api.git|main',
+      '::found|pm2|my worker|/srv/api|my worker||git@github.com:acme/api.git|main',
+      '::found|custom|api|/srv/api|||git@github.com:acme/api.git|main',
+      '::found|compose|blog|/srv/blog|||https://github.com/acme/blog.git|main',
+      '::found|compose|relay|/srv/relay|||https://github.com/a/relay|main',
+      '::found|custom|lib|/srv/lib|||https://gitlab.com/x/lib.git|dev',
+      '::note|看不到容器',
+    ].join('\n'),
+    self,
+  );
+  assert.deepEqual(found.map((f) => [f.runtime, f.name, f.service, f.repo]), [
+    ['compose', 'blog', '', 'acme/blog'],
+    ['pm2', 'api', 'api', 'acme/api'],
+    ['pm2', 'my-worker', 'my worker', 'acme/api'],
+    ['custom', 'lib', '', ''],
+  ]);
+  assert.deepEqual(notes, ['看不到容器']);
+  assert.ok(!JSON.stringify(found).includes('ghp_secret'));
+});
+
+test('查找项目：脚本在 sh 里能找到 git 目录', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'discover-'));
+  const dir = path.join(home, 'site');
+  execFileSync('git', ['init', '-q', '-b', 'main', dir]);
+  execFileSync('git', ['-C', dir, 'remote', 'add', 'origin', 'https://github.com/acme/site.git']);
+  fs.writeFileSync(path.join(dir, 'compose.yml'), '');
+  const { found } = parseDiscover(execFileSync('sh', ['-c', DISCOVER_SCRIPT], { env: { ...process.env, HOME: home }, encoding: 'utf8' }));
+  assert.deepEqual(found.find((f) => f.workdir === dir), { runtime: 'compose', name: 'site', workdir: dir, service: '', repo: 'acme/site', branch: 'main' });
+  fs.rmSync(home, { recursive: true });
 });

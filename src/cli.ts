@@ -10,6 +10,7 @@ import { loadConfig } from './config.js';
 import { Vault } from './crypto.js';
 import { checkToken } from './github.js';
 import { parsePermissions } from './permissions.js';
+import { fingerprintOf, newSshKey, publicKeyOf, SshPool } from './ssh.js';
 import { Store, type Role } from './store.js';
 
 const HELP = `opsmcp —— 运维中转站管理命令（在部署中转站的那台机器上运行）
@@ -17,7 +18,9 @@ const HELP = `opsmcp —— 运维中转站管理命令（在部署中转站的�
   gen-key                                   生成一个随机 MASTER_KEY
   gen-path                                  生成一段随机入口路径，接在 PUBLIC_URL 的域名后面
   admin-url                                 显示网页后台的地址（路径是保密的，不要公开）
-  init [--name admin]                       创建第一个管理员并输出令牌
+  init [--name admin] [--if-needed]                   创建第一个管理员并输出令牌
+
+  local key|add|exists                      添加中转站所在的机器，由 install.sh 调用
 
   user add <name> [--role admin|member]     新建用户并输出令牌
   user list
@@ -66,6 +69,10 @@ async function main() {
       'token-env': { type: 'string' },
       'api-base': { type: 'string' },
       'no-check': { type: 'boolean' },
+      'if-needed': { type: 'boolean' },
+      user: { type: 'string' },
+      host: { type: 'string' },
+      port: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -86,12 +93,15 @@ async function main() {
     case 'admin-url':
       return console.log(config.publicUrl + config.adminPath);
     case 'init': {
+      if (opt['if-needed'] && store.listUsers().some((u) => u.role === 'admin')) return;
       if (store.listUsers().some((u) => u.role === 'admin')) throw new Error('已经有管理员了。要再加用户请用 user add。');
       const u = store.createUser(opt.name ?? 'admin', 'admin');
       showToken(u.name, store.issueToken(u.id, 'pat', { name: 'init' }));
       console.log(`用它登录网页后台，在那里给 AI 创建权限受限的令牌: ${config.publicUrl}${config.adminPath}`);
       return;
     }
+    case 'local':
+      return local(store, sub, { name: opt.name ?? 'local', host: opt.host ?? 'host.docker.internal', user: opt.user, port: Number(opt.port ?? 22) });
     case 'user': {
       if (sub === 'add') {
         const role = (opt.role ?? 'member') as Role;
@@ -168,6 +178,45 @@ async function main() {
       return;
     default:
       throw new Error(`未知命令: ${cmd}\n\n${HELP}`);
+  }
+}
+
+/** 添加中转站所在的机器。主机公钥由 install.sh 从本机文件读出、经 stdin 传入，不走网络，所以可以直接信任。 */
+async function local(store: Store, action: string | undefined, o: { name: string; host: string; user?: string; port: number }) {
+  const existing = store.serverByName(o.name);
+  if (action === 'exists') {
+    if (existing?.host !== o.host) process.exitCode = 1;
+    return;
+  }
+  if (existing && existing.host !== o.host) throw new Error(`已经有一台叫 ${o.name} 的服务器，地址是 ${existing.host}`);
+  let keyId = store.sshKeyIdByName(o.name);
+  if (action === 'key') {
+    if (keyId === undefined) store.upsertSshKey(o.name, newSshKey());
+    keyId = store.sshKeyIdByName(o.name)!;
+    const m = store.sshKeyMaterial(keyId)!;
+    return console.log(publicKeyOf(m.privateKey, m.passphrase));
+  }
+  if (action !== 'add') throw new Error(HELP);
+  if (keyId === undefined) throw new Error('先运行 local key');
+  const trusted = fs.readFileSync(0, 'utf8').split('\n').map((l) => l.split(' ')[1]).filter(Boolean).map((k) => fingerprintOf(Buffer.from(k, 'base64')));
+  const s = store.upsertServer({ name: o.name, host: o.host, port: o.port, username: need(o.user, '--user'), sshKey: o.name });
+  const ssh = new SshPool(store);
+  try {
+    const { fingerprint } = await ssh.hostKey(s);
+    if (!trusted.includes(fingerprint)) throw new Error(`${o.host}:${o.port} 的主机指纹和本机的不一样，端口上可能是别的 SSH 服务。用 SSH_PORT=端口 指定`);
+    store.setServerFingerprint(s.id, fingerprint);
+    await ssh.exec(s, 'true', { timeoutSec: 20 });
+    console.log(`已添加本机，名字是 ${o.name}，用 ${s.username} 用户登录`);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    const hint = /authentication/i.test(msg)
+      ? '。检查 sshd 是否允许这个用户用密钥登录（PermitRootLogin、AllowUsers）'
+      : /refused|timed out|unreachable/i.test(msg)
+        ? '。检查 SSH 端口对不对，防火墙是否放行 Docker 网络，例如 ufw allow from 172.16.0.0/12 to any port ' + o.port + ' proto tcp'
+        : '';
+    throw new Error(msg + hint);
+  } finally {
+    ssh.closeAll();
   }
 }
 
