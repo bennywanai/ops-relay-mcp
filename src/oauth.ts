@@ -10,6 +10,7 @@ import type { Store } from './store.js';
 const ACCESS_TTL = 3600;
 const REFRESH_TTL = 30 * 86400;
 const SCOPE = 'ops';
+const MAX_PENDING = 1000;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -51,6 +52,8 @@ export class OpsOAuthProvider implements OAuthServerProvider {
 
   async authorize(client: OAuthClientInformationFull, params: AuthorizationParams, res: Response): Promise<void> {
     this.sweep();
+    // 这个页面不用登录就能打开，限制数量，防止被刷爆内存；Map 按插入顺序，先丢最老的
+    if (this.pending.size >= MAX_PENDING) this.pending.delete(this.pending.keys().next().value!);
     const id = randomBytes(24).toString('base64url');
     this.pending.set(id, { client, params, expires: Date.now() + 10 * 60_000 });
     res.status(200).type('html').send(this.page(id, client, params));

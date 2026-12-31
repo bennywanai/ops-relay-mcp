@@ -26,7 +26,8 @@ function parseTrustProxy(v: string | undefined): string | number | boolean {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const port = Number(env.PORT ?? 8787);
+  const port = Number(env.PORT || 8787);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT 必须是 1 到 65535 之间的整数');
   const masterKey = env.MASTER_KEY ?? '';
   if (masterKey.length < 16) {
     throw new Error('必须设置 MASTER_KEY（至少 16 个字符），用于加密 SSH 密钥和 GitHub 令牌。可用 `opsmcp gen-key` 生成。');

@@ -6,8 +6,8 @@ const MASK = '***';
 
 const RULES: [RegExp, string][] = [
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '[私钥已隐藏]'],
-  // postgres://user:pass@host
-  [/\b([a-z][a-z0-9+.-]*:\/\/[^\s:/@"']*):[^\s/@"']+@/gi, `$1:${MASK}@`],
+  // postgres://user:pass@host；协议名限长，否则遇到很长的单行日志会卡住整个进程
+  [/\b([a-z][a-z0-9+.-]{0,30}:\/\/[^\s:/@"']*):[^\s/@"']+@/gi, `$1:${MASK}@`],
   [/\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, `$1 ${MASK}`],
   [/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|glpat-[\w-]{16,}|npm_[A-Za-z0-9]{20,})/g, MASK],
   [/\b(?:sk|pk|rk)[-_][A-Za-z0-9_-]{20,}/g, MASK],

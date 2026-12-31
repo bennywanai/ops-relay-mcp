@@ -26,10 +26,29 @@ interface Conn {
   broken: boolean;
 }
 
-/** 每条远端脚本前都会加上：补全 PATH，并加载 nvm（pm2/node 常装在 nvm 里，非交互 shell 默认找不到）。 */
-const PREAMBLE = `export PATH="$PATH:/usr/local/bin:/usr/local/sbin:$HOME/.local/bin:$HOME/bin"
+/**
+ * 每条远端脚本前都会加上，抹平各种服务器的差异：
+ * - 补全 PATH，并加载 nvm（pm2/node 常装在 nvm 里，非交互 shell 默认找不到）
+ * - root 登录但没装 sudo 的精简系统：sudo -n 直接执行
+ * - 只有老版 docker-compose 的机器：docker compose 转给它（它的 logs 不支持 --since）
+ */
+const PREAMBLE = `export PATH="$PATH:/usr/local/bin:/usr/local/sbin:/usr/sbin:/sbin:/snap/bin:/opt/homebrew/bin:$HOME/.local/bin:$HOME/bin"
 [ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1
+if [ "$(id -u)" = 0 ] && ! command -v sudo >/dev/null 2>&1; then
+  sudo() { if [ "$1" = -n ]; then shift; fi; "$@"; }
+fi
+if command -v docker-compose >/dev/null 2>&1 && ! docker compose version >/dev/null 2>&1 </dev/null; then
+  OPS_COMPOSE_V1=1
+  docker() { if [ "$1" = compose ]; then shift; docker-compose "$@"; else command docker "$@"; fi; }
+fi
 `;
+
+/**
+ * 启动远端脚本的命令。外面包一层 sh -c，登录 shell 是 fish、csh 也能用；没有 bash 就用 sh。
+ * timeout 先试跑一次：老版 busybox 不支持 -k，macOS 没有这个命令。
+ */
+const launcher = (timeoutSec: number) =>
+  `exec sh -c 's=$(command -v bash || echo sh); for k in "-k 5" ""; do timeout $k 5 true >/dev/null 2>&1 && exec timeout $k ${timeoutSec} "$s" -s; done; exec "$s" -s'`;
 
 export class SshPool {
   private idle = new Map<string, { conn: Conn; timer: NodeJS.Timeout; drop: () => void }[]>();
@@ -39,7 +58,10 @@ export class SshPool {
     private readonly idleMs = 60_000,
   ) {}
 
-  /** 在服务器上执行一段 bash 脚本。脚本走 stdin 传输，不会出现在远端进程参数里。 */
+  /**
+   * 在服务器上执行一段脚本（有 bash 用 bash，否则 sh）。脚本走 stdin 传输，不会出现在远端进程参数里。
+   * 整段包在 { } 里：shell 读完全部内容才开始执行，里面的命令读不到、也吃不掉后面的脚本。
+   */
   async exec(server: Server, script: string, opts: ExecOptions = {}): Promise<ExecResult> {
     const started = Date.now();
     const timeoutSec = opts.timeoutSec ?? 60;
@@ -48,7 +70,6 @@ export class SshPool {
     const conn = this.takeIdle(key) ?? (await this.connect(server, 0));
 
     return new Promise<ExecResult>((resolve, reject) => {
-      const command = `if command -v timeout >/dev/null 2>&1; then exec timeout -k 5 ${timeoutSec} bash -s; else exec bash -s; fi`;
       let output = '';
       let truncated = false;
       let timedOut = false;
@@ -66,14 +87,17 @@ export class SshPool {
           output = output.slice(-maxChars);
           truncated = true;
         }
-        resolve({ code, output, truncated, timedOut: timedOut || code === 124, durationMs: Date.now() - started });
+        const durationMs = Date.now() - started;
+        // busybox 的 timeout 超时后返回的不是 124，所以也看实际用时
+        timedOut ||= code === 124 || (code !== 0 && durationMs >= timeoutSec * 1000);
+        resolve({ code, output, truncated, timedOut, durationMs });
       };
       const onConnError = (e: Error) => {
         conn.broken = true;
         finish(null, new Error(`与 ${server.name} 的 SSH 连接中断: ${e.message}`));
       };
       const append = (s: string) => {
-        if (!s) return;
+        if (!s || settled) return;
         output += s;
         if (output.length > maxChars * 2) {
           output = output.slice(-maxChars);
@@ -86,10 +110,11 @@ export class SshPool {
         timedOut = true;
         conn.broken = true;
         finish(null);
+        conn.client.destroy();
       }, (timeoutSec + 15) * 1000);
 
       conn.client.once('error', onConnError);
-      conn.client.exec(command, (err, stream) => {
+      conn.client.exec(launcher(timeoutSec), (err, stream) => {
         if (err) {
           conn.broken = true;
           return finish(null, new Error(`在 ${server.name} 上启动命令失败: ${err.message}`));
@@ -98,12 +123,15 @@ export class SshPool {
         const errd = new StringDecoder('utf8');
         stream.on('data', (d: Buffer) => append(out.write(d)));
         stream.stderr.on('data', (d: Buffer) => append(errd.write(d)));
-        stream.on('close', (code: number | null) => {
+        stream.on('close', (code?: number | null, signal?: string) => {
           append(out.end() + errd.end());
-          if (code === null || code === undefined) conn.broken = true;
-          finish(code ?? null);
+          if (typeof code === 'number') return finish(code);
+          // 既没有退出码也没有信号，说明连接断了，不能当成“没有输出”
+          if (!signal) return onConnError(new Error('连接已关闭'));
+          conn.broken = true;
+          finish(null);
         });
-        stream.end(PREAMBLE + script + '\n');
+        stream.end(`${PREAMBLE}{ :\n${script}\n} </dev/null\n`);
       });
     });
   }
@@ -141,11 +169,11 @@ export class SshPool {
         remove();
         this.close(conn);
       }, this.idleMs),
-      // 空闲期间连接断了就直接丢弃
+      // 空闲期间连接断了就直接丢弃，跳板机的连接也要一起关，否则会一直留着
       drop: () => {
-        conn.broken = true;
         clearTimeout(entry.timer);
         remove();
+        this.close(conn);
       },
     };
     entry.timer.unref();
@@ -155,7 +183,6 @@ export class SshPool {
   }
 
   private close(conn: Conn) {
-    conn.client.on('error', () => {});
     conn.client.end();
     if (conn.parent) this.close(conn.parent);
   }
@@ -176,7 +203,10 @@ export class SshPool {
         if (key.passphrase) cfg.passphrase = key.passphrase;
       }
     }
-    if (server.password_enc) cfg.password = this.store.vault.decrypt(server.password_enc);
+    if (server.password_enc) {
+      cfg.password = this.store.vault.decrypt(server.password_enc);
+      cfg.tryKeyboard = true; // 有些系统只开了 keyboard-interactive，密码要从这里给
+    }
     if (!cfg.privateKey && !cfg.password) throw new Error(`服务器 ${server.name} 没有配置 SSH 密钥或密码`);
 
     // 主机指纹：首次连接时记录（TOFU），之后必须一致，防止中间人
@@ -209,12 +239,16 @@ export class SshPool {
     }
 
     const client = new Client();
+    // 必须一直有人接 error：否则跳板机断线、认证失败后又被重置等情况会让整个中转站进程退出
+    client.on('error', () => {});
+    client.on('keyboard-interactive', (_name, _instructions, _lang, prompts, answer) => answer(prompts.map(() => cfg.password ?? '')));
     return new Promise<Conn>((resolve, reject) => {
       client.once('ready', () => {
-        client.removeAllListeners('error');
+        client.removeListener('error', onError);
         resolve({ client, parent, broken: false });
       });
-      client.once('error', (e) => {
+      const onError = (e: Error) => {
+        client.destroy();
         if (parent) this.close(parent);
         reject(
           new Error(
@@ -223,7 +257,8 @@ export class SshPool {
               : `SSH 连接 ${server.name} (${server.username}@${server.host}:${server.port}) 失败: ${e.message}`,
           ),
         );
-      });
+      };
+      client.once('error', onError);
       client.connect(cfg);
     });
   }

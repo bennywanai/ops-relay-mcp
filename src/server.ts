@@ -5,7 +5,11 @@ const config = loadConfig();
 const ctx = createContext(config);
 const app = createApp(ctx);
 
-const httpServer = app.listen(config.port, config.host, () => {
+const httpServer = app.listen(config.port, config.host, (err) => {
+  if (err) {
+    console.error(`监听 ${config.host}:${config.port} 失败: ${err.message}`);
+    process.exit(1);
+  }
   console.log(`ops-relay-mcp 已启动: ${config.publicUrl}/mcp （监听 ${config.host}:${config.port}）`);
   if (ctx.store.listUsers().length === 0) {
     console.log('还没有任何用户。先运行 `opsmcp init` 创建管理员并拿到令牌。');

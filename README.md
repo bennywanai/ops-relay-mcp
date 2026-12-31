@@ -96,9 +96,11 @@ docker compose exec app opsmcp github add personal --token-env GH_TOKEN_PERSONAL
 | `file` | — | `tail` `log_path` | 必须配 `deploy_command` | 必须配 `restart_command` |
 | `custom` | — | 必须配 `log_command` | 必须配 `deploy_command` | 必须配 `restart_command` |
 
+目标服务器没有 bash 时会改用 sh（如 Alpine），没有 `docker compose` 时会改用老版 `docker-compose`，root 登录且没装 sudo 时会直接执行。自定义命令读不到标准输入，需要确认的命令请加 `-y` 之类的参数。
+
 任何一项都可以用 `log_command` / `deploy_command` / `restart_command` / `status_command` 覆盖。
 
-部署流程：进入 `workdir` → 如果是 git 仓库就 `fetch`，切到目标分支并 **只允许快进**（服务器上有分叉的本地提交会直接失败，不会被覆盖）；目标是标签或提交哈希时 detach 到该版本 → 执行 `deploy_command` 或上表默认命令。项目关联了 GitHub 账号时，令牌只在这次 SSH 会话的环境变量里提供给 git（仅对 `https://github.com` 远端生效），不落盘。`deploy_command` 里可以用 `$DEPLOY_PROJECT`、`$DEPLOY_ENV`、`$DEPLOY_REF`。
+部署流程：进入 `workdir` → 如果是 git 仓库就 `fetch`，切到目标分支并 **只允许快进**（服务器上有分叉的本地提交会直接失败，不会被覆盖）；目标是标签或提交哈希时 detach 到该版本 → 执行 `deploy_command` 或上表默认命令。项目关联了 GitHub 账号时，令牌只在更新代码这一步通过环境变量提供给 git（仅对 `https://github.com` 远端生效），不落盘，`deploy_command` 读不到。`deploy_command` 里可以用 `$DEPLOY_PROJECT`、`$DEPLOY_ENV`、`$DEPLOY_REF`。
 
 ### 健康检查与自动回滚
 

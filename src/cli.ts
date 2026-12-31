@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parse as parseYaml } from 'yaml';
 import { loadConfig } from './config.js';
@@ -209,7 +210,8 @@ export function importInventory(store: Store, file: string) {
   console.log('导入完成:', n);
 }
 
-if (process.argv[1] && /cli\.(ts|js)$/.test(process.argv[1])) {
+// 解析真实路径：npm link / npm i -g 装的 opsmcp 是个符号链接
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((e) => {
     console.error(e instanceof Error ? e.message : e);
     process.exit(1);
