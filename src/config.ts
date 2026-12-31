@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import path from 'node:path';
 
 export interface Config {
@@ -7,6 +8,8 @@ export interface Config {
   publicUrl: string;
   dataDir: string;
   masterKey: string;
+  /** 网页后台的路径。默认由主密钥派生，猜不到，扫描器也就扫不到 */
+  adminPath: string;
   /** 是否开放 run_command（管理员在任意服务器执行任意命令） */
   allowRunCommand: boolean;
   trustProxy: string | number | boolean;
@@ -25,6 +28,12 @@ function parseTrustProxy(v: string | undefined): string | number | boolean {
   if (v === 'false') return false;
   if (/^\d+$/.test(v)) return Number(v);
   return v;
+}
+
+function adminPath(custom: string | undefined, masterKey: string): string {
+  if (!custom) return '/' + createHmac('sha256', masterKey).update('admin-path').digest('hex').slice(0, 32);
+  if (!/^\/[\w-]{8,}$/.test(custom)) throw new Error('ADMIN_PATH 要以 / 开头，后面至少 8 位字母、数字、下划线或短横线');
+  return custom;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -47,6 +56,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     publicUrl,
     dataDir: path.resolve(env.DATA_DIR ?? './data'),
     masterKey,
+    adminPath: adminPath(env.ADMIN_PATH, masterKey),
     allowRunCommand: env.ALLOW_RUN_COMMAND === 'true',
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
     notifyWebhookUrl,

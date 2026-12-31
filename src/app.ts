@@ -3,6 +3,7 @@ import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middlew
 import { metadataHandler } from '@modelcontextprotocol/sdk/server/auth/handlers/metadata.js';
 import { createOAuthMetadata, getOAuthProtectedResourceMetadataUrl, mcpAuthRouter } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { adminRouter } from './admin.js';
 import type { Config } from './config.js';
 import { Vault } from './crypto.js';
 import { DeploymentRunner } from './deployments.js';
@@ -32,6 +33,8 @@ export function createApp(ctx: Ctx): Express {
   router.get('/healthz', (_req, res) => {
     res.json({ ok: true });
   });
+
+  router.use(config.adminPath, adminRouter(ctx));
 
   const provider = new OpsOAuthProvider(store, base);
   const mcpUrl = new URL(`${config.publicUrl}/mcp`);

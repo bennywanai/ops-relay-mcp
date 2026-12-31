@@ -7,6 +7,8 @@ import { test } from 'node:test';
 import { loadConfig } from '../src/config.js';
 import { Vault } from '../src/crypto.js';
 import { previousCommit } from '../src/deployments.js';
+import { buildSql } from '../src/data.js';
+import { normalizePath } from '../src/files.js';
 import { buildPayload, type DeployEvent } from '../src/notify.js';
 import { redact } from '../src/redact.js';
 import { parseProbe } from '../src/runtime.js';
@@ -86,12 +88,31 @@ test('老版本数据库启动时自动补列，数据不丢', () => {
   const old = new DatabaseSync(path.join(dir, 'ops.db'));
   for (const c of ['health_url', 'health_command', 'health_timeout', 'auto_rollback']) old.exec(`ALTER TABLE targets DROP COLUMN ${c}`);
   old.exec('ALTER TABLE deployments DROP COLUMN kind');
+  old.exec('ALTER TABLE grants DROP COLUMN perms');
+  old.exec(`INSERT INTO users (id, name, role, created_at) VALUES (1, 'u', 'member', '')`);
+  old.exec(`INSERT INTO grants (user_id, pattern, level) VALUES (1, 'a', 'read'), (1, 'b', 'deploy')`);
   old.close();
   const store = new Store(dir, vault);
   const [t] = store.targetsOfProject(store.projectByName('p')!.id);
   assert.deepEqual([t.service, t.health_url, t.health_timeout, t.auto_rollback], ['x', '', 60, 0]);
+  // 旧的两档权限换成权限点，不多也不少
+  assert.deepEqual(store.grantsOf(1).map((g) => g.permissions), [['view'], ['view', 'deploy', 'restart']]);
   store.db.close();
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('文件路径不能跳出项目目录，也不能碰 .git', () => {
+  assert.equal(normalizePath('./config//app.yml'), 'config/app.yml');
+  for (const p of ['../x', 'a/../../x', '/etc/passwd', '.git/hooks/post-checkout', 'sub/.GIT/config', '', 'a\nb']) assert.throws(() => normalizePath(p), undefined, p);
+});
+
+test('数据语句：拒绝系统表、跨库、空条件和会丢精度的数字', () => {
+  const select = (engine: 'postgres' | 'mysql' | 'sqlite', table: string) => buildSql(engine, { kind: 'select', table, limit: 1, offset: 0 });
+  for (const t of ['pg_authid', 'pg_catalog.pg_authid', 'information_schema.tables', 'a.b.c', 'x"; DROP TABLE y; --']) assert.throws(() => select('postgres', t), undefined, t);
+  for (const t of ['mysql.user', 'other.users', 'x`y']) assert.throws(() => select('mysql', t), undefined, t);
+  assert.throws(() => select('sqlite', 'sqlite_master'));
+  assert.throws(() => buildSql('sqlite', { kind: 'delete', table: 't', where: [], maxRows: 1 }), /必须带 where/);
+  assert.throws(() => buildSql('sqlite', { kind: 'insert', table: 't', rows: [{ id: 2 ** 60 }] }), /丢精度/);
 });
 
 test('PUBLIC_URL 可以带随机路径，格式不对会报错；默认只监听本机', () => {
