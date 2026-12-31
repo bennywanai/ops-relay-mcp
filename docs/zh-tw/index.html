@@ -138,7 +138,7 @@ cp .env.example .env</code></pre>
           <h3>產生主金鑰和入口路徑</h3>
           <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
 docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
-          <p>第一行的輸出填到 <code>.env</code> 的 <code>MASTER_KEY</code>，並另外備份。第二行的輸出接在 <code>PUBLIC_URL</code> 的網域後面。</p>
+          <p>第一行的輸出填到 <code>.env</code> 的 <code>MASTER_KEY</code>，並另外備份。再把 <code>PUBLIC_URL</code> 寫成 <code>https://你的網域/第二行的輸出</code>。</p>
         </li>
         <li>
           <h3>啟動並建立管理員</h3>
@@ -236,7 +236,7 @@ projects:
           <dl>
             <div><dt><code>list_files</code><code>read_file</code></dt><dd>列出和讀取專案目錄裡的檔案</dd></div>
             <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>新增、修改和刪除檔案</dd></div>
-            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>查看資料表結構，查詢資料</dd></div>
+            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>查看資料表結構，按條件查詢單張資料表</dd></div>
             <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>新增、修改和刪除資料</dd></div>
           </dl>
         </details>

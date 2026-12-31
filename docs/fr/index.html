@@ -138,7 +138,7 @@ cp .env.example .env</code></pre>
           <h3>Générez la clé maîtresse et le chemin d'entrée</h3>
           <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
 docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
-          <p>Placez le premier résultat dans <code>.env</code> sous <code>MASTER_KEY</code> et gardez-en une copie à part. Ajoutez le second à <code>PUBLIC_URL</code>, après le domaine.</p>
+          <p>Placez le premier résultat dans <code>.env</code> sous <code>MASTER_KEY</code> et gardez-en une copie à part. Donnez ensuite à <code>PUBLIC_URL</code> la valeur <code>https://votre-domaine/SECOND_RESULTAT</code>.</p>
         </li>
         <li>
           <h3>Démarrez et créez un administrateur</h3>
@@ -236,7 +236,7 @@ projects:
           <dl>
             <div><dt><code>list_files</code><code>read_file</code></dt><dd>Liste et lit les fichiers du dossier du projet</dd></div>
             <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>Crée, modifie et supprime des fichiers</dd></div>
-            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>Affiche la structure des tables et interroge les données</dd></div>
+            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>Affiche la structure des tables et interroge une table à la fois</dd></div>
             <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>Ajoute, modifie et supprime des données</dd></div>
           </dl>
         </details>

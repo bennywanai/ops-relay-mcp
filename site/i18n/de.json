@@ -130,7 +130,7 @@
       ],
       [
         "Hauptschlüssel und Zugangspfad erzeugen",
-        "Tragen Sie die erste Ausgabe in `.env` als `MASTER_KEY` ein und sichern Sie sie separat. Hängen Sie die zweite in `PUBLIC_URL` an die Domain an."
+        "Tragen Sie die erste Ausgabe in `.env` als `MASTER_KEY` ein und sichern Sie sie separat. Setzen Sie dann `PUBLIC_URL` auf `https://ihre-domain/ZWEITE_AUSGABE`."
       ],
       [
         "Starten und Admin anlegen",
@@ -196,7 +196,7 @@
         "items": [
           "Dateien im Projektordner auflisten und lesen",
           "Dateien anlegen, ändern und löschen",
-          "Tabellenstruktur ansehen und Daten abfragen",
+          "Tabellenstruktur ansehen und jeweils eine Tabelle abfragen",
           "Daten hinzufügen, ändern und löschen"
         ]
       },

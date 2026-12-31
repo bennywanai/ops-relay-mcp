@@ -130,7 +130,7 @@
       ],
       [
         "Generate the master key and entry path",
-        "Put the first output in `.env` as `MASTER_KEY` and keep a separate backup. Add the second to `PUBLIC_URL`, after the domain."
+        "Put the first output in `.env` as `MASTER_KEY` and keep a separate backup. Then set `PUBLIC_URL` to `https://your-domain/SECOND_OUTPUT`."
       ],
       [
         "Start it and create an admin",
@@ -196,7 +196,7 @@
         "items": [
           "List and read files in the project folder",
           "Create, change and delete files",
-          "See table structure and query data",
+          "See table structure and query one table at a time",
           "Add, change and delete data"
         ]
       },

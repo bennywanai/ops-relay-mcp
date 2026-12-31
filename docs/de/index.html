@@ -138,7 +138,7 @@ cp .env.example .env</code></pre>
           <h3>Hauptschlüssel und Zugangspfad erzeugen</h3>
           <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
 docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
-          <p>Tragen Sie die erste Ausgabe in <code>.env</code> als <code>MASTER_KEY</code> ein und sichern Sie sie separat. Hängen Sie die zweite in <code>PUBLIC_URL</code> an die Domain an.</p>
+          <p>Tragen Sie die erste Ausgabe in <code>.env</code> als <code>MASTER_KEY</code> ein und sichern Sie sie separat. Setzen Sie dann <code>PUBLIC_URL</code> auf <code>https://ihre-domain/ZWEITE_AUSGABE</code>.</p>
         </li>
         <li>
           <h3>Starten und Admin anlegen</h3>
@@ -236,7 +236,7 @@ projects:
           <dl>
             <div><dt><code>list_files</code><code>read_file</code></dt><dd>Dateien im Projektordner auflisten und lesen</dd></div>
             <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>Dateien anlegen, ändern und löschen</dd></div>
-            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>Tabellenstruktur ansehen und Daten abfragen</dd></div>
+            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>Tabellenstruktur ansehen und jeweils eine Tabelle abfragen</dd></div>
             <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>Daten hinzufügen, ändern und löschen</dd></div>
           </dl>
         </details>

@@ -138,7 +138,7 @@ cp .env.example .env</code></pre>
           <h3>Tạo khóa chính và đường dẫn vào</h3>
           <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
 docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
-          <p>Ghi kết quả thứ nhất vào <code>.env</code> ở mục <code>MASTER_KEY</code> và sao lưu riêng. Nối kết quả thứ hai vào sau tên miền trong <code>PUBLIC_URL</code>.</p>
+          <p>Ghi kết quả thứ nhất vào <code>.env</code> ở mục <code>MASTER_KEY</code> và sao lưu riêng. Sau đó đặt <code>PUBLIC_URL</code> thành <code>https://ten-mien-cua-ban/KET_QUA_THU_HAI</code>.</p>
         </li>
         <li>
           <h3>Khởi động và tạo quản trị viên</h3>
@@ -236,7 +236,7 @@ projects:
           <dl>
             <div><dt><code>list_files</code><code>read_file</code></dt><dd>Liệt kê và đọc tệp trong thư mục dự án</dd></div>
             <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>Tạo, sửa và xóa tệp</dd></div>
-            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>Xem cấu trúc bảng và truy vấn dữ liệu</dd></div>
+            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>Xem cấu trúc bảng và truy vấn từng bảng một</dd></div>
             <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>Thêm, sửa và xóa dữ liệu</dd></div>
           </dl>
         </details>

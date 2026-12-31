@@ -138,7 +138,7 @@ cp .env.example .env</code></pre>
           <h3>Generate the master key and entry path</h3>
           <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
 docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
-          <p>Put the first output in <code>.env</code> as <code>MASTER_KEY</code> and keep a separate backup. Add the second to <code>PUBLIC_URL</code>, after the domain.</p>
+          <p>Put the first output in <code>.env</code> as <code>MASTER_KEY</code> and keep a separate backup. Then set <code>PUBLIC_URL</code> to <code>https://your-domain/SECOND_OUTPUT</code>.</p>
         </li>
         <li>
           <h3>Start it and create an admin</h3>
@@ -236,7 +236,7 @@ projects:
           <dl>
             <div><dt><code>list_files</code><code>read_file</code></dt><dd>List and read files in the project folder</dd></div>
             <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>Create, change and delete files</dd></div>
-            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>See table structure and query data</dd></div>
+            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>See table structure and query one table at a time</dd></div>
             <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>Add, change and delete data</dd></div>
           </dl>
         </details>

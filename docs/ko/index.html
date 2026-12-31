@@ -138,7 +138,7 @@ cp .env.example .env</code></pre>
           <h3>마스터 키와 입구 경로 생성</h3>
           <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
 docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
-          <p>첫 번째 출력값은 <code>.env</code>의 <code>MASTER_KEY</code>에 넣고 따로 백업하세요. 두 번째 출력값은 <code>PUBLIC_URL</code>의 도메인 뒤에 붙입니다.</p>
+          <p>첫 번째 출력값은 <code>.env</code>의 <code>MASTER_KEY</code>에 넣고 따로 백업하세요. <code>PUBLIC_URL</code>은 <code>https://내-도메인/두번째-출력값</code> 형식으로 적습니다.</p>
         </li>
         <li>
           <h3>시작하고 관리자 만들기</h3>
@@ -236,7 +236,7 @@ projects:
           <dl>
             <div><dt><code>list_files</code><code>read_file</code></dt><dd>프로젝트 폴더의 파일 목록 보기와 읽기</dd></div>
             <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>파일 생성, 수정, 삭제</dd></div>
-            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>테이블 구조 확인과 데이터 조회</dd></div>
+            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>테이블 구조 확인, 한 번에 한 테이블씩 조회</dd></div>
             <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>데이터 추가, 수정, 삭제</dd></div>
           </dl>
         </details>

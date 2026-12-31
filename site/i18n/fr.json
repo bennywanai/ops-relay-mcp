@@ -130,7 +130,7 @@
       ],
       [
         "Générez la clé maîtresse et le chemin d'entrée",
-        "Placez le premier résultat dans `.env` sous `MASTER_KEY` et gardez-en une copie à part. Ajoutez le second à `PUBLIC_URL`, après le domaine."
+        "Placez le premier résultat dans `.env` sous `MASTER_KEY` et gardez-en une copie à part. Donnez ensuite à `PUBLIC_URL` la valeur `https://votre-domaine/SECOND_RESULTAT`."
       ],
       [
         "Démarrez et créez un administrateur",
@@ -196,7 +196,7 @@
         "items": [
           "Liste et lit les fichiers du dossier du projet",
           "Crée, modifie et supprime des fichiers",
-          "Affiche la structure des tables et interroge les données",
+          "Affiche la structure des tables et interroge une table à la fois",
           "Ajoute, modifie et supprime des données"
         ]
       },

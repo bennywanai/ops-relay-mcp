@@ -130,7 +130,7 @@
       ],
       [
         "Gere a chave mestra e o caminho de entrada",
-        "Coloque o primeiro resultado no `.env` como `MASTER_KEY` e guarde uma cópia separada. Acrescente o segundo ao `PUBLIC_URL`, depois do domínio."
+        "Coloque o primeiro resultado no `.env` como `MASTER_KEY` e guarde uma cópia separada. Depois defina `PUBLIC_URL` como `https://seu-dominio/SEGUNDO_RESULTADO`."
       ],
       [
         "Inicie e crie um administrador",
@@ -196,7 +196,7 @@
         "items": [
           "Lista e lê arquivos da pasta do projeto",
           "Cria, altera e apaga arquivos",
-          "Mostra a estrutura das tabelas e consulta dados",
+          "Mostra a estrutura das tabelas e consulta uma tabela por vez",
           "Adiciona, altera e apaga dados"
         ]
       },

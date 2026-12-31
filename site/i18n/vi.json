@@ -130,7 +130,7 @@
       ],
       [
         "Tạo khóa chính và đường dẫn vào",
-        "Ghi kết quả thứ nhất vào `.env` ở mục `MASTER_KEY` và sao lưu riêng. Nối kết quả thứ hai vào sau tên miền trong `PUBLIC_URL`."
+        "Ghi kết quả thứ nhất vào `.env` ở mục `MASTER_KEY` và sao lưu riêng. Sau đó đặt `PUBLIC_URL` thành `https://ten-mien-cua-ban/KET_QUA_THU_HAI`."
       ],
       [
         "Khởi động và tạo quản trị viên",
@@ -196,7 +196,7 @@
         "items": [
           "Liệt kê và đọc tệp trong thư mục dự án",
           "Tạo, sửa và xóa tệp",
-          "Xem cấu trúc bảng và truy vấn dữ liệu",
+          "Xem cấu trúc bảng và truy vấn từng bảng một",
           "Thêm, sửa và xóa dữ liệu"
         ]
       },
