@@ -36,7 +36,11 @@ export class OpsOAuthProvider implements OAuthServerProvider {
   private pending = new Map<string, Pending>();
   private codes = new Map<string, Code>();
 
-  constructor(private readonly store: Store) {}
+  constructor(
+    private readonly store: Store,
+    /** 入口路径前缀，根路径时为空 */
+    private readonly base = '',
+  ) {}
 
   get clientsStore(): OAuthRegisteredClientsStore {
     return {
@@ -152,7 +156,7 @@ export class OpsOAuthProvider implements OAuthServerProvider {
     }
     return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>授权访问运维中转站</title>
+<title>授权</title>
 <style>
   body{font:16px/1.5 system-ui,sans-serif;background:#f4f4f5;color:#18181b;margin:0;display:grid;place-items:center;min-height:100vh}
   main{background:#fff;padding:28px;border-radius:12px;box-shadow:0 2px 12px #0001;width:min(92vw,420px)}
@@ -161,12 +165,12 @@ export class OpsOAuthProvider implements OAuthServerProvider {
   button{width:100%;padding:10px;border:0;border-radius:8px;background:#18181b;color:#fff;font:inherit;cursor:pointer}
   .err{color:#b91c1c} code{background:#f4f4f5;padding:1px 5px;border-radius:4px}
 </style></head><body><main>
-<h1>授权访问运维中转站</h1>
+<h1>授权访问</h1>
 <p><b>${esc(client.client_name ?? client.client_id)}</b> 请求以你的身份查看日志和部署项目。授权后将跳转回 <code>${esc(redirectHost)}</code>。</p>
 ${error ? `<p class="err">${esc(error)}</p>` : ''}
-<form method="post" action="/oauth/login">
+<form method="post" action="${this.base}/oauth/login">
   <input type="hidden" name="request_id" value="${esc(id)}">
-  <input type="password" name="token" placeholder="粘贴你的个人令牌 ops_…" autocomplete="off" required autofocus>
+  <input type="password" name="token" placeholder="粘贴你的个人令牌" autocomplete="off" required autofocus>
   <button type="submit">授权</button>
 </form>
 <p>个人令牌由管理员发放。它只用于这一次登录，不会交给上面这个客户端。</p>
