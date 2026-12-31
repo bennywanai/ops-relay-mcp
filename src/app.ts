@@ -5,6 +5,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import type { Config } from './config.js';
 import { Vault } from './crypto.js';
 import { DeploymentRunner } from './deployments.js';
+import { createNotifier } from './notify.js';
 import { OpsOAuthProvider } from './oauth.js';
 import { SshPool } from './ssh.js';
 import { Store } from './store.js';
@@ -13,7 +14,7 @@ import { buildMcpServer, type Ctx } from './tools.js';
 export function createContext(config: Config): Ctx {
   const store = new Store(config.dataDir, new Vault(config.masterKey));
   const ssh = new SshPool(store);
-  return { store, ssh, deployer: new DeploymentRunner(store, ssh), config };
+  return { store, ssh, deployer: new DeploymentRunner(store, ssh, createNotifier(config.notifyWebhookUrl, config.notifyOn)), config };
 }
 
 export function createApp(ctx: Ctx): Express {

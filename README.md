@@ -24,13 +24,18 @@
 | --- | --- |
 | `list_projects` / `get_project` / `list_servers` | 按关键字、标签搜索清单 |
 | `get_logs` | 取日志，自动适配 compose / docker / pm2 / journald / 日志文件；支持服务器端 `grep`、`since` |
+| `diagnose_project` | 出问题先用它：一次拿到自动发现的问题、运行状态、报错日志、最近部署、与 GitHub 最新提交和 CI 的对比 |
+| `find_issues` | 全局巡检：并行检查所有项目和服务器，只列出有问题的（连不上、服务没跑、健康检查不过、磁盘/内存快满、上次部署失败） |
 | `project_status` / `server_health` | 进程/容器状态、当前部署的提交；主机负载、内存、磁盘 |
 | `github_commits` / `github_workflow_runs` | 用项目关联的 GitHub 账号查提交和 CI |
-| `deploy` | 先返回执行计划，`confirm=true` 才执行；后台运行、多台滚动、失败即停；填旧提交即回滚 |
+| `deploy` | 先返回执行计划，`confirm=true` 才执行；后台运行、多台滚动、失败即停；可配健康检查和失败自动回滚 |
+| `rollback` | 按部署历史退回上一个版本，同样先看计划再 `confirm=true`；连续回滚会一步步往前退 |
 | `get_deployment` / `list_deployments` | 部署进度、输出、历史（含前后提交） |
 | `restart` | 重启服务，同样需要 `confirm=true` |
 | `run_command` | 管理员在任意服务器执行任意命令；默认关闭，`ALLOW_RUN_COMMAND=true` 才出现 |
 | `admin_*` | 管理员维护服务器/项目/部署目标、授权、查看审计日志 |
+
+支持 MCP prompts 的客户端还会多出三个现成流程：`troubleshoot`（排查故障）、`safe_deploy`（稳妥部署）、`estate_check`（全局巡检）。
 
 ## 部署
 
@@ -95,6 +100,23 @@ docker compose exec app opsmcp github add personal --token-env GH_TOKEN_PERSONAL
 
 部署流程：进入 `workdir` → 如果是 git 仓库就 `fetch`，切到目标分支并 **只允许快进**（服务器上有分叉的本地提交会直接失败，不会被覆盖）；目标是标签或提交哈希时 detach 到该版本 → 执行 `deploy_command` 或上表默认命令。项目关联了 GitHub 账号时，令牌只在这次 SSH 会话的环境变量里提供给 git（仅对 `https://github.com` 远端生效），不落盘。`deploy_command` 里可以用 `$DEPLOY_PROJECT`、`$DEPLOY_ENV`、`$DEPLOY_REF`。
 
+### 健康检查与自动回滚
+
+命令执行成功不等于服务真的起来了。给部署目标加上检查，部署后中转站会在那台服务器上反复探测，连续两次通过才算成功：
+
+```yaml
+health_url: http://127.0.0.1:3000/health   # 需要服务器上有 curl；2xx/3xx 算健康
+# health_command: ./scripts/check.sh       # 或者用命令，退出码 0 算健康
+health_timeout: 60                         # 最多等多少秒，5 到 600，默认 60
+auto_rollback: true                        # 默认关闭
+```
+
+`auto_rollback` 打开后，部署命令或健康检查失败时，会把**失败的那台**退回部署前的提交并重新执行部署命令。滚动部署中已经成功的其它服务器不会跟着退，需要的话再用 `rollback`。SSH 中断时不会自动回滚，因为远端命令可能还在跑。回滚只针对代码，**不会撤销数据库迁移**。
+
+### 部署结果通知
+
+在 `.env` 里填 `NOTIFY_WEBHOOK_URL`，部署和回滚结束后会发一条消息。飞书、钉钉、企业微信、Slack、Discord、Telegram 按域名自动识别格式，其它地址会收到 JSON。Telegram 的写法是 `https://api.telegram.org/bot<令牌>/sendMessage?chat_id=<会话ID>`；钉钉机器人的安全设置请选“自定义关键词”，填 `部署` 和 `回滚`。只想收失败消息就设 `NOTIFY_ON=failure`。
+
 ## 团队成员
 
 ```bash
@@ -132,6 +154,7 @@ claude mcp add --transport http ops https://ops.example.com/mcp --header "Author
 - GitHub 令牌建议用 fine‑grained PAT，只授予需要的仓库的 Contents 只读和 Actions 只读。
 - 首次连接某台服务器时会记录它的主机指纹，之后指纹变化会拒绝连接；服务器重装后由管理员用 `admin_upsert_server` 的 `reset_host_key` 重置。
 - `deploy` 和 `restart` 需要显式 `confirm=true`，但最终是否执行取决于 AI 客户端和使用者；给成员授权 `deploy` 前请想清楚。
+- 日志和命令输出返回给 AI 之前，会把常见格式的密码、令牌、私钥、连接串打码（`REDACT_OUTPUT=false` 可关闭）。这是按格式匹配的兜底，不保证识别所有写法；数据库里存的部署输出是原文。
 - `run_command` 等于把所有服务器的 shell 交给管理员的 AI 会话，默认关闭。
 
 ## 开发
@@ -148,7 +171,10 @@ src/
   tools.ts        全部 MCP 工具与权限检查
   runtime.ts      各种 runtime 的日志/状态/部署命令生成（含 shell 转义）
   ssh.ts          SSH 连接池、跳板机、主机指纹校验
-  deployments.ts  后台部署任务
+  deployments.ts  后台部署任务、健康检查、自动回滚
+  notify.ts       部署结果通知
+  redact.ts       输出打码
+  prompts.ts      MCP prompts
   github.ts       GitHub API
   oauth.ts        内置 OAuth 2.1 授权服务器
   store.ts        SQLite 存储（清单、用户、令牌、审计）
