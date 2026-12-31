@@ -2,8 +2,8 @@
   "name": "ops-relay-mcp",
   "version": "0.1.0",
   "description": "中转 MCP 服务器：通过一个 MCP 端点管理大量项目、服务器和 GitHub 账号（查看日志、部署、重启）",
+  "license": "MIT",
   "type": "module",
-  "private": true,
   "engines": {
     "node": ">=22.13"
   },

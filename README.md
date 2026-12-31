@@ -155,3 +155,7 @@ src/
   crypto.ts       凭据加密、令牌哈希
   cli.ts          opsmcp 管理命令
 ```
+
+## 许可证
+
+[MIT](LICENSE)
