@@ -146,6 +146,8 @@ export function describeDeploy(t: Target, project: Project, ref: string): string
     steps.push(target ? `git checkout ${target} 并快进到 origin/${target}（若是标签/提交则 detach 到该版本）` : 'git pull --ff-only');
   }
   steps.push(deployCommand(t));
+  if (hasHealthCheck(t)) steps.push(`健康检查（最多等 ${t.health_timeout} 秒）: ${t.health_url || t.health_command}`);
+  if (t.auto_rollback) steps.push('如果部署命令或健康检查失败：自动回滚到部署前的提交');
   return steps;
 }
 
@@ -192,6 +194,112 @@ export function deployScript(t: Target, project: Project, ref: string, githubTok
     cmd,
   );
   return lines.join('\n');
+}
+
+export const hasHealthCheck = (t: Target) => !!(t.health_url || t.health_command);
+
+/** 单次健康检查：定义 shell 函数 ops_probe。命令的 stdin 必须断开，否则会吃掉脚本剩余的内容。 */
+function probeFunction(t: Target): string {
+  if (t.health_url) {
+    return `command -v curl >/dev/null 2>&1 || { echo "服务器上没有 curl，无法检查 health_url，请改用 health_command"; exit 96; }
+ops_probe() { curl -fsS -o /dev/null --max-time 8 -- ${sh(t.health_url)} </dev/null 2>&1; }`;
+  }
+  return `ops_limit=""; command -v timeout >/dev/null 2>&1 && ops_limit="timeout 15"
+ops_probe() { $ops_limit bash -c ${sh(t.health_command)} </dev/null 2>&1; }`;
+}
+
+/** 部署后的健康检查：反复探测，连续两次通过才算健康（避免刚启动就崩溃的服务蒙混过关）。 */
+export function healthCheckScript(t: Target): string {
+  return `${cd(t, false)}${probeFunction(t)}
+deadline=$(( $(date +%s) + ${t.health_timeout} )); passed=0; msg=""
+while :; do
+  sleep 1
+  if msg=$(ops_probe); then passed=$((passed + 1)); else passed=0; fi
+  [ "$passed" -ge 2 ] && { echo "健康检查通过"; exit 0; }
+  [ "$(date +%s)" -ge "$deadline" ] && break
+done
+echo "健康检查在 ${t.health_timeout} 秒内没有通过: $(printf %s "$msg" | tail -c 500)"
+exit 1`;
+}
+
+export const HEAD_SCRIPT = (t: Target) => `${cd(t, true)}echo "::head $(git rev-parse HEAD)"`;
+
+/** 服务是否在跑。退出码 0=正常，1=异常，2=判断不了；原因打印在输出里。 */
+function upScript(t: Target): string {
+  const containers = (ids: string) => `ids=$(${ids}) || exit 2
+[ -n "$ids" ] || { echo "没有容器"; exit 1; }
+states=$(docker inspect -f '{{.Name}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' $ids) || exit 2
+bad=$(printf '%s\n' "$states" | grep -E ' (restarting|dead|paused) | unhealthy$')
+[ -z "$bad" ] || { echo "$bad"; exit 1; }
+printf '%s\n' "$states" | grep -q ' running ' || { echo "$states"; exit 1; }`;
+  switch (t.runtime) {
+    case 'compose':
+      return `${cd(t, true)}${containers(`docker compose ps -a -q${t.service ? ' ' + sh(t.service) : ''}`)}`;
+    case 'docker':
+      needService(t);
+      return containers(`docker ps -a -q --filter ${sh(`name=^/${t.service}$`)}`);
+    case 'pm2':
+      return `pids=$(pm2 pid ${needService(t)}) || exit 2
+printf '%s\n' "$pids" | grep -qE '^[1-9][0-9]*$' || { echo "pm2 进程没有在运行"; exit 1; }`;
+    case 'systemd':
+      return `command -v systemctl >/dev/null 2>&1 || { echo "没有 systemctl"; exit 2; }
+s=$(systemctl is-active ${needService(t)}); [ "$s" = active ] || { echo "systemd 状态: $s"; exit 1; }`;
+    default:
+      return 'exit 3';
+  }
+}
+
+/** 巡检一台服务器：主机资源 + 上面每个部署目标。输出由 parseProbe 解析。 */
+export function probeScript(targets: Target[]): string {
+  const lines = [
+    `df -P -x tmpfs -x devtmpfs -x overlay -x squashfs 2>/dev/null | awk 'NR>1 && $5 ~ /%/ {sub("%","",$5); print "::disk " $5 " " $6}'`,
+    `awk '/^MemTotal/{t=$2} /^MemAvailable/{a=$2} END{if(t>0 && a>0) printf "::mem %d\\n", (t-a)*100/t}' /proc/meminfo 2>/dev/null`,
+    `echo "::load $(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo 0) $(nproc 2>/dev/null || echo 1)"`,
+  ];
+  // 每项检查单独一个 bash：互不影响，也不会吃掉主脚本的 stdin
+  const check = (kind: string, id: number, script: string) =>
+    `out=$( { ${script}
+} </dev/null 2>&1 ); echo "::${kind} ${id} $? $(printf %s "$out" | tr '\n' ' ' | tail -c 300)"`;
+  for (const t of targets) {
+    let up: string;
+    try {
+      up = upScript(t);
+    } catch (e) {
+      up = `echo ${sh(e instanceof Error ? e.message : String(e))}; exit 2`;
+    }
+    lines.push(check('up', t.id, up));
+    if (hasHealthCheck(t)) lines.push(check('health', t.id, `${cd(t, false)}${probeFunction(t)}\nops_probe`));
+  }
+  return lines.join('\n') + '\ntrue';
+}
+
+export interface ProbeIssue {
+  /** 对应的部署目标；主机层面的问题为空 */
+  targetId?: number;
+  severity: 'critical' | 'warning';
+  message: string;
+}
+
+export function parseProbe(output: string): ProbeIssue[] {
+  const issues: ProbeIssue[] = [];
+  for (const line of output.split('\n')) {
+    let m: RegExpExecArray | null;
+    if ((m = /^::disk (\d+) (.+)$/.exec(line))) {
+      const pct = Number(m[1]);
+      if (pct >= 85) issues.push({ severity: pct >= 95 ? 'critical' : 'warning', message: `磁盘 ${m[2]} 已用 ${pct}%` });
+    } else if ((m = /^::mem (\d+)$/.exec(line))) {
+      if (Number(m[1]) >= 92) issues.push({ severity: 'warning', message: `内存已用 ${m[1]}%` });
+    } else if ((m = /^::load ([\d.]+) (\d+)$/.exec(line))) {
+      if (Number(m[1]) > Number(m[2]) * 2) issues.push({ severity: 'warning', message: `负载 ${m[1]}，只有 ${m[2]} 核` });
+    } else if ((m = /^::up (\d+) (\d+) ?(.*)$/.exec(line))) {
+      if (m[2] === '0' || m[2] === '3') continue;
+      const down = m[2] === '1';
+      issues.push({ targetId: Number(m[1]), severity: down ? 'critical' : 'warning', message: `${down ? '服务异常' : '无法判断服务状态'}: ${m[3].trim() || '没有输出'}` });
+    } else if ((m = /^::health (\d+) (\d+) ?(.*)$/.exec(line))) {
+      if (m[2] !== '0') issues.push({ targetId: Number(m[1]), severity: 'critical', message: `健康检查没有通过: ${m[3].trim() || `exit ${m[2]}`}` });
+    }
+  }
+  return issues;
 }
 
 export const HEALTH_SCRIPT = `echo "## 主机"; hostname; uptime

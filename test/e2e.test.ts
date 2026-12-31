@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -24,6 +25,8 @@ let adminToken: string;
 let memberToken: string;
 let sshServer: ssh2.Server;
 let httpServer: import('node:http').Server;
+let hookServer: http.Server;
+const hooks: any[] = [];
 const clients: Client[] = [];
 
 const freePort = () =>
@@ -93,6 +96,17 @@ before(async () => {
   const logFile = path.join(tmp, 'app.log');
   fs.writeFileSync(logFile, Array.from({ length: 50 }, (_, i) => (i % 10 === 0 ? `ERROR boom ${i}` : `INFO line ${i}`)).join('\n') + '\n');
 
+  // --- 接收部署通知的 webhook ---
+  hookServer = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => (body += d));
+    req.on('end', () => {
+      hooks.push(JSON.parse(body));
+      res.end('{}');
+    });
+  });
+  const hookUrl = await new Promise<string>((resolve) => hookServer.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${(hookServer.address() as net.AddressInfo).port}/hook`)));
+
   // --- 中转站 ---
   const port = await freePort();
   baseUrl = `http://localhost:${port}`;
@@ -104,6 +118,9 @@ before(async () => {
     masterKey: 'test-master-key-0123456789',
     allowRunCommand: true,
     trustProxy: false,
+    notifyWebhookUrl: hookUrl,
+    notifyOn: 'all',
+    redactOutput: true,
   });
   const { store } = ctx;
   const admin = store.createUser('admin', 'admin');
@@ -138,6 +155,8 @@ after(async () => {
   httpServer.close();
   httpServer.closeAllConnections();
   sshServer.close();
+  hookServer.close();
+  hookServer.closeAllConnections();
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -242,6 +261,87 @@ test('重启与 run_command', async () => {
   assert.match((await call(c, 'restart', { project: 'shop-api', confirm: true })).text, /fake-1: 成功/);
   assert.ok(fs.existsSync(path.join(tmp, 'srv', 'shop-api', 'restarted.txt')));
   assert.match((await call(c, 'run_command', { server: 'fake-1', command: 'echo hi-$((1+2))' })).text, /exit 0\nhi-3/);
+});
+
+async function deployAndWait(c: Client, tool: 'deploy' | 'rollback', args: Record<string, unknown>) {
+  const started = await call(c, tool, { ...args, confirm: true });
+  assert.equal(started.isError, false, started.text);
+  return JSON.parse((await call(c, 'get_deployment', { id: JSON.parse(started.text).deployment_id, wait_seconds: 40 })).text);
+}
+
+test('健康检查、自动回滚、一步回滚、通知', async () => {
+  const c = await connect(adminToken);
+  const origin = path.join(tmp, 'origin.git');
+  const seed = path.join(tmp, 'seed');
+  const workdir = path.join(tmp, 'srv', 'web');
+  git(tmp, 'clone', origin, workdir);
+  const v2 = git(workdir, 'rev-parse', 'HEAD');
+  const push = (content: string) => {
+    fs.writeFileSync(path.join(seed, 'app.txt'), content);
+    git(seed, 'commit', '-am', content.trim());
+    git(seed, 'push', origin, 'main');
+    return git(seed, 'rev-parse', 'HEAD');
+  };
+  ctx.store.upsertProject({ name: 'web', branch: 'main' });
+  // cat 会读光 stdin：检查命令不能吃掉脚本剩下的内容
+  ctx.store.upsertTarget({ project: 'web', server: 'fake-1', workdir, runtime: 'custom', log_command: 'echo "ERROR db password=hunter2x"', deploy_command: 'true', health_command: 'cat; ! grep -q broken app.txt', health_timeout: 5, auto_rollback: true });
+
+  const v3 = push('v3\n');
+  const good = await deployAndWait(c, 'deploy', { project: 'web' });
+  assert.equal(good.status, 'success', good.output_tail);
+  assert.equal(good.results[0].health, 'passed');
+
+  push('broken\n');
+  const bad = await deployAndWait(c, 'deploy', { project: 'web' });
+  assert.equal(bad.status, 'failed', bad.output_tail);
+  assert.equal(bad.results[0].health, 'failed');
+  assert.equal(bad.results[0].auto_rollback, 'success', bad.output_tail);
+  assert.equal(git(workdir, 'rev-parse', 'HEAD'), v3);
+
+  const plan = JSON.parse((await call(c, 'rollback', { project: 'web' })).text);
+  assert.deepEqual([plan.dry_run, plan.plan[0].from, plan.plan[0].to], [true, v3.slice(0, 12), v2.slice(0, 12)]);
+  assert.equal(git(workdir, 'rev-parse', 'HEAD'), v3, '预览不应改动服务器');
+  const back = await deployAndWait(c, 'rollback', { project: 'web' });
+  assert.equal(back.status, 'success', back.output_tail);
+  assert.equal(back.kind, 'rollback');
+  assert.equal(git(workdir, 'rev-parse', 'HEAD'), v2);
+  const none = await call(c, 'rollback', { project: 'web' });
+  assert.ok(none.isError && /找不到/.test(none.text));
+
+  // 不开 auto_rollback 时停在新版本，只报告失败
+  ctx.store.upsertTarget({ project: 'web', server: 'fake-1', auto_rollback: false });
+  const stay = await deployAndWait(c, 'deploy', { project: 'web' });
+  assert.deepEqual([stay.status, stay.results[0].auto_rollback], ['failed', undefined]);
+  assert.equal(fs.readFileSync(path.join(workdir, 'app.txt'), 'utf8'), 'broken\n');
+
+  const mine = hooks.filter((h) => h.deployment.project === 'web').map((h) => h.event);
+  assert.deepEqual(mine, ['deploy.success', 'deploy.failed', 'rollback.success', 'deploy.failed']);
+
+  const member = await connect(memberToken);
+  assert.ok((await call(member, 'rollback', { project: 'web', confirm: true })).isError);
+});
+
+test('一键诊断与全局巡检能发现问题，日志里的密钥被打码', async () => {
+  const c = await connect(adminToken);
+  const d = await call(c, 'diagnose_project', { project: 'web' });
+  assert.equal(d.isError, false, d.text);
+  assert.match(d.text, /\[critical\] fake-1: 健康检查没有通过/);
+  assert.match(d.text, /最近一次部署 #\d+ 的状态是 failed/);
+  assert.match(d.text, /ERROR db password=\*\*\*/);
+  assert.ok(!d.text.includes('hunter2x'));
+
+  // health_url 走 curl
+  const target = { project: 'web', server: 'fake-1' };
+  ctx.store.upsertTarget({ ...target, env: 'url-ok', runtime: 'custom', health_url: `${baseUrl}/healthz` });
+  ctx.store.upsertTarget({ ...target, env: 'url-bad', runtime: 'custom', health_url: `${baseUrl}/missing` });
+  const r = JSON.parse((await call(c, 'find_issues', { query: 'web' })).text);
+  const health = r.issues.filter((i: any) => /健康检查没有通过/.test(i.message)).map((i: any) => i.env);
+  assert.deepEqual(health.sort(), ['prod', 'url-bad'], JSON.stringify(r));
+  assert.deepEqual(r.checked, { projects: 1, servers: 1 });
+
+  const member = await connect(memberToken);
+  assert.ok(!(await call(member, 'find_issues')).text.includes('"web"'));
+  assert.deepEqual((await c.listPrompts()).prompts.map((p) => p.name).sort(), ['estate_check', 'safe_deploy', 'troubleshoot']);
 });
 
 test('管理员可以通过对话维护清单，并留下审计记录', async () => {

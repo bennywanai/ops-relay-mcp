@@ -56,6 +56,13 @@ export interface Target {
   restart_command: string;
   status_command: string;
   git_update: number;
+  /** 部署后从目标服务器上请求这个地址，2xx/3xx 算健康 */
+  health_url: string;
+  /** 部署后在目标服务器上执行，退出码 0 算健康 */
+  health_command: string;
+  /** 最多等多少秒变健康 */
+  health_timeout: number;
+  auto_rollback: number;
 }
 export interface Deployment {
   id: number;
@@ -68,6 +75,7 @@ export interface Deployment {
   finished_at: string | null;
   results: string;
   output: string;
+  kind: 'deploy' | 'rollback';
 }
 export interface TokenRow {
   id: number;
@@ -157,6 +165,15 @@ function globToRegExp(pattern: string): RegExp {
   return new RegExp(`^${body}$`);
 }
 
+/** 老版本数据库里没有的列，启动时补上。 */
+const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
+  ['targets', 'health_url', `TEXT NOT NULL DEFAULT ''`],
+  ['targets', 'health_command', `TEXT NOT NULL DEFAULT ''`],
+  ['targets', 'health_timeout', 'INTEGER NOT NULL DEFAULT 60'],
+  ['targets', 'auto_rollback', 'INTEGER NOT NULL DEFAULT 0'],
+  ['deployments', 'kind', `TEXT NOT NULL DEFAULT 'deploy'`],
+];
+
 type Row = Record<string, any>;
 
 export class Store {
@@ -170,6 +187,10 @@ export class Store {
     this.db = new DatabaseSync(dataDir === ':memory:' ? ':memory:' : path.join(dataDir, 'ops.db'));
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
     this.db.exec(SCHEMA);
+    for (const [table, column, ddl] of ADDED_COLUMNS) {
+      const exists = this.all<{ name: string }>(`PRAGMA table_info(${table})`).some((c) => c.name === column);
+      if (!exists) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+    }
     // 进程重启后，上次没跑完的部署不可能再继续
     this.run(`UPDATE deployments SET status='interrupted', finished_at=? WHERE status='running'`, now());
   }
@@ -475,6 +496,10 @@ export class Store {
     restart_command?: string;
     status_command?: string;
     git_update?: boolean;
+    health_url?: string;
+    health_command?: string;
+    health_timeout?: number;
+    auto_rollback?: boolean;
   }): Target {
     const project = this.projectByName(input.project);
     if (!project) throw new Error(`项目 "${input.project}" 不存在`);
@@ -485,6 +510,9 @@ export class Store {
     const runtime = input.runtime ?? existing?.runtime;
     if (!runtime) throw new Error(`新建部署目标必须提供 runtime（${RUNTIMES.join(' / ')}）`);
     if (!RUNTIMES.includes(runtime)) throw new Error(`runtime 必须是 ${RUNTIMES.join(' / ')} 之一`);
+    if (input.health_url && !/^https?:\/\/\S+$/.test(input.health_url)) throw new Error('health_url 必须以 http:// 或 https:// 开头');
+    const healthTimeout = input.health_timeout ?? existing?.health_timeout ?? 60;
+    if (!Number.isInteger(healthTimeout) || healthTimeout < 5 || healthTimeout > 600) throw new Error('health_timeout 必须是 5 到 600 之间的整数（秒）');
     const vals = [
       input.workdir ?? existing?.workdir ?? '',
       runtime,
@@ -495,15 +523,19 @@ export class Store {
       input.restart_command ?? existing?.restart_command ?? '',
       input.status_command ?? existing?.status_command ?? '',
       input.git_update === undefined ? (existing?.git_update ?? 1) : input.git_update ? 1 : 0,
+      input.health_url ?? existing?.health_url ?? '',
+      input.health_command ?? existing?.health_command ?? '',
+      healthTimeout,
+      input.auto_rollback === undefined ? (existing?.auto_rollback ?? 0) : input.auto_rollback ? 1 : 0,
     ];
     if (existing) {
       this.run(
-        'UPDATE targets SET workdir=?, runtime=?, service=?, log_path=?, log_command=?, deploy_command=?, restart_command=?, status_command=?, git_update=? WHERE id=?',
+        'UPDATE targets SET workdir=?, runtime=?, service=?, log_path=?, log_command=?, deploy_command=?, restart_command=?, status_command=?, git_update=?, health_url=?, health_command=?, health_timeout=?, auto_rollback=? WHERE id=?',
         ...vals, existing.id,
       );
     } else {
       this.run(
-        'INSERT INTO targets (workdir, runtime, service, log_path, log_command, deploy_command, restart_command, status_command, git_update, project_id, server_id, env) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO targets (workdir, runtime, service, log_path, log_command, deploy_command, restart_command, status_command, git_update, health_url, health_command, health_timeout, auto_rollback, project_id, server_id, env) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
         ...vals, project.id, server.id, env,
       );
     }
@@ -538,10 +570,10 @@ export class Store {
 
   // ---------- 部署记录 ----------
 
-  createDeployment(projectName: string, env: string, ref: string, userName: string): number {
+  createDeployment(projectName: string, env: string, ref: string, userName: string, kind: Deployment['kind']): number {
     const r = this.run(
-      `INSERT INTO deployments (project_name, env, ref, user_name, status, started_at) VALUES (?,?,?,?, 'running', ?)`,
-      projectName, env, ref, userName, now(),
+      `INSERT INTO deployments (project_name, env, ref, user_name, kind, status, started_at) VALUES (?,?,?,?,?, 'running', ?)`,
+      projectName, env, ref, userName, kind, now(),
     );
     return Number(r.lastInsertRowid);
   }
@@ -558,10 +590,18 @@ export class Store {
     return this.get<Deployment>(`SELECT * FROM deployments WHERE project_name = ? AND env = ? AND status = 'running'`, projectName, env);
   }
   listDeployments(projectName: string | undefined, limit: number) {
-    const cols = 'id, project_name, env, ref, user_name, status, started_at, finished_at, results';
+    const cols = 'id, project_name, env, ref, user_name, kind, status, started_at, finished_at, results';
     return projectName
       ? this.all<Omit<Deployment, 'output'>>(`SELECT ${cols} FROM deployments WHERE project_name = ? ORDER BY id DESC LIMIT ?`, projectName, limit)
       : this.all<Omit<Deployment, 'output'>>(`SELECT ${cols} FROM deployments ORDER BY id DESC LIMIT ?`, limit);
+  }
+
+  /** 某个环境的部署历史，新的在前。 */
+  deploymentsOfEnv(projectName: string, env: string, limit: number) {
+    return this.all<Omit<Deployment, 'output'>>(
+      `SELECT id, project_name, env, ref, user_name, kind, status, started_at, finished_at, results FROM deployments WHERE project_name = ? AND env = ? ORDER BY id DESC LIMIT ?`,
+      projectName, env, limit,
+    );
   }
 
   // ---------- 审计 ----------
