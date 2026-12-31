@@ -1,0 +1,267 @@
+<!doctype html>
+<!-- 由 site/build.mjs 生成，请勿直接修改 -->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CodeHerd: rời máy tính vẫn viết được mã</title>
+<meta name="description" content="Viết mã trên môi trường đám mây của AI như Claude, rồi dùng CodeHerd để triển khai lên máy chủ của bạn, xem log và xử lý sự cố mà không cần ngồi trước máy tính.">
+<link rel="canonical" href="https://bennywanai.github.io/ops-relay-mcp/vi/">
+<link rel="alternate" hreflang="zh-CN" href="https://bennywanai.github.io/ops-relay-mcp/">
+<link rel="alternate" hreflang="zh-TW" href="https://bennywanai.github.io/ops-relay-mcp/zh-tw/">
+<link rel="alternate" hreflang="en" href="https://bennywanai.github.io/ops-relay-mcp/en/">
+<link rel="alternate" hreflang="ja" href="https://bennywanai.github.io/ops-relay-mcp/ja/">
+<link rel="alternate" hreflang="ko" href="https://bennywanai.github.io/ops-relay-mcp/ko/">
+<link rel="alternate" hreflang="es" href="https://bennywanai.github.io/ops-relay-mcp/es/">
+<link rel="alternate" hreflang="fr" href="https://bennywanai.github.io/ops-relay-mcp/fr/">
+<link rel="alternate" hreflang="de" href="https://bennywanai.github.io/ops-relay-mcp/de/">
+<link rel="alternate" hreflang="pt-BR" href="https://bennywanai.github.io/ops-relay-mcp/pt-br/">
+<link rel="alternate" hreflang="ru" href="https://bennywanai.github.io/ops-relay-mcp/ru/">
+<link rel="alternate" hreflang="vi" href="https://bennywanai.github.io/ops-relay-mcp/vi/">
+<link rel="alternate" hreflang="x-default" href="https://bennywanai.github.io/ops-relay-mcp/en/">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-ui="{&quot;copy&quot;:&quot;Sao chép&quot;,&quot;copied&quot;:&quot;Đã chép&quot;,&quot;failed&quot;:&quot;Lỗi&quot;}">
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top">CodeHerd</a>
+    <nav aria-label="Menu chính">
+      <a class="opt" href="#features">Tính năng</a>
+      <a href="#start">Cài đặt</a>
+      <a class="opt" href="#clients">Kết nối</a>
+      <a class="opt" href="#security">Bảo mật</a>
+      <a class="opt" href="https://github.com/bennywanai/ops-relay-mcp">GitHub</a>
+      <details class="lang">
+        <summary aria-label="Ngôn ngữ: Tiếng Việt">Tiếng Việt</summary>
+        <ul>
+          <li><a href="../" lang="zh-CN" hreflang="zh-CN" data-suggest="查看简体中文版" data-dismiss="关闭">简体中文</a></li>
+          <li><a href="../zh-tw/" lang="zh-TW" hreflang="zh-TW" data-suggest="查看繁體中文版" data-dismiss="關閉">繁體中文</a></li>
+          <li><a href="../en/" lang="en" hreflang="en" data-suggest="View this page in English" data-dismiss="Dismiss">English</a></li>
+          <li><a href="../ja/" lang="ja" hreflang="ja" data-suggest="日本語版を見る" data-dismiss="閉じる">日本語</a></li>
+          <li><a href="../ko/" lang="ko" hreflang="ko" data-suggest="한국어로 보기" data-dismiss="닫기">한국어</a></li>
+          <li><a href="../es/" lang="es" hreflang="es" data-suggest="Ver esta página en español" data-dismiss="Cerrar">Español</a></li>
+          <li><a href="../fr/" lang="fr" hreflang="fr" data-suggest="Voir cette page en français" data-dismiss="Fermer">Français</a></li>
+          <li><a href="../de/" lang="de" hreflang="de" data-suggest="Diese Seite auf Deutsch ansehen" data-dismiss="Schließen">Deutsch</a></li>
+          <li><a href="../pt-br/" lang="pt-BR" hreflang="pt-BR" data-suggest="Ver esta página em português" data-dismiss="Fechar">Português</a></li>
+          <li><a href="../ru/" lang="ru" hreflang="ru" data-suggest="Открыть страницу на русском" data-dismiss="Закрыть">Русский</a></li>
+          <li><a href="../vi/" lang="vi" hreflang="vi" data-suggest="Xem trang này bằng tiếng Việt" data-dismiss="Đóng" aria-current="page">Tiếng Việt</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <div>
+      <h1><span>Rời máy tính,</span> <span>vẫn viết được mã</span></h1>
+      <p class="lead">Viết mã trên môi trường đám mây của AI như Claude, rồi để AI dùng CodeHerd triển khai lên máy chủ của bạn, xem log và tìm lỗi. Chỉ cần gói thuê bao AI và một máy chủ.</p>
+      <div class="cta">
+        <a class="btn primary" href="#start">Bắt đầu</a>
+        <a class="btn" href="https://github.com/bennywanai/ops-relay-mcp">Xem mã nguồn</a>
+      </div>
+    </div>
+
+    <div class="demo" data-tabs="Hội thoại mẫu">
+      <div class="stage">
+        <div class="talk" data-tab="Triển khai">
+          <div class="ask">Triển khai bản mới nhất của pay-bot</div>
+          <div class="call">Gọi <code>deploy</code>, chỉ trả về kế hoạch, chưa thực hiện</div>
+          <div class="out">Phiên bản a41c9e2 → 7f03bd8<br>Máy chủ pay-1, sau đó pay-2</div>
+          <div class="ask">Làm đi</div>
+          <div class="out">pay-1 <i>thành công</i><br>pay-2 <i>thành công</i></div>
+        </div>
+        <div class="talk" data-tab="Xem log">
+          <div class="ask">shop-api có lỗi gì trong nửa giờ qua?</div>
+          <div class="call">Gọi <code>get_logs</code>, 30 phút gần nhất, chỉ lấy ERROR</div>
+          <div class="out">14:02:11 <b>ERROR</b> connect ETIMEDOUT 10.0.1.20:5432<br>14:02:41 <b>ERROR</b> connect ETIMEDOUT 10.0.1.20:5432<br>14:03:11 <b>ERROR</b> connect ETIMEDOUT 10.0.1.20:5432</div>
+          <p>Cả ba đều là lỗi hết thời gian chờ khi kết nối cơ sở dữ liệu 10.0.1.20. Hãy kiểm tra xem nó có đang hoạt động không.</p>
+        </div>
+        <div class="talk" data-tab="Kiểm tra">
+          <div class="ask">Hiện dự án nào đang có vấn đề?</div>
+          <div class="call">Gọi <code>find_issues</code> để kiểm tra mọi dự án và máy chủ</div>
+          <div class="out">shop-api <b>container liên tục khởi động lại</b><br>shop-web-1 <b>ổ đĩa đã dùng 91%</b></div>
+          <p>Có hai vấn đề. Hãy xem log của shop-api trước, sau đó dọn ổ đĩa trên shop-web-1.</p>
+        </div>
+      </div>
+      <div class="foot">Hội thoại và dữ liệu chỉ là ví dụ</div>
+    </div>
+  </div>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="head"><h2>Viết xong là đưa lên chạy</h2><p>Khi mã đã có trên GitHub, AI dùng CodeHerd để cập nhật máy chủ của bạn. Khóa SSH chỉ nằm trong CodeHerd, AI không nhìn thấy.</p></div>
+      <div class="flow">
+        <div class="node"><h3>Môi trường AI trên đám mây</h3><p>Viết mã và đẩy lên GitHub, kể cả từ điện thoại</p></div>
+        <div class="link">HTTPS</div>
+        <div class="node mid"><h3>CodeHerd</h3><p>Kiểm tra quyền, mã hóa thông tin đăng nhập và ghi lại mọi thao tác</p></div>
+        <div class="link">SSH</div>
+        <div class="node"><h3>Máy chủ của bạn</h3><p>Một hay hàng trăm máy đều được, không cần cài thêm phần mềm</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="head"><h2>Sau khi lên mạng, cứ tiếp tục trò chuyện</h2></div>
+      <div class="feats">
+        <div><h3>Xem log trực tuyến</h3><p>Hỗ trợ Docker Compose, Docker, pm2, systemd và tệp log. Mật khẩu và token ở các định dạng phổ biến được tự động ẩn.</p></div>
+        <div><h3>Chẩn đoán một bước</h3><p>Xem cùng lúc trạng thái, log lỗi, các lần triển khai gần đây và so sánh với commit mới nhất trên GitHub.</p></div>
+        <div><h3>Kiểm tra toàn bộ</h3><p>Kiểm tra mọi dự án và máy chủ, chỉ liệt kê những nơi có vấn đề.</p></div>
+        <div><h3>Triển khai và khôi phục</h3><p>Bạn xem kế hoạch trước, và chỉ khi bạn xác nhận thì mới thực hiện. Nếu có sự cố, chỉ cần một câu để quay lại bản trước.</p></div>
+        <div><h3>Kiểm tra và tự động khôi phục</h3><p>Xác nhận dịch vụ đã thực sự chạy, nếu không thì tự quay về mã trước đó. Cần cấu hình. Không hoàn tác việc di chuyển cơ sở dữ liệu.</p></div>
+        <div><h3>Thông báo triển khai</h3><p>Gửi kết quả tới Telegram, Slack, Discord, Feishu, DingTalk hoặc WeCom. Cần cấu hình.</p></div>
+        <div><h3>Thông tin đăng nhập không qua AI</h3><p>Khóa SSH và token GitHub chỉ được nhập trên máy chủ trung chuyển và lưu ở dạng mã hóa. Hội thoại chỉ hiện tên của chúng.</p></div>
+        <div><h3>Phân quyền nhóm và nhật ký</h3><p>Mỗi người một token, có quyền xem hoặc triển khai theo từng dự án. Mọi thao tác đều được ghi lại.</p></div>
+        <div><h3>Nhiều tài khoản GitHub</h3><p>Mỗi dự án dùng tài khoản riêng để xem commit, kết quả CI và lấy mã khi triển khai.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="start">
+    <div class="wrap split">
+      <div class="head"><h2>Cài đặt trong năm bước</h2><p>Bạn cần một máy có Docker và một tên miền trỏ tới máy đó. Chứng chỉ HTTPS được cấp tự động. Nếu có nhiều máy chủ, nên dùng riêng một máy. Nếu chỉ có một, bạn có thể cài ngay trên đó, miễn là cổng 80 và 443 còn trống.</p></div>
+      <ol class="steps">
+        <li>
+          <h3>Tải mã nguồn</h3>
+          <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
+cd ops-relay-mcp
+cp .env.example .env</code></pre>
+          <p>Điền <code>DOMAIN</code> và <code>PUBLIC_URL</code> trong <code>.env</code>.</p>
+        </li>
+        <li>
+          <h3>Tạo khóa chính</h3>
+          <pre><code>docker compose run --rm app opsmcp gen-key</code></pre>
+          <p>Ghi kết quả vào <code>.env</code> ở mục <code>MASTER_KEY</code> và sao lưu riêng.</p>
+        </li>
+        <li>
+          <h3>Khởi động và tạo quản trị viên</h3>
+          <pre><code>docker compose up -d --build
+docker compose exec app opsmcp init</code></pre>
+          <p>Token quản trị chỉ hiện một lần. Hãy lưu lại ngay.</p>
+        </li>
+        <li>
+          <h3>Nhập máy chủ và dự án</h3>
+          <p>Đặt khóa riêng và tệp danh sách vào <code>./secrets/</code>, rồi chạy:</p>
+          <pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre>
+          <details><summary>Xem danh sách mẫu</summary><pre><code>ssh_keys:
+  - name: main
+    file: /secrets/id_ed25519
+github_accounts:
+  - name: company
+    token_env: GH_TOKEN_COMPANY  # chỉ ghi tên biến môi trường
+servers:
+  - name: shop-web-1
+    host: 10.0.1.11
+    user: deploy
+    ssh_key: main
+    tags: [prod]
+projects:
+  - name: shop-api
+    repo: my-company/shop-api
+    branch: main
+    github_account: company
+    targets:
+      - server: shop-web-1
+        env: prod
+        workdir: /srv/shop-api
+        runtime: compose
+        service: api</code></pre></details>
+        </li>
+        <li>
+          <h3>Mời thành viên</h3>
+          <pre><code>docker compose exec app opsmcp user add alice
+docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
+          <p>Mặc định thành viên không thấy gì. Ví dụ này cho phép alice triển khai các dự án có tên bắt đầu bằng shop-.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="clients">
+    <div class="wrap split">
+      <div class="head"><h2>Kết nối ứng dụng AI</h2><p>Địa chỉ MCP là <code>https://ten-mien-cua-ban/mcp</code></p></div>
+      <div data-tabs="Ứng dụng">
+        <div class="panel" data-tab="Claude Code">
+          <p class="muted">Thay tên miền và token bằng của bạn, rồi chạy:</p>
+          <pre><code>claude mcp add --transport http ops https://ops.example.com/mcp \
+  --header &quot;Authorization: Bearer ops_YOUR_TOKEN&quot;</code></pre>
+        </div>
+        <div class="panel" data-tab="claude.ai">
+          <p>Mở Cài đặt → Connectors → Thêm trình kết nối tùy chỉnh và nhập địa chỉ MCP.</p>
+          <p>Trình duyệt sẽ mở trang cấp quyền. Dán token cá nhân của bạn vào đó. Dùng được trên web, điện thoại và máy tính.</p>
+        </div>
+        <div class="panel" data-tab="Khác">
+          <p>Nếu ứng dụng cho phép tùy chỉnh header, hãy thêm <code>Authorization: Bearer ops_YOUR_TOKEN</code>.</p>
+          <p>Nếu chỉ hỗ trợ OAuth, hãy nhập địa chỉ MCP và trang cấp quyền sẽ tự mở. Xem tài liệu của từng ứng dụng để biết cách làm cụ thể.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tools">
+    <div class="wrap split">
+      <div class="head"><h2>Công cụ dành cho AI</h2><p>Thành viên không thấy các công cụ quản trị.</p></div>
+      <div>
+        <details>
+          <summary>Tra cứu</summary>
+          <dl>
+            <div><dt><code>find_issues</code></dt><dd>Kiểm tra mọi dự án và máy chủ, chỉ liệt kê vấn đề</dd></div>
+            <div><dt><code>diagnose_project</code></dt><dd>Trạng thái, lỗi và các lần triển khai gần đây của một dự án</dd></div>
+            <div><dt><code>list_projects</code><code>get_project</code></dt><dd>Tìm dự án, xem kho mã, nhánh và cấu hình triển khai</dd></div>
+            <div><dt><code>list_servers</code></dt><dd>Tìm máy chủ và xem các dự án đang chạy trên đó</dd></div>
+            <div><dt><code>get_logs</code></dt><dd>Đọc log, lọc theo số dòng, từ khóa và thời gian</dd></div>
+            <div><dt><code>project_status</code></dt><dd>Trạng thái tiến trình hoặc container và commit hiện tại</dd></div>
+            <div><dt><code>server_health</code></dt><dd>Tải, bộ nhớ, ổ đĩa và các tiến trình tốn tài nguyên nhất</dd></div>
+            <div><dt><code>github_commits</code><code>github_workflow_runs</code></dt><dd>Commit gần đây và kết quả GitHub Actions</dd></div>
+          </dl>
+        </details>
+        <details>
+          <summary>Triển khai</summary>
+          <dl>
+            <div><dt><code>deploy</code></dt><dd>Cập nhật mã và khởi động lại, sau khi xác nhận</dd></div>
+            <div><dt><code>rollback</code></dt><dd>Quay lại bản trước, sau khi xác nhận</dd></div>
+            <div><dt><code>restart</code></dt><dd>Chỉ khởi động lại dịch vụ, sau khi xác nhận</dd></div>
+            <div><dt><code>get_deployment</code><code>list_deployments</code></dt><dd>Tiến độ, kết quả và lịch sử triển khai</dd></div>
+          </dl>
+        </details>
+        <details>
+          <summary>Quản trị</summary>
+          <dl>
+            <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>Quản lý danh sách máy chủ và dự án trong hội thoại, không gồm thông tin đăng nhập</dd></div>
+            <div><dt><code>admin_set_grant</code><code>admin_list_users</code></dt><dd>Cấp quyền và xem người dùng</dd></div>
+            <div><dt><code>admin_list_credentials</code></dt><dd>Xem tên các thông tin đăng nhập đã lưu</dd></div>
+            <div><dt><code>admin_audit_log</code></dt><dd>Xem nhật ký thao tác</dd></div>
+            <div><dt><code>run_command</code></dt><dd>Chạy lệnh bất kỳ trên một máy chủ. Mặc định tắt</dd></div>
+          </dl>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section id="security">
+    <div class="wrap split">
+      <div class="head"><h2>Kiểm tra trước khi đưa vào sử dụng</h2><p>Máy chủ trung chuyển có thể đăng nhập SSH vào mọi máy chủ của bạn. Hãy bảo vệ nó như máy quan trọng nhất.</p></div>
+      <ul class="safe">
+        <li><b>Giới hạn người được đăng nhập máy này</b>Cập nhật bản vá kịp thời. Sao lưu cả ổ dữ liệu và <code>MASTER_KEY</code>, và cất ở hai nơi khác nhau.</li>
+        <li><b>Không dùng root</b>Tạo khóa SSH riêng cho máy chủ trung chuyển và một người dùng triển khai trên từng máy chủ, chỉ với quyền sudo cần thiết.</li>
+        <li><b>Cấp quyền tối thiểu cho token GitHub</b>Dùng fine-grained PAT chỉ có quyền đọc Contents và Actions, cho đúng những kho mã cần thiết.</li>
+        <li><b>Cẩn thận khi cấp quyền triển khai</b>Triển khai và khởi động lại cần xác nhận, nhưng quyết định cuối cùng thuộc về ứng dụng AI và người dùng.</li>
+        <li><b>Luôn tắt <code>run_command</code></b>Khi bật, phiên AI của quản trị viên có thể chạy bất kỳ lệnh nào trên mọi máy chủ.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>CodeHerd, giấy phép MIT</span>
+    <a href="https://github.com/bennywanai/ops-relay-mcp#readme">Tài liệu đầy đủ (tiếng Trung)</a>
+    <a href="https://github.com/bennywanai/ops-relay-mcp">GitHub</a>
+  </div>
+</footer>
+
+<script src="../assets/site.js"></script>
+</body>
+</html>

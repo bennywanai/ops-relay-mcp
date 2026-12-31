@@ -1,0 +1,267 @@
+<!doctype html>
+<!-- 由 site/build.mjs 生成，请勿直接修改 -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CodeHerd: programmieren, auch ohne eigenen Rechner</title>
+<meta name="description" content="Programmieren Sie mit einer KI wie Claude in der Cloud und nutzen Sie CodeHerd, um auf eigenen Servern zu deployen, Logs zu lesen und Fehler zu finden, ohne am Rechner zu sitzen.">
+<link rel="canonical" href="https://bennywanai.github.io/ops-relay-mcp/de/">
+<link rel="alternate" hreflang="zh-CN" href="https://bennywanai.github.io/ops-relay-mcp/">
+<link rel="alternate" hreflang="zh-TW" href="https://bennywanai.github.io/ops-relay-mcp/zh-tw/">
+<link rel="alternate" hreflang="en" href="https://bennywanai.github.io/ops-relay-mcp/en/">
+<link rel="alternate" hreflang="ja" href="https://bennywanai.github.io/ops-relay-mcp/ja/">
+<link rel="alternate" hreflang="ko" href="https://bennywanai.github.io/ops-relay-mcp/ko/">
+<link rel="alternate" hreflang="es" href="https://bennywanai.github.io/ops-relay-mcp/es/">
+<link rel="alternate" hreflang="fr" href="https://bennywanai.github.io/ops-relay-mcp/fr/">
+<link rel="alternate" hreflang="de" href="https://bennywanai.github.io/ops-relay-mcp/de/">
+<link rel="alternate" hreflang="pt-BR" href="https://bennywanai.github.io/ops-relay-mcp/pt-br/">
+<link rel="alternate" hreflang="ru" href="https://bennywanai.github.io/ops-relay-mcp/ru/">
+<link rel="alternate" hreflang="vi" href="https://bennywanai.github.io/ops-relay-mcp/vi/">
+<link rel="alternate" hreflang="x-default" href="https://bennywanai.github.io/ops-relay-mcp/en/">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-ui="{&quot;copy&quot;:&quot;Kopieren&quot;,&quot;copied&quot;:&quot;Kopiert&quot;,&quot;failed&quot;:&quot;Fehler&quot;}">
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top">CodeHerd</a>
+    <nav aria-label="Hauptmenü">
+      <a class="opt" href="#features">Funktionen</a>
+      <a href="#start">Einrichten</a>
+      <a class="opt" href="#clients">Verbinden</a>
+      <a class="opt" href="#security">Sicherheit</a>
+      <a class="opt" href="https://github.com/bennywanai/ops-relay-mcp">GitHub</a>
+      <details class="lang">
+        <summary aria-label="Sprache: Deutsch">Deutsch</summary>
+        <ul>
+          <li><a href="../" lang="zh-CN" hreflang="zh-CN" data-suggest="查看简体中文版" data-dismiss="关闭">简体中文</a></li>
+          <li><a href="../zh-tw/" lang="zh-TW" hreflang="zh-TW" data-suggest="查看繁體中文版" data-dismiss="關閉">繁體中文</a></li>
+          <li><a href="../en/" lang="en" hreflang="en" data-suggest="View this page in English" data-dismiss="Dismiss">English</a></li>
+          <li><a href="../ja/" lang="ja" hreflang="ja" data-suggest="日本語版を見る" data-dismiss="閉じる">日本語</a></li>
+          <li><a href="../ko/" lang="ko" hreflang="ko" data-suggest="한국어로 보기" data-dismiss="닫기">한국어</a></li>
+          <li><a href="../es/" lang="es" hreflang="es" data-suggest="Ver esta página en español" data-dismiss="Cerrar">Español</a></li>
+          <li><a href="../fr/" lang="fr" hreflang="fr" data-suggest="Voir cette page en français" data-dismiss="Fermer">Français</a></li>
+          <li><a href="../de/" lang="de" hreflang="de" data-suggest="Diese Seite auf Deutsch ansehen" data-dismiss="Schließen" aria-current="page">Deutsch</a></li>
+          <li><a href="../pt-br/" lang="pt-BR" hreflang="pt-BR" data-suggest="Ver esta página em português" data-dismiss="Fechar">Português</a></li>
+          <li><a href="../ru/" lang="ru" hreflang="ru" data-suggest="Открыть страницу на русском" data-dismiss="Закрыть">Русский</a></li>
+          <li><a href="../vi/" lang="vi" hreflang="vi" data-suggest="Xem trang này bằng tiếng Việt" data-dismiss="Đóng">Tiếng Việt</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <div>
+      <h1><span>Programmieren,</span> <span>auch fern vom Rechner</span></h1>
+      <p class="lead">Programmieren Sie mit einer KI wie Claude in der Cloud. Über CodeHerd deployt sie auf Ihre eigenen Server, liest Logs und sucht Fehler. Sie brauchen nur ein KI-Abo und einen Server.</p>
+      <div class="cta">
+        <a class="btn primary" href="#start">Loslegen</a>
+        <a class="btn" href="https://github.com/bennywanai/ops-relay-mcp">Quellcode ansehen</a>
+      </div>
+    </div>
+
+    <div class="demo" data-tabs="Beispielgespräche">
+      <div class="stage">
+        <div class="talk" data-tab="Deployen">
+          <div class="ask">Deploye die neueste Version von pay-bot</div>
+          <div class="call">Ruft <code>deploy</code> auf und zeigt zuerst nur den Plan</div>
+          <div class="out">Version a41c9e2 → 7f03bd8<br>Server: pay-1, dann pay-2</div>
+          <div class="ask">Ausführen</div>
+          <div class="out">pay-1 <i>erfolgreich</i><br>pay-2 <i>erfolgreich</i></div>
+        </div>
+        <div class="talk" data-tab="Logs">
+          <div class="ask">Welche Fehler gab es bei shop-api in der letzten halben Stunde?</div>
+          <div class="call">Ruft <code>get_logs</code> auf: 30 Minuten, nur ERROR</div>
+          <div class="out">14:02:11 <b>ERROR</b> connect ETIMEDOUT 10.0.1.20:5432<br>14:02:41 <b>ERROR</b> connect ETIMEDOUT 10.0.1.20:5432<br>14:03:11 <b>ERROR</b> connect ETIMEDOUT 10.0.1.20:5432</div>
+          <p>Alle drei sind Zeitüberschreitungen bei der Datenbank 10.0.1.20. Prüfen Sie zuerst, ob sie erreichbar ist.</p>
+        </div>
+        <div class="talk" data-tab="Alles prüfen">
+          <div class="ask">Welche Projekte haben gerade Probleme?</div>
+          <div class="call">Ruft <code>find_issues</code> auf und prüft alle Projekte und Server</div>
+          <div class="out">shop-api <b>Container startet ständig neu</b><br>shop-web-1 <b>Festplatte zu 91 % voll</b></div>
+          <p>Zwei Probleme gefunden. Sehen Sie sich zuerst die Logs von shop-api an und schaffen Sie dann Platz auf shop-web-1.</p>
+        </div>
+      </div>
+      <div class="foot">Gespräche und Daten sind Beispiele</div>
+    </div>
+  </div>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="head"><h2>Vom fertigen Code direkt live</h2><p>Sobald der Code auf GitHub liegt, aktualisiert die KI über CodeHerd Ihre Server. SSH-Schlüssel bleiben in CodeHerd, die KI kann sie nicht sehen.</p></div>
+      <div class="flow">
+        <div class="node"><h3>KI-Umgebung in der Cloud</h3><p>Code schreiben und zu GitHub pushen, auch vom Handy aus</p></div>
+        <div class="link">HTTPS</div>
+        <div class="node mid"><h3>CodeHerd</h3><p>Prüft Rechte, verschlüsselt Zugangsdaten und protokolliert jede Aktion</p></div>
+        <div class="link">SSH</div>
+        <div class="node"><h3>Ihre Server</h3><p>Einer oder Hunderte, ohne zusätzliche Software</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="head"><h2>Nach dem Start geht es im Gespräch weiter</h2></div>
+      <div class="feats">
+        <div><h3>Produktionslogs</h3><p>Für Docker Compose, Docker, pm2, systemd und Logdateien. Passwörter und Tokens in gängigen Formaten werden automatisch ausgeblendet.</p></div>
+        <div><h3>Diagnose in einem Schritt</h3><p>Status, Fehlerlogs, letzte Deployments und der Vergleich mit dem neuesten GitHub-Commit auf einmal.</p></div>
+        <div><h3>Gesamtprüfung</h3><p>Prüft alle Projekte und Server und zeigt nur die mit Problemen.</p></div>
+        <div><h3>Deployen und zurückrollen</h3><p>Sie sehen zuerst den Plan, und ohne Ihre Bestätigung läuft nichts. Geht etwas schief, genügt ein Satz für die vorherige Version.</p></div>
+        <div><h3>Health-Check und Auto-Rollback</h3><p>Prüft, ob der Dienst wirklich läuft, und kehrt sonst zum vorherigen Code zurück. Muss eingerichtet werden. Datenbankmigrationen werden nicht rückgängig gemacht.</p></div>
+        <div><h3>Benachrichtigungen</h3><p>Sendet Ergebnisse an Slack, Discord, Telegram, Feishu, DingTalk oder WeCom. Muss eingerichtet werden.</p></div>
+        <div><h3>Zugangsdaten bleiben der KI verborgen</h3><p>SSH-Schlüssel und GitHub-Tokens werden nur auf dem Relay eingegeben und verschlüsselt gespeichert. Im Gespräch erscheinen nur ihre Namen.</p></div>
+        <div><h3>Teamrechte und Audit-Log</h3><p>Jede Person hat ein Token mit Lese- oder Deploy-Rechten pro Projekt. Jede Aktion wird protokolliert.</p></div>
+        <div><h3>Mehrere GitHub-Konten</h3><p>Jedes Projekt nutzt sein eigenes Konto für Commits, CI-Ergebnisse und den Code beim Deployment.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="start">
+    <div class="wrap split">
+      <div class="head"><h2>Einrichtung in fünf Schritten</h2><p>Sie brauchen einen Rechner mit Docker und eine Domain, die auf ihn zeigt. Das HTTPS-Zertifikat wird automatisch ausgestellt. Bei mehreren Servern nehmen Sie am besten einen eigenen. Haben Sie nur einen, installieren Sie es dort, sofern die Ports 80 und 443 frei sind.</p></div>
+      <ol class="steps">
+        <li>
+          <h3>Code herunterladen</h3>
+          <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
+cd ops-relay-mcp
+cp .env.example .env</code></pre>
+          <p>Tragen Sie <code>DOMAIN</code> und <code>PUBLIC_URL</code> in <code>.env</code> ein.</p>
+        </li>
+        <li>
+          <h3>Hauptschlüssel erzeugen</h3>
+          <pre><code>docker compose run --rm app opsmcp gen-key</code></pre>
+          <p>Tragen Sie die Ausgabe in <code>.env</code> als <code>MASTER_KEY</code> ein und sichern Sie sie separat.</p>
+        </li>
+        <li>
+          <h3>Starten und Admin anlegen</h3>
+          <pre><code>docker compose up -d --build
+docker compose exec app opsmcp init</code></pre>
+          <p>Das Admin-Token wird nur einmal angezeigt. Speichern Sie es sofort.</p>
+        </li>
+        <li>
+          <h3>Server und Projekte importieren</h3>
+          <p>Legen Sie den privaten Schlüssel und das Inventar in <code>./secrets/</code> ab und führen Sie aus:</p>
+          <pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre>
+          <details><summary>Beispielinventar ansehen</summary><pre><code>ssh_keys:
+  - name: main
+    file: /secrets/id_ed25519
+github_accounts:
+  - name: company
+    token_env: GH_TOKEN_COMPANY  # nur der Name der Umgebungsvariable
+servers:
+  - name: shop-web-1
+    host: 10.0.1.11
+    user: deploy
+    ssh_key: main
+    tags: [prod]
+projects:
+  - name: shop-api
+    repo: my-company/shop-api
+    branch: main
+    github_account: company
+    targets:
+      - server: shop-web-1
+        env: prod
+        workdir: /srv/shop-api
+        runtime: compose
+        service: api</code></pre></details>
+        </li>
+        <li>
+          <h3>Team einladen</h3>
+          <pre><code>docker compose exec app opsmcp user add alice
+docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
+          <p>Mitglieder sehen zunächst nichts. In diesem Beispiel darf alice Projekte deployen, deren Name mit shop- beginnt.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="clients">
+    <div class="wrap split">
+      <div class="head"><h2>KI-Client verbinden</h2><p>Die MCP-Adresse lautet <code>https://ihre-domain/mcp</code></p></div>
+      <div data-tabs="Clients">
+        <div class="panel" data-tab="Claude Code">
+          <p class="muted">Ersetzen Sie Domain und Token durch Ihre eigenen und führen Sie aus:</p>
+          <pre><code>claude mcp add --transport http ops https://ops.example.com/mcp \
+  --header &quot;Authorization: Bearer ops_IHR_TOKEN&quot;</code></pre>
+        </div>
+        <div class="panel" data-tab="claude.ai">
+          <p>Öffnen Sie Einstellungen → Connectors → Benutzerdefinierten Connector hinzufügen und geben Sie die MCP-Adresse ein.</p>
+          <p>Im Browser öffnet sich eine Autorisierungsseite. Fügen Sie dort Ihr persönliches Token ein. Das gilt für Web, Mobilgeräte und Desktop.</p>
+        </div>
+        <div class="panel" data-tab="Andere">
+          <p>Unterstützt der Client eigene Header, ergänzen Sie <code>Authorization: Bearer ops_IHR_TOKEN</code>.</p>
+          <p>Unterstützt er nur OAuth, geben Sie die MCP-Adresse ein. Die Autorisierungsseite öffnet sich dann automatisch. Die genauen Schritte stehen in der Dokumentation Ihres Clients.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tools">
+    <div class="wrap split">
+      <div class="head"><h2>Werkzeuge für die KI</h2><p>Mitglieder sehen die Admin-Werkzeuge nicht.</p></div>
+      <div>
+        <details>
+          <summary>Abfragen</summary>
+          <dl>
+            <div><dt><code>find_issues</code></dt><dd>Prüft alle Projekte und Server und zeigt nur Probleme</dd></div>
+            <div><dt><code>diagnose_project</code></dt><dd>Status, Fehler und letzte Deployments eines Projekts</dd></div>
+            <div><dt><code>list_projects</code><code>get_project</code></dt><dd>Sucht Projekte und zeigt Repository, Branch und Deploy-Einstellungen</dd></div>
+            <div><dt><code>list_servers</code></dt><dd>Sucht Server und zeigt, welche Projekte darauf laufen</dd></div>
+            <div><dt><code>get_logs</code></dt><dd>Liest Logs, gefiltert nach Zeilen, Stichwort und Zeitraum</dd></div>
+            <div><dt><code>project_status</code></dt><dd>Status von Prozessen oder Containern und der aktuelle Commit</dd></div>
+            <div><dt><code>server_health</code></dt><dd>Last, Speicher, Festplatte und die aktivsten Prozesse</dd></div>
+            <div><dt><code>github_commits</code><code>github_workflow_runs</code></dt><dd>Letzte Commits und Ergebnisse von GitHub Actions</dd></div>
+          </dl>
+        </details>
+        <details>
+          <summary>Deployment</summary>
+          <dl>
+            <div><dt><code>deploy</code></dt><dd>Aktualisiert den Code und startet neu, nach Bestätigung</dd></div>
+            <div><dt><code>rollback</code></dt><dd>Kehrt zur vorherigen Version zurück, nach Bestätigung</dd></div>
+            <div><dt><code>restart</code></dt><dd>Startet nur den Dienst neu, nach Bestätigung</dd></div>
+            <div><dt><code>get_deployment</code><code>list_deployments</code></dt><dd>Fortschritt, Ausgabe und Verlauf der Deployments</dd></div>
+          </dl>
+        </details>
+        <details>
+          <summary>Admin</summary>
+          <dl>
+            <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>Pflegt Server und Projekte im Gespräch, ohne Zugangsdaten</dd></div>
+            <div><dt><code>admin_set_grant</code><code>admin_list_users</code></dt><dd>Vergibt Rechte und listet Benutzer auf</dd></div>
+            <div><dt><code>admin_list_credentials</code></dt><dd>Zeigt die Namen gespeicherter Zugangsdaten</dd></div>
+            <div><dt><code>admin_audit_log</code></dt><dd>Zeigt das Audit-Log</dd></div>
+            <div><dt><code>run_command</code></dt><dd>Führt beliebige Befehle auf einem Server aus. Standardmäßig aus</dd></div>
+          </dl>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section id="security">
+    <div class="wrap split">
+      <div class="head"><h2>Vor dem Start prüfen</h2><p>Das Relay kann sich per SSH auf allen Ihren Servern anmelden. Schützen Sie es wie Ihren sensibelsten Rechner.</p></div>
+      <ul class="safe">
+        <li><b>Zugang zu diesem Rechner begrenzen</b>Installieren Sie Updates zügig. Sichern Sie das Datenvolume und <code>MASTER_KEY</code>, und bewahren Sie beides getrennt auf.</li>
+        <li><b>Kein root verwenden</b>Erzeugen Sie einen eigenen SSH-Schlüssel für das Relay und auf jedem Server einen Deploy-Benutzer mit nur den nötigen sudo-Rechten.</li>
+        <li><b>GitHub-Tokens minimal berechtigen</b>Nutzen Sie ein fine-grained PAT mit Lesezugriff auf Contents und Actions, nur für die benötigten Repositorys.</li>
+        <li><b>Deploy-Rechte mit Bedacht vergeben</b>Deployments und Neustarts erfordern eine Bestätigung, die letzte Entscheidung liegt aber beim KI-Client und der Person, die ihn nutzt.</li>
+        <li><b><code>run_command</code> ausgeschaltet lassen</b>Ist es aktiv, kann die KI-Sitzung eines Admins auf allen Servern beliebige Befehle ausführen.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>CodeHerd, MIT-Lizenz</span>
+    <a href="https://github.com/bennywanai/ops-relay-mcp#readme">Vollständige Dokumentation (Chinesisch)</a>
+    <a href="https://github.com/bennywanai/ops-relay-mcp">GitHub</a>
+  </div>
+</footer>
+
+<script src="../assets/site.js"></script>
+</body>
+</html>

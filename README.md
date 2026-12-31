@@ -1,11 +1,15 @@
-# ops-relay-mcp —— 运维中转 MCP 服务器
+# 牧码（ops-relay-mcp）
+
+**离开电脑，照样写代码。**
 
 **官网：<https://bennywanai.github.io/ops-relay-mcp/>**
 
-把它部署到一台服务器上，任何支持 MCP 的 AI 客户端（Claude、Codex、Gemini、Grok…）连上之后，就能用一句话在几百个项目、几百台服务器之间查看线上日志、查状态、部署、回滚、重启。
+在 Claude 等 AI 的云环境里写代码，提交到 GitHub，再让 AI 通过牧码部署到你自己的服务器、查日志、排查问题，不用守着自己的电脑。
+
+牧码是一个自己部署的 MCP 中转站。服务器多，可以单独用一台来装；只有一台，也可以直接装在上面（需要 80 和 443 端口空闲，或者接到你现有的反向代理后面）。任何支持远程 MCP 的 AI 客户端（Claude、Codex、Gemini、Grok…）都能连接。
 
 ```
- Claude / Codex / Gemini / …            ops-relay-mcp（这个项目）                你的服务器们
+ Claude / Codex / Gemini / …            牧码（ops-relay-mcp）                    你的服务器们
 ┌──────────────────────────┐  HTTPS  ┌─────────────────────────────┐  SSH   ┌──────────────┐
 │  "shop-api 线上报什么错？" │ ──────▶ │ 鉴权 → 权限 → 审计            │ ─────▶ │ web-1 … web-N │
 │  "把 pay-bot 部署到最新"   │  /mcp   │ 清单：项目/服务器/GitHub 账号  │        └──────────────┘
@@ -164,6 +168,8 @@ npm test
 ```
 
 测试会在本机起一个假的 SSH 服务器和 HTTP 服务，走真实的 MCP 客户端把取日志、权限、部署/回滚、OAuth 全流程跑一遍。
+
+官网文案在 `site/i18n/`，产品名和语言列表在 `site/config.json`。修改后运行 `npm run site`，会重新生成 `docs/` 里的各语言页面。
 
 ```
 src/
