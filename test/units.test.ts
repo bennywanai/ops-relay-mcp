@@ -128,25 +128,25 @@ test('查找项目：去重、排除中转站自己、不带出令牌', () => {
   const self = 'aaaaaaaaaaaa';
   const { found, notes } = parseDiscover(
     [
-      `::found|compose|relay|/srv/relay||${self}1234|https://github.com/a/relay|main`,
-      '::found|compose|relay|/srv/relay||bbbb|https://github.com/a/relay|main',
-      '::found|compose|blog|/srv/blog||cccc|https://x:ghp_secret@github.com/acme/blog.git|main',
-      '::found|compose|blog|/srv/blog||dddd|https://x:ghp_secret@github.com/acme/blog.git|main',
-      '::found|pm2|api|/srv/api|api||git@github.com:acme/api.git|main',
-      '::found|pm2|my worker|/srv/api|my worker||git@github.com:acme/api.git|main',
-      '::found|custom|api|/srv/api|||git@github.com:acme/api.git|main',
-      '::found|compose|blog|/srv/blog|||https://github.com/acme/blog.git|main',
-      '::found|compose|relay|/srv/relay|||https://github.com/a/relay|main',
-      '::found|custom|lib|/srv/lib|||https://gitlab.com/x/lib.git|dev',
+      `::found|compose|relay|/srv/relay||${self}1234|https://github.com/a/relay|main||`,
+      '::found|compose|relay|/srv/relay||bbbb|https://github.com/a/relay|main||',
+      '::found|compose|blog|/srv/blog||cccc|https://x:ghp_secret@github.com/acme/blog.git|main||/srv/blog/compose.yml',
+      '::found|compose|blog|/srv/blog||dddd|https://x:ghp_secret@github.com/acme/blog.git|main||',
+      '::found|pm2|api|/srv/api|api||git@github.com:acme/api.git|main|./deploy.sh|',
+      '::found|pm2|my worker|/srv/api|my worker||git@github.com:acme/api.git|main||',
+      '::found|custom|api|/srv/api|||git@github.com:acme/api.git|main||',
+      '::found|compose|blog|/srv/blog|||https://github.com/acme/blog.git|main||',
+      '::found|compose|relay|/srv/relay|||https://github.com/a/relay|main||',
+      '::found|custom|lib|/srv/lib|||https://gitlab.com/x/lib.git|dev||',
       '::note|看不到容器',
     ].join('\n'),
     self,
   );
-  assert.deepEqual(found.map((f) => [f.runtime, f.name, f.service, f.repo]), [
-    ['compose', 'blog', '', 'acme/blog'],
-    ['pm2', 'api', 'api', 'acme/api'],
-    ['pm2', 'my-worker', 'my worker', 'acme/api'],
-    ['custom', 'lib', '', ''],
+  assert.deepEqual(found.map((f) => [f.runtime, f.name, f.service, f.repo, f.suggest]), [
+    ['compose', 'blog', '', 'acme/blog', 'docker compose up -d --build'],
+    ['pm2', 'api', 'api', 'acme/api', './deploy.sh'],
+    ['pm2', 'my-worker', 'my worker', 'acme/api', "pm2 reload 'my worker'"],
+    ['custom', 'lib', '', '', ''],
   ]);
   assert.deepEqual(notes, ['看不到容器']);
   assert.ok(!JSON.stringify(found).includes('ghp_secret'));
@@ -158,7 +158,15 @@ test('查找项目：脚本在 sh 里能找到 git 目录', () => {
   execFileSync('git', ['init', '-q', '-b', 'main', dir]);
   execFileSync('git', ['-C', dir, 'remote', 'add', 'origin', 'https://github.com/acme/site.git']);
   fs.writeFileSync(path.join(dir, 'compose.yml'), '');
+  fs.mkdirSync(path.join(dir, 'scripts'));
+  fs.writeFileSync(path.join(dir, 'scripts/deploy.sh'), '', { mode: 0o644 });
   const { found } = parseDiscover(execFileSync('sh', ['-c', DISCOVER_SCRIPT], { env: { ...process.env, HOME: home }, encoding: 'utf8' }));
-  assert.deepEqual(found.find((f) => f.workdir === dir), { runtime: 'compose', name: 'site', workdir: dir, service: '', repo: 'acme/site', branch: 'main' });
+  assert.deepEqual(found.find((f) => f.workdir === dir), { runtime: 'compose', name: 'site', workdir: dir, service: '', repo: 'acme/site', branch: 'main', suggest: 'bash scripts/deploy.sh' });
   fs.rmSync(home, { recursive: true });
+});
+
+test('建议的发布命令：项目名或文件和默认不同就写明，免得另起一套容器', () => {
+  const row = (name: string, files: string) => parseDiscover(`::found|compose|${name}|/srv/shop||ffff||||${files}`, '').found[0].suggest;
+  assert.equal(row('shop', '/srv/shop/docker-compose.yml,/srv/shop/docker-compose.override.yml'), 'docker compose up -d --build');
+  assert.equal(row('prod', '/srv/shop/docker-compose.yml,/srv/shop/prod.yml'), 'docker compose -p prod -f docker-compose.yml -f prod.yml up -d --build');
 });

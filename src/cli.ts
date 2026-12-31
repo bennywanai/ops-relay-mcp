@@ -18,9 +18,9 @@ const HELP = `opsmcp —— 运维中转站管理命令（在部署中转站的�
   gen-key                                   生成一个随机 MASTER_KEY
   gen-path                                  生成一段随机入口路径，接在 PUBLIC_URL 的域名后面
   admin-url                                 显示网页后台的地址（路径是保密的，不要公开）
-  init [--name admin] [--if-needed]                   创建第一个管理员并输出令牌
+  init [--name admin] [--reset]                   创建第一个管理员并输出令牌
 
-  local key|add|exists                      添加中转站所在的机器，由 install.sh 调用
+  local key|add                             添加中转站所在的机器，由 install.sh 调用
 
   user add <name> [--role admin|member]     新建用户并输出令牌
   user list
@@ -70,6 +70,7 @@ async function main() {
       'api-base': { type: 'string' },
       'no-check': { type: 'boolean' },
       'if-needed': { type: 'boolean' },
+      reset: { type: 'boolean' },
       user: { type: 'string' },
       host: { type: 'string' },
       port: { type: 'string' },
@@ -93,9 +94,13 @@ async function main() {
     case 'admin-url':
       return console.log(config.publicUrl + config.adminPath);
     case 'init': {
-      if (opt['if-needed'] && store.listUsers().some((u) => u.role === 'admin')) return;
-      if (store.listUsers().some((u) => u.role === 'admin')) throw new Error('已经有管理员了。要再加用户请用 user add。');
-      const u = store.createUser(opt.name ?? 'admin', 'admin');
+      const admins = store.listUsers().filter((u) => u.role === 'admin');
+      if (opt['if-needed'] && admins.length) return;
+      if (admins.length && !opt.reset) throw new Error('已经有管理员了。令牌丢了就用 init --reset，会吊销旧令牌并生成新的。');
+      const old = admins.find((u) => (opt.name ? u.name === opt.name : !u.disabled));
+      if (admins.length && !old) throw new Error(opt.name ? `没有叫 "${opt.name}" 的管理员` : '管理员都被停用了');
+      if (old) store.revokeAllTokens(old.id);
+      const u = old ?? store.createUser(opt.name ?? 'admin', 'admin');
       showToken(u.name, store.issueToken(u.id, 'pat', { name: 'init' }));
       console.log(`用它登录网页后台，在那里给 AI 创建权限受限的令牌: ${config.publicUrl}${config.adminPath}`);
       return;
@@ -184,11 +189,10 @@ async function main() {
 /** 添加中转站所在的机器。主机公钥由 install.sh 从本机文件读出、经 stdin 传入，不走网络，所以可以直接信任。 */
 async function local(store: Store, action: string | undefined, o: { name: string; host: string; user?: string; port: number }) {
   const existing = store.serverByName(o.name);
-  if (action === 'exists') {
-    if (existing?.host !== o.host) process.exitCode = 1;
-    return;
-  }
   if (existing && existing.host !== o.host) throw new Error(`已经有一台叫 ${o.name} 的服务器，地址是 ${existing.host}`);
+  const trusted = fs.readFileSync(0, 'utf8').split('\n').map((l) => l.split(' ')[1]).filter(Boolean).map((k) => fingerprintOf(Buffer.from(k, 'base64')));
+  const same = store.searchServers().find((x) => x.name !== o.name && x.host_fingerprint && trusted.includes(x.host_fingerprint));
+  if (same) throw new Error(`这台机器已经添加过了，名字是 ${same.name}`);
   let keyId = store.sshKeyIdByName(o.name);
   if (action === 'key') {
     if (keyId === undefined) store.upsertSshKey(o.name, newSshKey());
@@ -198,7 +202,6 @@ async function local(store: Store, action: string | undefined, o: { name: string
   }
   if (action !== 'add') throw new Error(HELP);
   if (keyId === undefined) throw new Error('先运行 local key');
-  const trusted = fs.readFileSync(0, 'utf8').split('\n').map((l) => l.split(' ')[1]).filter(Boolean).map((k) => fingerprintOf(Buffer.from(k, 'base64')));
   const s = store.upsertServer({ name: o.name, host: o.host, port: o.port, username: need(o.user, '--user'), sshKey: o.name });
   const ssh = new SshPool(store);
   try {

@@ -275,6 +275,9 @@ export class Store {
     this.run(`DELETE FROM api_tokens WHERE id = ? OR parent_id = ? OR (user_id = ? AND kind != 'pat' AND parent_id IS NULL)`, id, id, row.user_id);
     return true;
   }
+  revokeAllTokens(userId: number) {
+    this.run('DELETE FROM api_tokens WHERE user_id = ?', userId);
+  }
   listTokens(userId?: number) {
     return userId === undefined
       ? this.all<TokenRow>(`SELECT * FROM api_tokens WHERE kind = 'pat' ORDER BY id`)

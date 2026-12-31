@@ -312,17 +312,22 @@ async function discover(name) { discovered.set(name, await api('POST', path('ser
 function discoverView(s) {
   const d = discovered.get(s.name);
   if (!d) return null;
+  if (d.done) return el('div', { class: 'rule' },
+    el('b', {}, '已添加 ' + d.done.length + ' 个项目，现在只能查看日志和状态'),
+    el('p', { class: 'muted' }, '要能发布，先核对下面建议的命令，再到“项目”里填进部署命令并保存。然后到“接入与权限”给 AI 勾权限。'),
+    d.done.map((f) => f.suggest ? copyRow(f.name, f.suggest) : el('p', {}, f.name + '：没有找到发布方式，填平时用的命令')),
+    button('知道了', async () => { discovered.delete(s.name); await render(); }));
   const rows = d.found.map((f) => {
     // 只有代码目录的不知道怎么运行，默认不勾
     const box = el('input', { type: 'checkbox', checked: f.runtime !== 'custom' });
-    const kind = f.runtime === 'custom' ? '只有代码，要自己填运行命令' : RUNTIME_LABELS.find((r) => r[0] === f.runtime)[1];
+    const kind = f.runtime === 'custom' ? '只有代码' : RUNTIME_LABELS.find((r) => r[0] === f.runtime)[1];
     return { f, box, row: el('label', { class: 'check' }, box, el('span', {}, el('b', {}, f.name), ' ', el('span', { class: 'muted' }, [kind, f.workdir, f.repo].filter(Boolean).join(' · ')))) };
   });
   return el('div', { class: 'rule' },
     el('b', {}, d.found.length ? '找到 ' + d.found.length + ' 个还没添加的项目' : '没有找到新的项目'), d.added ? el('p', { class: 'muted' }, '另外 ' + d.added + ' 个已经添加过了。') : '',
     d.notes.map((n) => el('p', { class: 'err' }, n)), rows.map((r) => r.row),
     el('div', { class: 'row' }, rows.length ? button('添加选中的', async () => {
-      const failed = [];
+      const failed = [], done = [];
       const picked = rows.filter((r) => r.box.checked).map((r) => r.f);
       for (const f of picked) {
         try {
@@ -332,11 +337,12 @@ function discoverView(s) {
           const name = same && !reuse ? f.name + '-' + s.name : f.name;
           if (!reuse) await api('PUT', path('projects', name), { create: true, repo: f.repo, branch: f.branch });
           await api('PUT', '/targets', { create: true, project: name, server: s.name, env: 'prod', runtime: f.runtime, workdir: f.workdir, service: f.service, git_update: !!f.branch, health_timeout: 60, auto_rollback: false });
+          done.push({ ...f, name });
         } catch (e) { failed.push(f.name + '：' + e.message); }
       }
-      discovered.delete(s.name);
+      discovered.set(s.name, { done });
       await reload();
-      failed.length ? toast(failed.join('；'), true) : toast('已添加 ' + picked.length + ' 个项目，接着到“接入与权限”给 AI 勾权限');
+      if (failed.length) toast(failed.join('；'), true);
     }, 'main') : '', button('关闭', async () => { discovered.delete(s.name); await render(); })));
 }
 
@@ -385,7 +391,7 @@ function serversTab() {
   if (state.servers.length === 1 && !state.projects.length) opened.add('server:' + state.servers[0].name);
   return [
     location.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(location.hostname) && el('p', { class: 'err' }, '现在不是 HTTPS，提交的私钥和密码可能被中途截获，请先配置 HTTPS。'),
-    !state.servers.length && el('p', { class: 'muted' }, '项目和中转站在同一台服务器上？在中转站的目录里执行 ./install.sh，会自动添加本机，不用在这里填。'),
+    !state.servers.length && el('p', { class: 'muted' }, '项目和中转站在同一台服务器上？在中转站的目录里执行 ./install.sh --local，会自动添加本机，不用在这里填。'),
     fold('keys', 'SSH 密钥', state.sshKeys.length ? state.sshKeys.length + ' 把' : '第一步：先添加一把',
       state.sshKeys.map(keyView),
       form([

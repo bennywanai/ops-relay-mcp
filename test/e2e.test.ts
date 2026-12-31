@@ -15,6 +15,8 @@ import { discoverAuthorizationServerMetadata, discoverOAuthProtectedResourceMeta
 import ssh2 from 'ssh2';
 import { createApp, createContext } from '../src/app.js';
 import { PQ_SUPPORTED, SshPool } from '../src/ssh.js';
+import { Vault } from '../src/crypto.js';
+import { Store } from '../src/store.js';
 import type { Ctx } from '../src/tools.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'opsmcp-test-'));
@@ -611,24 +613,42 @@ test('添加本机：指纹和本机文件一致才信任，重复运行不换�
   const env = { ...process.env, DATA_DIR: path.join(tmp, 'local-data'), MASTER_KEY: 'local-test-master-key', PUBLIC_URL: 'http://127.0.0.1:1', NODE_NO_WARNINGS: '1' };
   const cli = (args: string[], input = '') =>
     new Promise<{ code: number | null; out: string }>((resolve) => {
-      const p = spawn(process.execPath, ['--import', 'tsx', 'src/cli.ts', 'local', ...args, '--host', s.host], { env });
+      const p = spawn(process.execPath, ['--import', 'tsx', 'src/cli.ts', ...args], { env });
       let out = '';
       p.stdout.on('data', (d) => (out += d));
       p.stderr.on('data', (d) => (out += d));
       p.on('close', (code) => resolve({ code, out }));
       p.stdin.end(input);
     });
-  assert.equal((await cli(['exists'])).code, 1);
-  const key = await cli(['key']);
+  const local = ['--user', 'me', '--host', s.host, '--port', String(s.port)];
+  const mine = `ssh-ed25519 ${hostKey.toString('base64')} root@x\n`;
+  const key = await cli(['local', 'key', ...local], mine);
   assert.match(key.out, /^ssh-ed25519 \S+/);
-  assert.equal((await cli(['key'])).out, key.out);
-  const add = ['add', '--user', 'me', '--port', String(s.port)];
-  const other = await cli(add, `${ssh2.utils.generateKeyPairSync('ed25519').public} root@x\n`);
+  assert.equal((await cli(['local', 'key', ...local], mine)).out, key.out);
+  const other = await cli(['local', 'add', ...local], `${ssh2.utils.generateKeyPairSync('ed25519').public} root@x\n`);
   assert.equal(other.code, 1);
   assert.match(other.out, /指纹和本机的不一样/);
-  const ok = await cli(add, `ssh-ed25519 ${hostKey.toString('base64')} root@x\n`);
+  const ok = await cli(['local', 'add', ...local], mine);
   assert.equal(ok.code, 0, ok.out);
-  assert.equal((await cli(['exists'])).code, 0);
+  // 同一台机器换个名字再添加：不重复添加，也不生成新密钥
+  assert.match((await cli(['local', 'key', ...local, '--name', 'again'], mine)).out, /已经添加过了，名字是 local/);
+});
+
+test('init --reset：令牌丢了能重发，旧令牌和它的会话都失效', async () => {
+  const dir = path.join(tmp, 'reset-data');
+  const env = { ...process.env, DATA_DIR: dir, MASTER_KEY: 'reset-test-master-key', PUBLIC_URL: 'http://127.0.0.1:1', NODE_NO_WARNINGS: '1' };
+  const init = (...args: string[]) => execFileSync(process.execPath, ['--import', 'tsx', 'src/cli.ts', 'init', ...args], { env, encoding: 'utf8', stdio: 'pipe' });
+  const tokenIn = (out: string) => /ops_[\w-]+/.exec(out)![0];
+  const old = tokenIn(init());
+  assert.throws(() => init(), /init --reset/);
+  assert.equal(init('--if-needed'), '');
+  const store = new Store(dir, new Vault(env.MASTER_KEY));
+  const { user, row } = store.verifyToken(old, ['pat'])!;
+  const session = store.issueToken(user.id, 'web', { parentId: row.id });
+  const fresh = tokenIn(init('--reset'));
+  assert.equal(store.verifyToken(old, ['pat']), undefined);
+  assert.equal(store.verifyToken(session, ['web']), undefined);
+  assert.equal(store.verifyToken(fresh, ['pat'])?.user.role, 'admin');
 });
 
 test('主机指纹变化时拒绝连接', async () => {
