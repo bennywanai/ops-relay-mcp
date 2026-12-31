@@ -11,8 +11,10 @@ import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { discoverAuthorizationServerMetadata, discoverOAuthProtectedResourceMetadata, exchangeAuthorization, registerClient, startAuthorization } from '@modelcontextprotocol/sdk/client/auth.js';
 import ssh2 from 'ssh2';
 import { createApp, createContext } from '../src/app.js';
+import { PQ_SUPPORTED, SshPool } from '../src/ssh.js';
 import type { Ctx } from '../src/tools.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'opsmcp-test-'));
@@ -375,6 +377,74 @@ test('凭据在数据库里是加密的', () => {
   const all = Buffer.concat([raw, wal]).toString('latin1');
   assert.ok(!all.includes('PRIVATE KEY'));
   assert.ok(!all.includes(adminToken));
+});
+
+test('随机入口路径：路径外只有空 404，路径内 OAuth 全流程可用', async () => {
+  const port = await freePort();
+  const origin = `http://localhost:${port}`;
+  const base = '/3f9c-secret_path';
+  const server = createApp({ ...ctx, config: { ...ctx.config, port, publicUrl: origin + base } }).listen(port, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  try {
+    for (const p of ['/', '/mcp', '/healthz', '/authorize', '/token', '/register', '/oauth/login', '/favicon.ico', '/%', '/3f9c', '/.well-known/oauth-authorization-server', '/.well-known/openid-configuration', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp']) {
+      for (const method of ['GET', 'POST', 'OPTIONS']) {
+        const res = await fetch(origin + p, { method });
+        assert.equal(res.status, 404, `${method} ${p}`);
+        assert.equal(await res.text(), '');
+        assert.deepEqual([...res.headers.keys()].filter((h) => !['connection', 'content-length', 'date', 'keep-alive'].includes(h)), [], `${method} ${p}`);
+      }
+    }
+
+    // 用官方 SDK 的发现流程，从 401 一路走到拿到令牌
+    const mcp = `${origin}${base}/mcp`;
+    const denied = await fetch(mcp, { method: 'POST' });
+    assert.equal(denied.status, 401);
+    const resourceMetadataUrl = /resource_metadata="([^"]+)"/.exec(denied.headers.get('www-authenticate') ?? '')![1];
+    const resource = await discoverOAuthProtectedResourceMetadata(mcp, { resourceMetadataUrl });
+    assert.equal(resource.resource, mcp);
+    const issuer = resource.authorization_servers![0];
+    const metadata = (await discoverAuthorizationServerMetadata(issuer))!;
+    assert.equal(metadata.issuer, issuer);
+    const redirectUrl = 'http://localhost:9/callback';
+    const clientInformation = await registerClient(issuer, { metadata, clientMetadata: { client_name: 'x', redirect_uris: [redirectUrl], token_endpoint_auth_method: 'none' } });
+    const { authorizationUrl, codeVerifier } = await startAuthorization(issuer, { metadata, clientInformation, redirectUrl });
+    const page = await (await fetch(authorizationUrl)).text();
+    assert.ok(!/运维|牧码|ops/i.test(page), '授权页不应出现产品特征');
+    const login = await fetch(new URL(/action="([^"]+)"/.exec(page)![1], authorizationUrl), {
+      method: 'POST',
+      redirect: 'manual',
+      body: new URLSearchParams({ request_id: /name="request_id" value="([^"]+)"/.exec(page)![1], token: adminToken }),
+    });
+    const authorizationCode = new URL(login.headers.get('location')!).searchParams.get('code')!;
+    const tokens = await exchangeAuthorization(issuer, { metadata, clientInformation, authorizationCode, codeVerifier, redirectUri: redirectUrl });
+    const client = new Client({ name: 'test', version: '0' });
+    await client.connect(new StreamableHTTPClientTransport(new URL(mcp), { requestInit: { headers: { Authorization: `Bearer ${tokens.access_token}` } } }));
+    clients.push(client);
+    assert.equal(JSON.parse((await call(client, 'whoami')).text).user, 'admin');
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});
+
+test('SSH 抗量子：显示协商结果；强制模式不会降级', async () => {
+  const { text } = await call(await connect(adminToken), 'server_health', { server: 'fake-1' });
+  assert.match(text, PQ_SUPPORTED ? /mlkem768x25519-sha256（抗量子）/ : /curve25519-sha256.*（不抗量子/);
+  if (!PQ_SUPPORTED) {
+    assert.throws(() => new SshPool(ctx.store, { requirePq: true }), /Node 24/);
+    return;
+  }
+  const strict = new SshPool(ctx.store, { requirePq: true });
+  const old = new ssh2.Server({ hostKeys: [ssh2.utils.generateKeyPairSync('ed25519').private], algorithms: { kex: ['curve25519-sha256'] } }, (c) => c.on('error', () => {}));
+  await new Promise<void>((r) => old.listen(0, '127.0.0.1', () => r()));
+  try {
+    assert.equal((await strict.exec(ctx.store.serverByName('fake-1')!, 'echo hi')).code, 0);
+    ctx.store.upsertServer({ name: 'old-ssh', host: '127.0.0.1', port: (old.address() as net.AddressInfo).port, username: 'x', sshKey: 'main' });
+    await assert.rejects(strict.exec(ctx.store.serverByName('old-ssh')!, 'echo hi'), /SSH_REQUIRE_PQ/);
+  } finally {
+    strict.closeAll();
+    old.close();
+  }
 });
 
 test('OAuth：动态注册 → 授权页输入个人令牌 → 换取 access token → 调用 MCP', async () => {

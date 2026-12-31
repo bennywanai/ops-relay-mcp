@@ -49,10 +49,16 @@
 cp .env.example .env
 ```
 
-编辑 `.env`：填 `DOMAIN`、`PUBLIC_URL`，并生成主密钥填到 `MASTER_KEY`：
+编辑 `.env`：填 `DOMAIN`，并生成主密钥填到 `MASTER_KEY`：
 
 ```bash
-docker compose run --rm app opsmcp gen-key
+docker compose run --rm --no-deps app opsmcp gen-key
+```
+
+再生成一段随机入口路径，接在 `PUBLIC_URL` 的域名后面，例如 `https://blue.example.com/3f9c…`：
+
+```bash
+docker compose run --rm --no-deps app opsmcp gen-path
 ```
 
 ```bash
@@ -65,7 +71,7 @@ docker compose up -d --build
 docker compose exec app opsmcp init
 ```
 
-不用 Docker 也可以：`npm ci && npm run build`，然后 `MASTER_KEY=… PUBLIC_URL=… node dist/server.js`，前面自己放一个带 HTTPS 的反向代理。需要 Node 22.13 以上。
+不用 Docker 也可以：`npm ci && npm run build`，然后 `MASTER_KEY=… PUBLIC_URL=… node dist/server.js`，前面自己放一个带 HTTPS 的反向代理。需要 Node 22.13 以上，抗量子的 SSH 需要 24.7 以上（Docker 镜像已满足）。默认只监听 `127.0.0.1`，反向代理在别的机器上时设 `HOST=0.0.0.0`，并用防火墙挡住 8787 端口。
 
 ## 录入清单
 
@@ -139,17 +145,42 @@ docker compose exec app opsmcp grant alice '*' read
 
 ## 连接客户端
 
-MCP 地址是 `https://你的域名/mcp`（Streamable HTTP）。
+MCP 地址是 `PUBLIC_URL` 后面加 `/mcp`，例如 `https://blue.example.com/3f9c…/mcp`（Streamable HTTP）。
 
 **Claude Code**
 
 ```bash
-claude mcp add --transport http ops https://ops.example.com/mcp --header "Authorization: Bearer ops_你的令牌"
+claude mcp add --transport http ops https://blue.example.com/随机路径/mcp --header "Authorization: Bearer ops_你的令牌"
 ```
 
 **claude.ai 网页 / 手机 / 桌面版**：设置 → Connectors → 添加自定义连接器，填 MCP 地址。浏览器会跳到中转站的授权页，粘贴你的个人令牌即可。令牌只用于这次登录，客户端拿到的是 1 小时有效、可自动续期的 OAuth 令牌。
 
 **其它客户端（Codex、Gemini CLI、Grok 等）**：凡是支持远程 MCP（Streamable HTTP）的都能接。支持自定义请求头的，加 `Authorization: Bearer ops_…`；只支持 OAuth 的，填地址后会自动发现并走上面的授权页（支持动态客户端注册和 PKCE）。具体配置文件写法以各客户端文档为准。
+
+## 防扫描
+
+FOFA、Shodan、ZoomEye 这类网络测绘平台会不停扫描全网，按页面标题、响应头、固定路径给服务分类。按上面的步骤部署后：
+
+- 直接扫 IP：拿不到证书，也看不到域名；80 端口只在申请证书时临时使用。
+- 扫域名：除了随机路径，任何地址都返回空的 404，没有产品名、`Server` 等响应头或错误详情。`/mcp`、授权页、OAuth 元数据和 `/healthz` 都在随机路径下面。
+
+**随机路径只是让人找不到，不能代替令牌。** 它会出现在 AI 客户端的配置里，泄露后换一段新的、重启并重新连接客户端即可。域名本身藏不住，因为 HTTPS 证书会登记在公开的证书日志里，所以要起一个看不出用途的名字。
+
+想再收紧，可以在 `.env` 里用 `ALLOWED_IPS` 限制来源 IP，其它来源会被直接断开。Claude 连接器目前从 `160.79.104.0/21` 和 `153.61.208.0/20` 发起请求（以 [Anthropic 官方列表](https://platform.claude.com/docs/en/api/ip-addresses) 为准）；另外要加上你打开授权页时用的 IP，以及直接连接中转站的其它客户端的 IP。前面有 CDN 时不要用这一项，因为看到的都是 CDN 的 IP。
+
+已经部署过的：给 `PUBLIC_URL` 加上随机路径后，所有客户端要用新地址重新连接一次。不加也能照常使用，但会被识别出来。
+
+## 抗量子加密
+
+防的是“现在录下流量，等以后有了量子计算机再解密”。用的是标准的混合密钥交换（ML-KEM-768 + X25519），两种算法都被攻破才会失守。
+
+| 链路 | 怎么做 | 对方不支持时 |
+| --- | --- | --- |
+| AI 客户端 → 中转站（HTTPS） | Caddy 2.10 以上默认启用 `X25519MLKEM768` | 自动退回 X25519，照常加密但不抗量子 |
+| 中转站 → 服务器（SSH） | 优先用 `mlkem768x25519-sha256`，服务器需要 OpenSSH 9.9 以上 | 同上；设 `SSH_REQUIRE_PQ=true` 则拒绝连接 |
+| 数据库里的凭据 | AES‑256‑GCM，本来就被认为能抵御量子攻击 | — |
+
+`server_health` 会显示与那台服务器的 SSH 是否抗量子。证书和 SSH 主机密钥的**签名**还是传统算法，目前主流客户端和 OpenSSH 都还不支持抗量子签名；它们只有在量子计算机真正出现之后才可能被伪造，已经录下的流量不受影响。
 
 ## 安全须知
 

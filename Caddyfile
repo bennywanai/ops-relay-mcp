@@ -1,3 +1,20 @@
+{
+	# 不开 80 端口的跳转服务（申请证书时才临时监听），不广播 HTTP/3
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+}
+
 {$DOMAIN} {
+	# 不在允许范围内的来源直接断开，不返回任何内容
+	@denied not remote_ip {$ALLOWED_IPS}
+	abort @denied
+
 	reverse_proxy app:8787
+	header {
+		-Server
+		-Via
+		defer
+	}
 }
