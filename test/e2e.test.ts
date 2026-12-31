@@ -517,6 +517,73 @@ test('网页后台：登录、改权限立即生效、吊销令牌连带断开 O
   assert.equal((await api('GET', '/state')).status, 401);
 });
 
+test('网页后台：从密钥、服务器到项目都能添加，机密只进不出', async () => {
+  const base = `${baseUrl}/test-admin-path`;
+  const login = await fetch(`${base}/login`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ token: adminToken }) });
+  const cookie = login.headers.get('set-cookie')!.split(';')[0];
+  const api = async (method: string, p: string, body?: unknown) => {
+    const res = await fetch(`${base}/api${p}`, { method, headers: { cookie, 'content-type': 'application/json', 'x-requested-with': 'fetch' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: res.status, data: (await res.json()) as any };
+  };
+  const ok = async (...a: Parameters<typeof api>) => {
+    const r = await api(...a);
+    assert.equal(r.status, 200, `${a[1]}: ${JSON.stringify(r.data)}`);
+    return r.data;
+  };
+
+  // 密钥：生成、粘贴、拒绝错误内容
+  await ok('POST', '/ssh-keys', { name: 'made' });
+  const pasted = ssh2.utils.generateKeyPairSync('ed25519', { passphrase: 'pp-secret-1', cipher: 'aes256-ctr', rounds: 4 } as any);
+  assert.match((await api('POST', '/ssh-keys', { name: 'pasted', private_key: pasted.private, passphrase: 'wrong' })).data.error, /口令/);
+  await ok('POST', '/ssh-keys', { name: 'pasted', private_key: pasted.private, passphrase: 'pp-secret-1' });
+  assert.match((await api('POST', '/ssh-keys', { name: 'pub', private_key: pasted.public })).data.error, /公钥/);
+  assert.equal((await api('POST', '/ssh-keys', { name: 'made' })).status, 400, '不能覆盖已有的密钥');
+
+  // 服务器：读指纹时不登录、不记录，确认后才写入
+  const { port } = ctx.store.serverByName('fake-1')!;
+  const server = { host: '127.0.0.1', port, username: 'deploy', ssh_key: 'made', password: 'pw-secret-2' };
+  await ok('PUT', '/servers/web-new', { ...server, create: true });
+  assert.equal((await api('PUT', '/servers/web-new', { ...server, create: true })).status, 400);
+  const key = await ok('POST', '/servers/web-new/host-key');
+  assert.deepEqual([key.type, key.fingerprint], ['ssh-ed25519', ctx.store.serverByName('fake-1')!.host_fingerprint]);
+  assert.equal(ctx.store.serverByName('web-new')!.host_fingerprint, null);
+  await ok('PUT', '/servers/web-new/host-key', { fingerprint: 'SHA256:' + 'A'.repeat(43) });
+  assert.match((await api('POST', '/servers/web-new/test')).data.error, /指纹变了/);
+  await ok('PUT', '/servers/web-new/host-key', { fingerprint: key.fingerprint });
+  assert.match((await ok('POST', '/servers/web-new/test')).output, /@/);
+  // 不填密码就保留，勾了删除才清掉；没有任何登录方式要拒绝
+  await ok('PUT', '/servers/web-new', { ...server, password: '' });
+  assert.ok(ctx.store.serverByName('web-new')!.password_enc);
+  await ok('PUT', '/servers/web-new', { ...server, password: '', clear_password: true });
+  assert.equal(ctx.store.serverByName('web-new')!.password_enc, null);
+  assert.equal((await api('PUT', '/servers/web-new', { ...server, ssh_key: '', password: '' })).status, 400);
+
+  // 项目和部署位置
+  await ok('PUT', '/projects/web-app', { create: true, repo: 'https://github.com/acme/web-app.git', branch: 'main' });
+  const target = { project: 'web-app', server: 'web-new', env: 'prod', runtime: 'custom', workdir: tmp, status_command: 'echo up-and-running', git_update: true, health_timeout: 60, auto_rollback: false };
+  assert.equal((await api('PUT', '/targets', { ...target, workdir: 'relative' })).status, 400);
+  await ok('PUT', '/targets', { ...target, create: true });
+  assert.equal((await api('PUT', '/targets', { ...target, create: true })).status, 400);
+  const state = await ok('GET', '/state');
+  const p = state.projects.find((x: any) => x.name === 'web-app');
+  assert.deepEqual([p.repo, p.targets[0].server], ['acme/web-app', 'web-new']);
+  assert.match((await ok('POST', `/targets/${p.targets[0].id}/check`)).output, /up-and-running/);
+  assert.match(state.sshKeys.find((k: any) => k.name === 'made').publicKey, /^ssh-ed25519 /);
+  assert.equal(state.sshKeys.find((k: any) => k.name === 'pasted').publicKey, pasted.public.split(' ').slice(0, 2).join(' '));
+
+  // 私钥、口令、密码既不返回也不进操作记录
+  const visible = JSON.stringify(state) + JSON.stringify(ctx.store.listAudit({ limit: 200 }));
+  for (const secret of ['PRIVATE KEY', 'pp-secret-1', 'pw-secret-2', pasted.private.split('\n')[1]]) assert.ok(!visible.includes(secret), secret);
+
+  // 还在用的删不掉
+  for (const u of ['/ssh-keys/made', '/servers/web-new']) assert.equal((await api('DELETE', u)).status, 400, u);
+  await ok('DELETE', `/targets/${p.targets[0].id}`);
+  await ok('DELETE', '/projects/web-app');
+  await ok('PUT', '/servers/behind', { ...server, create: true, jump: 'web-new' });
+  assert.match((await api('DELETE', '/servers/web-new')).data.error, /跳板机/);
+  for (const u of ['/servers/behind', '/servers/web-new', '/ssh-keys/made', '/ssh-keys/pasted']) await ok('DELETE', u);
+});
+
 test('主机指纹变化时拒绝连接', async () => {
   const c = await connect(adminToken);
   const s = ctx.store.serverByName('fake-1')!;

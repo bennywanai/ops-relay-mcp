@@ -869,13 +869,13 @@ export function buildMcpServer(ctx: Ctx, user: User): McpServer {
     );
   }
 
-  // ---------- 管理（仅管理员可见）。凭据本身只能用服务器上的 CLI 录入，不经过对话 ----------
+  // ---------- 管理（仅管理员可见）。凭据本身只能在网页后台或用 CLI 录入，不经过对话 ----------
 
   define(
     'admin_upsert_server',
     {
       title: '新增/修改服务器',
-      description: '【仅管理员】按名字新增或修改服务器，只需传要改的字段。SSH 密钥用名字引用（密钥本身用 CLI 的 ssh-key add 录入）。',
+      description: '【仅管理员】按名字新增或修改服务器，只需传要改的字段。SSH 密钥用名字引用（密钥本身在网页后台添加）。',
       input: {
         name: z.string().regex(/^[\w.-]+$/).describe('唯一名称'),
         host: z.string().optional().describe('IP 或域名'),
@@ -900,7 +900,7 @@ export function buildMcpServer(ctx: Ctx, user: User): McpServer {
     'admin_upsert_project',
     {
       title: '新增/修改项目',
-      description: '【仅管理员】按名字新增或修改项目，只需传要改的字段。GitHub 账号用名字引用（令牌用 CLI 的 github add 录入）。',
+      description: '【仅管理员】按名字新增或修改项目，只需传要改的字段。GitHub 账号用名字引用（令牌在网页后台添加）。',
       input: {
         name: z.string().regex(/^[\w.-]+$/).describe('唯一名称'),
         description: z.string().optional(),
