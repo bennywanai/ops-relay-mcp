@@ -13,13 +13,14 @@ services:
 
   # 自动申请 HTTPS 证书。claude.ai 等网页端客户端要求 MCP 地址必须是 HTTPS
   caddy:
-    image: caddy:2
+    image: caddy:2.11 # 2.10 起默认启用抗量子的 X25519MLKEM768
     restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
     environment:
       DOMAIN: ${DOMAIN}
+      ALLOWED_IPS: ${ALLOWED_IPS:-0.0.0.0/0 ::/0}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

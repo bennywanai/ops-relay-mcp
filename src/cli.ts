@@ -3,16 +3,20 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parse as parseYaml } from 'yaml';
 import { loadConfig } from './config.js';
 import { Vault } from './crypto.js';
 import { checkToken } from './github.js';
-import { Store, type Level, type Role } from './store.js';
+import { parsePermissions } from './permissions.js';
+import { Store, type Role } from './store.js';
 
 const HELP = `opsmcp —— 运维中转站管理命令（在部署中转站的那台机器上运行）
 
   gen-key                                   生成一个随机 MASTER_KEY
+  gen-path                                  生成一段随机入口路径，接在 PUBLIC_URL 的域名后面
+  admin-url                                 显示网页后台的地址（路径是保密的，不要公开）
   init [--name admin]                       创建第一个管理员并输出令牌
 
   user add <name> [--role admin|member]     新建用户并输出令牌
@@ -21,7 +25,9 @@ const HELP = `opsmcp —— 运维中转站管理命令（在部署中转站的�
   token create <user> [--name 备注]          给用户再发一个令牌
   token list [user]
   token revoke <id>
-  grant <user> <项目通配> <read|deploy>      例: grant alice 'shop-*' deploy
+  grant <user> <项目通配> <权限>             例: grant alice 'shop-*' deploy
+                                            权限是 read / deploy / all，或逗号分隔的权限点，
+                                            如 view,file_read,data_read,data_create（网页后台里勾选更方便）
   ungrant <user> <项目通配>
 
   ssh-key add <name> --file <路径|-> [--passphrase-env VAR]
@@ -66,6 +72,7 @@ async function main() {
   const [cmd, sub, ...rest] = pos;
   if (!cmd || opt.help) return console.log(HELP);
   if (cmd === 'gen-key') return console.log(randomBytes(32).toString('base64url'));
+  if (cmd === 'gen-path') return console.log(randomBytes(16).toString('hex'));
 
   const config = loadConfig();
   const store = new Store(config.dataDir, new Vault(config.masterKey));
@@ -76,10 +83,13 @@ async function main() {
   };
 
   switch (cmd) {
+    case 'admin-url':
+      return console.log(config.publicUrl + config.adminPath);
     case 'init': {
       if (store.listUsers().some((u) => u.role === 'admin')) throw new Error('已经有管理员了。要再加用户请用 user add。');
       const u = store.createUser(opt.name ?? 'admin', 'admin');
       showToken(u.name, store.issueToken(u.id, 'pat', { name: 'init' }));
+      console.log(`用它登录网页后台，在那里给 AI 创建权限受限的令牌: ${config.publicUrl}${config.adminPath}`);
       return;
     }
     case 'user': {
@@ -88,14 +98,14 @@ async function main() {
         if (role !== 'admin' && role !== 'member') throw new Error('--role 只能是 admin 或 member');
         const u = store.createUser(need(rest[0], '用户名'), role);
         showToken(u.name, store.issueToken(u.id, 'pat', { name: 'default' }));
-        if (role === 'member') console.log(`成员默认看不到任何项目，记得授权: opsmcp grant ${u.name} '<项目通配>' read|deploy`);
+        if (role === 'member') console.log(`成员默认看不到任何项目，记得授权: opsmcp grant ${u.name} '<项目通配>' <权限>`);
       } else if (sub === 'list') {
         console.table(
           store.listUsers().map((u) => ({
             name: u.name,
             role: u.role,
             disabled: !!u.disabled,
-            grants: store.grantsOf(u.id).map((g) => `${g.pattern}:${g.level}`).join(' '),
+            grants: store.grantsOf(u.id).map((g) => `${g.pattern}:${g.permissions.join(',')}`).join(' '),
             tokens: store.listTokens(u.id).length,
           })),
         );
@@ -120,9 +130,7 @@ async function main() {
       return;
     }
     case 'grant': {
-      const level = need(rest[1], 'read|deploy') as Level;
-      if (level !== 'read' && level !== 'deploy') throw new Error('权限只能是 read 或 deploy');
-      store.setGrant(user(need(sub, '用户名')).id, need(rest[0], '项目通配'), level);
+      store.setGrant(user(need(sub, '用户名')).id, need(rest[0], '项目通配'), parsePermissions(need(rest[1], '权限')));
       console.log('已授权');
       return;
     }
@@ -209,7 +217,8 @@ export function importInventory(store: Store, file: string) {
   console.log('导入完成:', n);
 }
 
-if (process.argv[1] && /cli\.(ts|js)$/.test(process.argv[1])) {
+// 解析真实路径：npm link / npm i -g 装的 opsmcp 是个符号链接
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((e) => {
     console.error(e instanceof Error ? e.message : e);
     process.exit(1);

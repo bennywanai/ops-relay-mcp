@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { hashToken, newToken, Vault } from './crypto.js';
+import { DB_ENGINES, type DbEngine } from './data.js';
+import { normalizePermissions, type Permission } from './permissions.js';
 
 export type Role = 'admin' | 'member';
-export type Level = 'read' | 'deploy';
 export const RUNTIMES = ['compose', 'docker', 'pm2', 'systemd', 'file', 'custom'] as const;
 export type Runtime = (typeof RUNTIMES)[number];
 
@@ -17,7 +18,7 @@ export interface User {
 export interface Grant {
   user_id: number;
   pattern: string;
-  level: Level;
+  permissions: Permission[];
 }
 export interface Server {
   id: number;
@@ -63,6 +64,9 @@ export interface Target {
   /** 最多等多少秒变健康 */
   health_timeout: number;
   auto_rollback: number;
+  db_engine: DbEngine | '';
+  /** 启动数据库客户端的 shell 命令，从 stdin 读 SQL；密码留在目标服务器上 */
+  db_command: string;
 }
 export interface Deployment {
   id: number;
@@ -81,9 +85,11 @@ export interface TokenRow {
   id: number;
   user_id: number;
   name: string;
-  kind: 'pat' | 'oauth_access' | 'oauth_refresh';
+  /** web 是网页后台的登录会话 */
+  kind: 'pat' | 'oauth_access' | 'oauth_refresh' | 'web';
   client_id: string | null;
   expires_at: number | null;
+  parent_id: number | null;
   created_at: string;
   last_used_at: string | null;
 }
@@ -172,6 +178,12 @@ const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ['targets', 'health_timeout', 'INTEGER NOT NULL DEFAULT 60'],
   ['targets', 'auto_rollback', 'INTEGER NOT NULL DEFAULT 0'],
   ['deployments', 'kind', `TEXT NOT NULL DEFAULT 'deploy'`],
+  ['targets', 'db_engine', `TEXT NOT NULL DEFAULT ''`],
+  ['targets', 'db_command', `TEXT NOT NULL DEFAULT ''`],
+  // 逗号分隔的权限点。旧的 level 列有 NOT NULL 约束，保留但不再读取
+  ['grants', 'perms', `TEXT NOT NULL DEFAULT ''`],
+  // 由哪个个人令牌登录得来，吊销时一起失效
+  ['api_tokens', 'parent_id', 'INTEGER'],
 ];
 
 type Row = Record<string, any>;
@@ -191,8 +203,7 @@ export class Store {
       const exists = this.all<{ name: string }>(`PRAGMA table_info(${table})`).some((c) => c.name === column);
       if (!exists) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
     }
-    // 进程重启后，上次没跑完的部署不可能再继续
-    this.run(`UPDATE deployments SET status='interrupted', finished_at=? WHERE status='running'`, now());
+    this.run(`UPDATE grants SET perms = CASE level WHEN 'deploy' THEN 'view,deploy,restart' ELSE 'view' END WHERE perms = ''`);
   }
 
   private get<T = Row>(sql: string, ...params: any[]): T | undefined {
@@ -227,17 +238,18 @@ export class Store {
   }
 
   /** 生成令牌，库里只存哈希；明文只在这里返回一次。 */
-  issueToken(userId: number, kind: TokenRow['kind'], opts: { name?: string; clientId?: string; ttlSec?: number } = {}): string {
-    const token = newToken(kind === 'pat' ? 'ops' : kind === 'oauth_access' ? 'opsa' : 'opsr');
+  issueToken(userId: number, kind: TokenRow['kind'], opts: { name?: string; clientId?: string; ttlSec?: number; parentId?: number | null } = {}): string {
+    const token = newToken({ pat: 'ops', oauth_access: 'opsa', oauth_refresh: 'opsr', web: 'opsw' }[kind]);
     const expires = opts.ttlSec ? Math.floor(Date.now() / 1000) + opts.ttlSec : null;
     this.run(
-      'INSERT INTO api_tokens (user_id, name, token_hash, kind, client_id, expires_at, created_at) VALUES (?,?,?,?,?,?,?)',
+      'INSERT INTO api_tokens (user_id, name, token_hash, kind, client_id, expires_at, parent_id, created_at) VALUES (?,?,?,?,?,?,?,?)',
       userId,
       opts.name ?? '',
       hashToken(token),
       kind,
       opts.clientId ?? null,
       expires,
+      opts.parentId ?? null,
       now(),
     );
     return token;
@@ -256,8 +268,12 @@ export class Store {
   revokeTokenByValue(token: string) {
     this.run('DELETE FROM api_tokens WHERE token_hash = ?', hashToken(token));
   }
+  /** 吊销个人令牌，连同用它登录得到的所有会话。升级前签发的会话没有记录来源，也一并清掉。 */
   revokeTokenById(id: number) {
-    return this.run('DELETE FROM api_tokens WHERE id = ?', id).changes > 0;
+    const row = this.get<TokenRow>(`SELECT * FROM api_tokens WHERE id = ? AND kind = 'pat'`, id);
+    if (!row) return false;
+    this.run(`DELETE FROM api_tokens WHERE id = ? OR parent_id = ? OR (user_id = ? AND kind != 'pat' AND parent_id IS NULL)`, id, id, row.user_id);
+    return true;
   }
   listTokens(userId?: number) {
     return userId === undefined
@@ -268,34 +284,41 @@ export class Store {
     this.run('DELETE FROM api_tokens WHERE expires_at IS NOT NULL AND expires_at < ?', Math.floor(Date.now() / 1000));
   }
 
-  setGrant(userId: number, pattern: string, level: Level) {
+  setGrant(userId: number, pattern: string, permissions: readonly string[]) {
+    const perms = normalizePermissions(permissions).join(',');
     this.run(
-      'INSERT INTO grants (user_id, pattern, level) VALUES (?,?,?) ON CONFLICT(user_id, pattern) DO UPDATE SET level = excluded.level',
-      userId,
-      pattern,
-      level,
+      `INSERT INTO grants (user_id, pattern, level, perms) VALUES (?,?,'read',?) ON CONFLICT(user_id, pattern) DO UPDATE SET level = 'read', perms = excluded.perms`,
+      userId, pattern, perms,
     );
   }
   removeGrant(userId: number, pattern: string) {
     return this.run('DELETE FROM grants WHERE user_id = ? AND pattern = ?', userId, pattern).changes > 0;
   }
-  grantsOf(userId: number) {
-    return this.all<Grant>('SELECT * FROM grants WHERE user_id = ? ORDER BY pattern', userId);
+  /** 用一组新授权整体替换旧的；任何一条不合法就全部不生效。 */
+  replaceGrants(userId: number, grants: { pattern: string; permissions: string[] }[]) {
+    this.db.exec('BEGIN');
+    try {
+      this.run('DELETE FROM grants WHERE user_id = ?', userId);
+      for (const g of grants) this.setGrant(userId, g.pattern, g.permissions);
+      this.db.exec('COMMIT');
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
+    }
+  }
+  grantsOf(userId: number): Grant[] {
+    return this.all<{ pattern: string; perms: string }>('SELECT pattern, perms FROM grants WHERE user_id = ? ORDER BY pattern', userId).map((g) => ({
+      user_id: userId,
+      pattern: g.pattern,
+      permissions: g.perms.split(',') as Permission[],
+    }));
   }
 
-  /** 返回一个函数：给定项目名，得到该用户对它的最高权限（没有则 null）。 */
-  accessChecker(user: User): (projectName: string) => Level | null {
-    if (user.role === 'admin') return () => 'deploy';
-    const rules = this.grantsOf(user.id).map((g) => ({ re: globToRegExp(g.pattern), level: g.level }));
-    return (name) => {
-      let best: Level | null = null;
-      for (const r of rules) {
-        if (!r.re.test(name)) continue;
-        if (r.level === 'deploy') return 'deploy';
-        best = 'read';
-      }
-      return best;
-    };
+  /** 返回一个函数：给定项目名和权限点，判断该用户能不能做。多条授权匹配同一个项目时取并集。 */
+  accessChecker(user: User): (projectName: string, need?: Permission) => boolean {
+    if (user.role === 'admin') return () => true;
+    const rules = this.grantsOf(user.id).map((g) => ({ re: globToRegExp(g.pattern), permissions: g.permissions }));
+    return (name, need = 'view') => rules.some((r) => r.permissions.includes(need) && r.re.test(name));
   }
 
   // ---------- 凭据 ----------
@@ -500,6 +523,8 @@ export class Store {
     health_command?: string;
     health_timeout?: number;
     auto_rollback?: boolean;
+    db_engine?: DbEngine | '';
+    db_command?: string;
   }): Target {
     const project = this.projectByName(input.project);
     if (!project) throw new Error(`项目 "${input.project}" 不存在`);
@@ -513,6 +538,8 @@ export class Store {
     if (input.health_url && !/^https?:\/\/\S+$/.test(input.health_url)) throw new Error('health_url 必须以 http:// 或 https:// 开头');
     const healthTimeout = input.health_timeout ?? existing?.health_timeout ?? 60;
     if (!Number.isInteger(healthTimeout) || healthTimeout < 5 || healthTimeout > 600) throw new Error('health_timeout 必须是 5 到 600 之间的整数（秒）');
+    const dbEngine = input.db_engine ?? existing?.db_engine ?? '';
+    if (dbEngine && !DB_ENGINES.includes(dbEngine)) throw new Error(`db_engine 必须是 ${DB_ENGINES.join(' / ')} 之一`);
     const vals = [
       input.workdir ?? existing?.workdir ?? '',
       runtime,
@@ -527,19 +554,27 @@ export class Store {
       input.health_command ?? existing?.health_command ?? '',
       healthTimeout,
       input.auto_rollback === undefined ? (existing?.auto_rollback ?? 0) : input.auto_rollback ? 1 : 0,
+      dbEngine,
+      input.db_command ?? existing?.db_command ?? '',
     ];
     if (existing) {
       this.run(
-        'UPDATE targets SET workdir=?, runtime=?, service=?, log_path=?, log_command=?, deploy_command=?, restart_command=?, status_command=?, git_update=?, health_url=?, health_command=?, health_timeout=?, auto_rollback=? WHERE id=?',
+        'UPDATE targets SET workdir=?, runtime=?, service=?, log_path=?, log_command=?, deploy_command=?, restart_command=?, status_command=?, git_update=?, health_url=?, health_command=?, health_timeout=?, auto_rollback=?, db_engine=?, db_command=? WHERE id=?',
         ...vals, existing.id,
       );
     } else {
       this.run(
-        'INSERT INTO targets (workdir, runtime, service, log_path, log_command, deploy_command, restart_command, status_command, git_update, health_url, health_command, health_timeout, auto_rollback, project_id, server_id, env) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO targets (workdir, runtime, service, log_path, log_command, deploy_command, restart_command, status_command, git_update, health_url, health_command, health_timeout, auto_rollback, db_engine, db_command, project_id, server_id, env) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
         ...vals, project.id, server.id, env,
       );
     }
     return this.get<Target>('SELECT * FROM targets WHERE project_id = ? AND server_id = ? AND env = ?', project.id, server.id, env)!;
+  }
+  targetById(id: number) {
+    return this.get<Target>('SELECT * FROM targets WHERE id = ?', id);
+  }
+  setTargetDatabase(id: number, engine: DbEngine | '', command: string) {
+    this.run('UPDATE targets SET db_engine = ?, db_command = ? WHERE id = ?', engine, command, id);
   }
   targetsOfProject(projectId: number) {
     return this.all<Target & { server_name: string }>(
@@ -583,6 +618,10 @@ export class Store {
       patch.status ?? null, JSON.stringify(patch.results), patch.output, patch.finished ? now() : null, id,
     );
   }
+  /** 只在服务启动时调用：进程重启后，上次没跑完的部署不可能再继续。CLI 也会打开数据库，不能放在构造函数里。 */
+  interruptRunningDeployments() {
+    this.run(`UPDATE deployments SET status='interrupted', finished_at=? WHERE status='running'`, now());
+  }
   deploymentById(id: number) {
     return this.get<Deployment>('SELECT * FROM deployments WHERE id = ?', id);
   }
@@ -609,7 +648,7 @@ export class Store {
   audit(userName: string, tool: string, args: unknown, ok: boolean, error: string | null, durationMs: number) {
     this.run(
       'INSERT INTO audit_log (ts, user_name, tool, args, ok, error, duration_ms) VALUES (?,?,?,?,?,?,?)',
-      now(), userName, tool, JSON.stringify(args ?? {}).slice(0, 4000), ok ? 1 : 0, error ? error.slice(0, 2000) : null, Math.round(durationMs),
+      now(), userName, tool, (typeof args === 'string' ? args : JSON.stringify(args ?? {})).slice(0, 4000), ok ? 1 : 0, error ? error.slice(0, 2000) : null, Math.round(durationMs),
     );
   }
   listAudit(opts: { user?: string; tool?: string; limit: number }) {

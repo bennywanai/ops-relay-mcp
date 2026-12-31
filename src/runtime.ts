@@ -39,7 +39,7 @@ export function logScript(t: Target, opts: { lines: number; sinceSec?: number; g
   } else {
     switch (t.runtime) {
       case 'compose':
-        base = `docker compose logs --no-color --tail ${fetch}${since ? ` --since ${since}s` : ''}${t.service ? ' ' + sh(t.service) : ''}`;
+        base = `docker compose logs --no-color --tail ${fetch}${since ? ` $([ -n "$OPS_COMPOSE_V1" ] || echo "--since ${since}s")` : ''}${t.service ? ' ' + sh(t.service) : ''}`;
         break;
       case 'docker':
         base = `docker logs --tail ${fetch}${since ? ` --since ${since}s` : ''} ${needService(t)}`;
@@ -88,7 +88,7 @@ export function statusScript(t: Target): string {
   return `${cd(t, t.runtime === 'compose' && !t.status_command)}echo "## 服务状态"
 { ${svc}
 } 2>&1
-if [ -d .git ]; then
+if [ -e .git ]; then
   echo "## 当前代码"
   git log -1 --format='%h %s (%an, %cr)' 2>&1
   [ -n "$(git status --porcelain 2>/dev/null | head -1)" ] && echo "(工作区有未提交的改动)"
@@ -156,21 +156,27 @@ export function deployScript(t: Target, project: Project, ref: string, githubTok
   const target = ref || project.branch;
   if (target) assertRef(target);
   const lines: string[] = ['set -e', cd(t, true).trimEnd()];
-  if (githubToken) {
-    // 只对 github.com 的 HTTPS 远端生效；令牌经环境变量给 git，不写入磁盘、不进命令行参数
+  if (t.git_update && githubToken) {
+    // 只对 github.com 的 HTTPS 远端生效；令牌经环境变量给 git，不写入磁盘、不进命令行参数。
+    // 放在子 shell 里，后面的 deploy_command 读不到
     lines.push(
+      `(`,
       `export OPS_GH_TOKEN=${sh(githubToken)} GIT_TERMINAL_PROMPT=0`,
       `export GIT_CONFIG_COUNT=2`,
       `export GIT_CONFIG_KEY_0=credential.https://github.com.helper GIT_CONFIG_VALUE_0=`,
       `export GIT_CONFIG_KEY_1=credential.https://github.com.helper GIT_CONFIG_VALUE_1='!f() { echo username=x-access-token; echo "password=$OPS_GH_TOKEN"; }; f'`,
+      `# git 2.31 之前不认识上面的 GIT_CONFIG_*，用 -c 再给一次`,
+      `git() { command git -c "$GIT_CONFIG_KEY_0=" -c "$GIT_CONFIG_KEY_1=$GIT_CONFIG_VALUE_1" "$@"; }`,
     );
   }
   if (t.git_update) {
     lines.push(
-      `if [ -d .git ]; then`,
+      `if [ -e .git ]; then`,
       `  echo "::before $(git rev-parse HEAD 2>/dev/null || echo unknown)"`,
       `  echo "+ git fetch --prune --tags origin"`,
-      `  git fetch --prune --tags origin`,
+      // 分两次：git 1.9 之前 --tags 只取标签、不更新分支
+      `  git fetch --prune origin`,
+      `  git fetch --tags origin`,
     );
     if (target) {
       lines.push(
@@ -187,6 +193,7 @@ export function deployScript(t: Target, project: Project, ref: string, githubTok
       lines.push(`  echo "+ git pull --ff-only"`, `  git pull --ff-only`);
     }
     lines.push(`  echo "::after $(git rev-parse HEAD)"`, `fi`);
+    if (githubToken) lines.push(')');
   }
   lines.push(
     `export DEPLOY_PROJECT=${sh(project.name)} DEPLOY_ENV=${sh(t.env)} DEPLOY_REF=${sh(target)}`,
@@ -198,14 +205,14 @@ export function deployScript(t: Target, project: Project, ref: string, githubTok
 
 export const hasHealthCheck = (t: Target) => !!(t.health_url || t.health_command);
 
-/** 单次健康检查：定义 shell 函数 ops_probe。命令的 stdin 必须断开，否则会吃掉脚本剩余的内容。 */
+/** 单次健康检查：定义 shell 函数 ops_probe。 */
 function probeFunction(t: Target): string {
   if (t.health_url) {
     return `command -v curl >/dev/null 2>&1 || { echo "服务器上没有 curl，无法检查 health_url，请改用 health_command"; exit 96; }
-ops_probe() { curl -fsS -o /dev/null --max-time 8 -- ${sh(t.health_url)} </dev/null 2>&1; }`;
+ops_probe() { curl -fsS -o /dev/null --max-time 8 -- ${sh(t.health_url)} 2>&1; }`;
   }
-  return `ops_limit=""; command -v timeout >/dev/null 2>&1 && ops_limit="timeout 15"
-ops_probe() { $ops_limit bash -c ${sh(t.health_command)} </dev/null 2>&1; }`;
+  return `ops_limit=""; timeout 15 true >/dev/null 2>&1 && ops_limit="timeout 15"
+ops_probe() { $ops_limit "\${BASH:-sh}" -c ${sh(t.health_command)} 2>&1; }`;
 }
 
 /** 部署后的健康检查：反复探测，连续两次通过才算健康（避免刚启动就崩溃的服务蒙混过关）。 */
@@ -252,14 +259,15 @@ s=$(systemctl is-active ${needService(t)}); [ "$s" = active ] || { echo "systemd
 /** 巡检一台服务器：主机资源 + 上面每个部署目标。输出由 parseProbe 解析。 */
 export function probeScript(targets: Target[]): string {
   const lines = [
-    `df -P -x tmpfs -x devtmpfs -x overlay -x squashfs 2>/dev/null | awk 'NR>1 && $5 ~ /%/ {sub("%","",$5); print "::disk " $5 " " $6}'`,
+    // 不用 df -x：busybox 和 macOS 不支持
+    `df -P 2>/dev/null | awk 'NR>1 && $5 ~ /%/ && $1 !~ /^(tmpfs|devtmpfs|udev|overlay|shm|none|devfs|map|\\/dev\\/loop)/ {sub("%","",$5); print "::disk " $5 " " $6}'`,
     `awk '/^MemTotal/{t=$2} /^MemAvailable/{a=$2} END{if(t>0 && a>0) printf "::mem %d\\n", (t-a)*100/t}' /proc/meminfo 2>/dev/null`,
     `echo "::load $(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo 0) $(nproc 2>/dev/null || echo 1)"`,
   ];
-  // 每项检查单独一个 bash：互不影响，也不会吃掉主脚本的 stdin
+  // 每项检查单独一个子 shell，互不影响
   const check = (kind: string, id: number, script: string) =>
     `out=$( { ${script}
-} </dev/null 2>&1 ); echo "::${kind} ${id} $? $(printf %s "$out" | tr '\n' ' ' | tail -c 300)"`;
+} 2>&1 ); echo "::${kind} ${id} $? $(printf %s "$out" | tr '\n' ' ' | tail -c 300)"`;
   for (const t of targets) {
     let up: string;
     try {
@@ -302,9 +310,9 @@ export function parseProbe(output: string): ProbeIssue[] {
   return issues;
 }
 
-export const HEALTH_SCRIPT = `echo "## 主机"; hostname; uptime
+export const HEALTH_SCRIPT = `echo "## 主机"; hostname 2>/dev/null || uname -n; uptime
 echo "## 内存"; free -h 2>/dev/null || vm_stat 2>/dev/null | head -8
 echo "## 磁盘"; df -h -x tmpfs -x devtmpfs -x overlay 2>/dev/null || df -h
-echo "## 负载最高的进程"; ps -eo pid,pcpu,pmem,etime,comm --sort=-pcpu 2>/dev/null | head -8 || ps aux | head -8
+echo "## 负载最高的进程"; { ps -eo pid,pcpu,pmem,etime,comm --sort=-pcpu || ps aux || ps; } 2>/dev/null | head -8
 if command -v docker >/dev/null 2>&1; then echo "## 容器"; docker ps --format 'table {{.Names}}\\t{{.Status}}' 2>&1 | head -40; fi
 true`;
