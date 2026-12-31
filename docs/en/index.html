@@ -115,7 +115,7 @@
         <div><h3>Deployment notifications</h3><p>Send results to Slack, Discord, Telegram, Feishu, DingTalk or WeCom. Requires setup.</p></div>
         <div><h3>Read and write files and data</h3><p>View, add, change and delete project files and data in PostgreSQL, MySQL and SQLite, within the access you allow.</p></div>
         <div><h3>Permissions in a web panel</h3><p>Give each AI or teammate a token and tick what it may do in each project. Changes apply at once, and every action is recorded.</p></div>
-        <div><h3>Credentials stay away from AI</h3><p>SSH keys and GitHub tokens are entered only on the relay itself and stored encrypted. Conversations show only their names.</p></div>
+        <div><h3>Credentials stay away from AI</h3><p>SSH keys and GitHub tokens are entered only in the web panel or on the relay itself, and stored encrypted. Conversations show only their names.</p></div>
         <div><h3>Hard to find by scanning</h3><p>The entrance sits under a random path. Every other address returns a blank 404 that does not reveal what is running.</p></div>
         <div><h3>Post-quantum encryption</h3><p>HTTPS and SSH connections prefer post-quantum key exchange. SSH needs OpenSSH 9.9 or later on the server. If the other side does not support it, standard encryption is used.</p></div>
         <div><h3>Multiple GitHub accounts</h3><p>Each project uses its own account to show commits and CI results and to pull code when deploying.</p></div>
@@ -147,10 +147,9 @@ docker compose exec app opsmcp init</code></pre>
           <p>This shows the admin token and the address of the web panel. The token is shown only once, so save it right away.</p>
         </li>
         <li>
-          <h3>Import servers and projects</h3>
-          <p>Put your private key and inventory file in <code>./secrets/</code>, then run:</p>
-          <pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre>
-          <details><summary>See an example inventory</summary><pre><code>ssh_keys:
+          <h3>Add servers and projects</h3>
+          <p>Log in to the web panel, generate an SSH key and run the command it gives you on your server. Then add the server, the project and where it is deployed.</p>
+          <details><summary>Many servers? Import them from a file</summary><p>Put your private key and inventory file in <code>./secrets/</code>, then run:</p><pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre><pre><code>ssh_keys:
   - name: main
     file: /secrets/id_ed25519
 github_accounts:
@@ -176,8 +175,7 @@ projects:
         </li>
         <li>
           <h3>Set the AI's permissions</h3>
-          <pre><code>docker compose exec app opsmcp admin-url</code></pre>
-          <p>Log in at this address with the admin token, create an access entry and tick its permissions. Then give its token to your AI client. Never give the admin token to an AI.</p>
+          <p>In the panel, create an access entry and tick its permissions. Then give its token to your AI client. Never give the admin token to an AI.</p>
         </li>
       </ol>
     </div>
@@ -256,7 +254,7 @@ projects:
 
   <section id="security">
     <div class="wrap split">
-      <div class="head"><h2>Before you go live</h2><p>The relay can log in to all your servers over SSH. Protect it as your most sensitive machine.</p></div>
+      <div class="head"><h2>Before you go live</h2><p>The relay can log in to all your servers over SSH. Protect this machine and the admin token as your most sensitive assets.</p></div>
       <ul class="safe">
         <li><b>Limit who can log in to this machine</b>Install updates promptly. Back up both the data volume and <code>MASTER_KEY</code>, and store them separately.</li>
         <li><b>Do not use root</b>Create a separate SSH key for the relay and a dedicated deploy user on each server, with only the sudo rights it needs.</li>

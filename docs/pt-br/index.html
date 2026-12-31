@@ -115,7 +115,7 @@
         <div><h3>Avisos de deploy</h3><p>Envia os resultados para Slack, Discord, Telegram, Feishu, DingTalk ou WeCom. Requer configuração.</p></div>
         <div><h3>Ler e gravar arquivos e dados</h3><p>Veja, adicione, altere e apague arquivos do projeto e dados no PostgreSQL, MySQL e SQLite, dentro do que você permitir.</p></div>
         <div><h3>Permissões em um painel web</h3><p>Dê um token a cada IA ou colega e marque o que pode fazer em cada projeto. As mudanças valem na hora e toda ação fica registrada.</p></div>
-        <div><h3>Credenciais não passam pela IA</h3><p>Chaves SSH e tokens do GitHub são cadastrados só no relay e guardados com criptografia. Na conversa aparecem apenas os nomes.</p></div>
+        <div><h3>Credenciais não passam pela IA</h3><p>Chaves SSH e tokens do GitHub são cadastrados só no painel web ou no próprio relay, e guardados com criptografia. Na conversa aparecem apenas os nomes.</p></div>
         <div><h3>Difícil de achar por varredura</h3><p>A entrada fica em um caminho aleatório. Qualquer outro endereço devolve um 404 vazio, que não revela qual é o serviço.</p></div>
         <div><h3>Criptografia pós-quântica</h3><p>As conexões HTTPS e SSH dão preferência à troca de chaves pós-quântica. No SSH, o servidor precisa do OpenSSH 9.9 ou mais recente. Se o outro lado não oferecer suporte, a criptografia comum é usada.</p></div>
         <div><h3>Várias contas do GitHub</h3><p>Cada projeto usa a própria conta para ver commits e resultados de CI e baixar o código no deploy.</p></div>
@@ -147,10 +147,9 @@ docker compose exec app opsmcp init</code></pre>
           <p>Aparecem o token de administrador e o endereço do painel web. O token é mostrado só uma vez. Salve-o na hora.</p>
         </li>
         <li>
-          <h3>Importe servidores e projetos</h3>
-          <p>Coloque a chave privada e o inventário em <code>./secrets/</code> e execute:</p>
-          <pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre>
-          <details><summary>Ver um inventário de exemplo</summary><pre><code>ssh_keys:
+          <h3>Adicione servidores e projetos</h3>
+          <p>Entre no painel web, gere uma chave SSH e execute no seu servidor o comando exibido. Depois adicione o servidor, o projeto e o local do deploy.</p>
+          <details><summary>Muitos servidores? Importe de um arquivo</summary><p>Coloque a chave privada e o inventário em <code>./secrets/</code> e execute:</p><pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre><pre><code>ssh_keys:
   - name: main
     file: /secrets/id_ed25519
 github_accounts:
@@ -176,8 +175,7 @@ projects:
         </li>
         <li>
           <h3>Defina as permissões da IA</h3>
-          <pre><code>docker compose exec app opsmcp admin-url</code></pre>
-          <p>Entre nesse endereço com o token de administrador, crie um acesso e marque as permissões. Depois coloque o token dele no cliente de IA. Nunca entregue o token de administrador a uma IA.</p>
+          <p>No painel, crie um acesso e marque as permissões. Depois coloque o token dele no cliente de IA. Nunca entregue o token de administrador a uma IA.</p>
         </li>
       </ol>
     </div>
@@ -256,7 +254,7 @@ projects:
 
   <section id="security">
     <div class="wrap split">
-      <div class="head"><h2>Antes de colocar no ar</h2><p>O relay pode entrar por SSH em todos os seus servidores. Proteja-o como a sua máquina mais sensível.</p></div>
+      <div class="head"><h2>Antes de colocar no ar</h2><p>O relay pode entrar por SSH em todos os seus servidores. Proteja esta máquina e o token de administrador como o que você tem de mais sensível.</p></div>
       <ul class="safe">
         <li><b>Limite quem pode entrar nesta máquina</b>Instale atualizações sem demora. Faça backup do volume de dados e da <code>MASTER_KEY</code>, e guarde-os separados.</li>
         <li><b>Não use root</b>Crie uma chave SSH só para o relay e um usuário de deploy em cada servidor, apenas com as permissões sudo necessárias.</li>

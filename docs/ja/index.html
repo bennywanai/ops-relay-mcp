@@ -115,7 +115,7 @@
         <div><h3>デプロイ通知</h3><p>結果を Slack、Discord、Telegram、Feishu、DingTalk、WeCom に送信。設定が必要です。</p></div>
         <div><h3>ファイルとデータの読み書き</h3><p>許可した範囲で、プロジェクトのファイルと PostgreSQL、MySQL、SQLite のデータを閲覧、追加、変更、削除できます。</p></div>
         <div><h3>Web 管理画面で権限設定</h3><p>AI やメンバーごとにトークンを発行し、プロジェクト単位でできることを選びます。変更はすぐに反映され、操作はすべて記録されます。</p></div>
-        <div><h3>認証情報は AI に渡しません</h3><p>SSH 秘密鍵と GitHub トークンは中継サーバー上でのみ登録し、暗号化して保存。会話には名前だけが出ます。</p></div>
+        <div><h3>認証情報は AI に渡しません</h3><p>SSH 秘密鍵と GitHub トークンは、Web 管理画面か中継サーバー上でのみ登録し、暗号化して保存。会話には名前だけが出ます。</p></div>
         <div><h3>スキャンで見つかりにくい</h3><p>入口はランダムなパスの下にあります。それ以外のアドレスは空の 404 を返すだけで、何のサービスか分かりません。</p></div>
         <div><h3>耐量子暗号</h3><p>HTTPS と SSH の接続では耐量子の鍵交換を優先します。SSH ではサーバーに OpenSSH 9.9 以上が必要です。相手が対応していない場合は、通常の暗号に切り替わります。</p></div>
         <div><h3>複数の GitHub アカウント</h3><p>プロジェクトごとに別のアカウントで、コミットや CI 結果の確認、デプロイ時のコード取得ができます。</p></div>
@@ -147,10 +147,9 @@ docker compose exec app opsmcp init</code></pre>
           <p>管理者トークンと Web 管理画面のアドレスが表示されます。トークンは一度しか表示されないので、すぐに保存してください。</p>
         </li>
         <li>
-          <h3>サーバーとプロジェクトを登録</h3>
-          <p>秘密鍵と一覧ファイルを <code>./secrets/</code> に置き、次を実行します：</p>
-          <pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre>
-          <details><summary>一覧ファイルの例を見る</summary><pre><code>ssh_keys:
+          <h3>サーバーとプロジェクトを追加</h3>
+          <p>Web 管理画面にログインして SSH 鍵を生成し、表示されたコマンドを自分のサーバーで実行します。続けて、サーバー、プロジェクト、デプロイ先を追加します。</p>
+          <details><summary>サーバーが多い場合は、ファイルから一括登録</summary><p>秘密鍵と一覧ファイルを <code>./secrets/</code> に置き、次を実行します：</p><pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre><pre><code>ssh_keys:
   - name: main
     file: /secrets/id_ed25519
 github_accounts:
@@ -176,8 +175,7 @@ projects:
         </li>
         <li>
           <h3>AI の権限を設定</h3>
-          <pre><code>docker compose exec app opsmcp admin-url</code></pre>
-          <p>このアドレスに管理者トークンでログインし、接続を作成して権限を選びます。そのトークンを AI クライアントに設定してください。管理者トークンは AI に渡さないでください。</p>
+          <p>管理画面で接続を作成して権限を選び、そのトークンを AI クライアントに設定します。管理者トークンは AI に渡さないでください。</p>
         </li>
       </ol>
     </div>
@@ -256,7 +254,7 @@ projects:
 
   <section id="security">
     <div class="wrap split">
-      <div class="head"><h2>公開前の確認</h2><p>中継サーバーは SSH ですべてのサーバーにログインできます。最も重要なマシンとして保護してください。</p></div>
+      <div class="head"><h2>公開前の確認</h2><p>中継サーバーは SSH ですべてのサーバーにログインできます。このマシンと管理者トークンは、最も重要なものとして保護してください。</p></div>
       <ul class="safe">
         <li><b>このマシンにログインできる人を絞る</b>更新は早めに適用してください。データボリュームと <code>MASTER_KEY</code> は両方バックアップし、別々に保管します。</li>
         <li><b>root を使わない</b>中継サーバー専用の SSH 鍵を作り、各サーバーではデプロイ専用ユーザーに必要な sudo 権限だけを与えます。</li>

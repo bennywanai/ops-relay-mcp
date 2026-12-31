@@ -104,7 +104,7 @@
       ],
       [
         "Les identifiants ne passent pas par l'IA",
-        "Les clés SSH et jetons GitHub sont saisis uniquement sur le relais et stockés chiffrés. Seuls leurs noms apparaissent dans les conversations."
+        "Les clés SSH et jetons GitHub sont saisis uniquement dans le panneau web ou sur le relais, et stockés chiffrés. Seuls leurs noms apparaissent dans les conversations."
       ],
       [
         "Difficile à repérer par balayage",
@@ -137,16 +137,17 @@
         "Le jeton administrateur et l'adresse du panneau web s'affichent. Le jeton n'apparaît qu'une fois. Enregistrez-le tout de suite."
       ],
       [
-        "Importez serveurs et projets",
-        "Placez la clé privée et l'inventaire dans `./secrets/`, puis lancez :"
+        "Ajoutez serveurs et projets",
+        "Connectez-vous au panneau web, générez une clé SSH et lancez sur votre serveur la commande affichée. Ajoutez ensuite le serveur, le projet et son emplacement de déploiement."
       ],
       [
         "Réglez les droits de l'IA",
-        "Connectez-vous à cette adresse avec le jeton administrateur, créez un accès et cochez ses droits. Placez ensuite son jeton dans le client d'IA. Ne donnez jamais le jeton administrateur à une IA."
+        "Dans le panneau, créez un accès et cochez ses droits. Placez ensuite son jeton dans le client d'IA. Ne donnez jamais le jeton administrateur à une IA."
       ]
     ],
-    "example": "Voir un exemple d'inventaire",
-    "comment": "uniquement le nom de la variable d'environnement"
+    "example": "Beaucoup de serveurs ? Importez-les depuis un fichier",
+    "comment": "uniquement le nom de la variable d'environnement",
+    "importNote": "Placez la clé privée et l'inventaire dans `./secrets/`, puis lancez :"
   },
   "clients": {
     "h": "Connectez votre client d'IA",
@@ -214,7 +215,7 @@
   },
   "security": {
     "h": "Avant la mise en service",
-    "p": "Le relais peut se connecter en SSH à tous vos serveurs. Protégez-le comme votre machine la plus sensible.",
+    "p": "Le relais peut se connecter en SSH à tous vos serveurs. Protégez cette machine et le jeton administrateur comme vos biens les plus sensibles.",
     "items": [
       [
         "Limitez l'accès à cette machine",

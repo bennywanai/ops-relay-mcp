@@ -124,7 +124,8 @@ details[open] > summary::after { transform: rotate(-135deg); }
 summary:hover { color: var(--accent); }
 .steps details { margin-top: 14px; }
 .steps summary { min-height: 48px; font-size: 15px; }
-.steps details .code { margin: 0 0 16px; }
+.steps details .code { margin: 12px 0 16px; }
+.steps details p { margin: 0; }
 .panel { padding-top: 24px; }
 .panel p + p { margin-top: 8px; }
 

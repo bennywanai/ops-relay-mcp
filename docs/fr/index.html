@@ -115,7 +115,7 @@
         <div><h3>Notifications de déploiement</h3><p>Envoie les résultats vers Slack, Discord, Telegram, Feishu, DingTalk ou WeCom. À configurer.</p></div>
         <div><h3>Lire et écrire fichiers et données</h3><p>Consultez, ajoutez, modifiez et supprimez les fichiers du projet et les données PostgreSQL, MySQL et SQLite, dans la limite des droits accordés.</p></div>
         <div><h3>Droits gérés dans un panneau web</h3><p>Donnez un jeton à chaque IA ou collègue et cochez ce qu'il peut faire dans chaque projet. Les changements sont immédiats et chaque action est enregistrée.</p></div>
-        <div><h3>Les identifiants ne passent pas par l'IA</h3><p>Les clés SSH et jetons GitHub sont saisis uniquement sur le relais et stockés chiffrés. Seuls leurs noms apparaissent dans les conversations.</p></div>
+        <div><h3>Les identifiants ne passent pas par l'IA</h3><p>Les clés SSH et jetons GitHub sont saisis uniquement dans le panneau web ou sur le relais, et stockés chiffrés. Seuls leurs noms apparaissent dans les conversations.</p></div>
         <div><h3>Difficile à repérer par balayage</h3><p>L'entrée se trouve sous un chemin aléatoire. Toute autre adresse renvoie une page 404 vide qui ne révèle pas le service.</p></div>
         <div><h3>Chiffrement post-quantique</h3><p>Les connexions HTTPS et SSH privilégient un échange de clés post-quantique. Pour SSH, le serveur doit avoir OpenSSH 9.9 ou plus récent. Si l'autre côté ne le prend pas en charge, le chiffrement classique est utilisé.</p></div>
         <div><h3>Plusieurs comptes GitHub</h3><p>Chaque projet utilise son propre compte pour consulter les commits et la CI, et récupérer le code au déploiement.</p></div>
@@ -147,10 +147,9 @@ docker compose exec app opsmcp init</code></pre>
           <p>Le jeton administrateur et l'adresse du panneau web s'affichent. Le jeton n'apparaît qu'une fois. Enregistrez-le tout de suite.</p>
         </li>
         <li>
-          <h3>Importez serveurs et projets</h3>
-          <p>Placez la clé privée et l'inventaire dans <code>./secrets/</code>, puis lancez :</p>
-          <pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre>
-          <details><summary>Voir un exemple d'inventaire</summary><pre><code>ssh_keys:
+          <h3>Ajoutez serveurs et projets</h3>
+          <p>Connectez-vous au panneau web, générez une clé SSH et lancez sur votre serveur la commande affichée. Ajoutez ensuite le serveur, le projet et son emplacement de déploiement.</p>
+          <details><summary>Beaucoup de serveurs ? Importez-les depuis un fichier</summary><p>Placez la clé privée et l'inventaire dans <code>./secrets/</code>, puis lancez :</p><pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre><pre><code>ssh_keys:
   - name: main
     file: /secrets/id_ed25519
 github_accounts:
@@ -176,8 +175,7 @@ projects:
         </li>
         <li>
           <h3>Réglez les droits de l'IA</h3>
-          <pre><code>docker compose exec app opsmcp admin-url</code></pre>
-          <p>Connectez-vous à cette adresse avec le jeton administrateur, créez un accès et cochez ses droits. Placez ensuite son jeton dans le client d'IA. Ne donnez jamais le jeton administrateur à une IA.</p>
+          <p>Dans le panneau, créez un accès et cochez ses droits. Placez ensuite son jeton dans le client d'IA. Ne donnez jamais le jeton administrateur à une IA.</p>
         </li>
       </ol>
     </div>
@@ -256,7 +254,7 @@ projects:
 
   <section id="security">
     <div class="wrap split">
-      <div class="head"><h2>Avant la mise en service</h2><p>Le relais peut se connecter en SSH à tous vos serveurs. Protégez-le comme votre machine la plus sensible.</p></div>
+      <div class="head"><h2>Avant la mise en service</h2><p>Le relais peut se connecter en SSH à tous vos serveurs. Protégez cette machine et le jeton administrateur comme vos biens les plus sensibles.</p></div>
       <ul class="safe">
         <li><b>Limitez l'accès à cette machine</b>Installez vite les mises à jour. Sauvegardez le volume de données et <code>MASTER_KEY</code>, et conservez-les séparément.</li>
         <li><b>N'utilisez pas root</b>Créez une clé SSH réservée au relais et un utilisateur de déploiement sur chaque serveur, avec les seuls droits sudo nécessaires.</li>

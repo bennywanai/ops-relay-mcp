@@ -115,7 +115,7 @@
         <div><h3>部署通知</h3><p>結果傳送到飛書、釘釘、企業微信、Slack、Discord 或 Telegram。需要設定。</p></div>
         <div><h3>讀寫檔案和資料庫</h3><p>在授權範圍內查看、新增、修改和刪除專案檔案，以及 PostgreSQL、MySQL、SQLite 裡的資料。</p></div>
         <div><h3>網頁後台設定權限</h3><p>給每個 AI 或同事一個權杖，按專案勾選能做什麼，改完立即生效。所有操作都有紀錄。</p></div>
-        <div><h3>憑證不經過 AI</h3><p>SSH 私鑰和 GitHub 權杖只在中繼站本機輸入，加密保存，對話裡只出現名稱。</p></div>
+        <div><h3>憑證不經過 AI</h3><p>SSH 私鑰和 GitHub 權杖只在網頁後台或中繼站本機輸入，加密保存，對話裡只出現名稱。</p></div>
         <div><h3>不易被掃描發現</h3><p>入口藏在一段隨機路徑下，其他位址只傳回空白 404，看不出這是什麼服務。</p></div>
         <div><h3>抗量子加密</h3><p>HTTPS 和 SSH 連線優先使用抗量子的金鑰交換，其中 SSH 需要伺服器裝有 OpenSSH 9.9 以上。對方不支援時，自動改用一般加密。</p></div>
         <div><h3>多個 GitHub 帳號</h3><p>每個專案使用自己的帳號，查看提交和 CI 結果，部署時拉取程式碼。</p></div>
@@ -147,10 +147,9 @@ docker compose exec app opsmcp init</code></pre>
           <p>會顯示管理員權杖和網頁後台的位址。權杖只顯示一次，請立即保存。</p>
         </li>
         <li>
-          <h3>匯入伺服器和專案</h3>
-          <p>把私鑰和清單檔放進 <code>./secrets/</code>，然後執行：</p>
-          <pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre>
-          <details><summary>查看清單範例</summary><pre><code>ssh_keys:
+          <h3>新增伺服器和專案</h3>
+          <p>登入網頁後台，產生一把 SSH 金鑰，把頁面給出的命令放到你的伺服器上執行。然後依序新增伺服器、專案和部署位置。</p>
+          <details><summary>伺服器很多？用清單批次匯入</summary><p>把私鑰和清單檔放進 <code>./secrets/</code>，然後執行：</p><pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre><pre><code>ssh_keys:
   - name: main
     file: /secrets/id_ed25519
 github_accounts:
@@ -175,9 +174,8 @@ projects:
         service: api</code></pre></details>
         </li>
         <li>
-          <h3>在後台給 AI 設定權限</h3>
-          <pre><code>docker compose exec app opsmcp admin-url</code></pre>
-          <p>用管理員權杖登入這個位址，新增一個接入並勾選權限，再把它的權杖填到 AI 用戶端。不要把管理員權杖交給 AI。</p>
+          <h3>給 AI 設定權限</h3>
+          <p>在後台新增一個接入，勾選權限，再把它的權杖填到 AI 用戶端。不要把管理員權杖交給 AI。</p>
         </li>
       </ol>
     </div>
@@ -256,7 +254,7 @@ projects:
 
   <section id="security">
     <div class="wrap split">
-      <div class="head"><h2>上線前請確認</h2><p>中繼站能透過 SSH 登入你的全部伺服器，請以最高敏感等級保護它。</p></div>
+      <div class="head"><h2>上線前請確認</h2><p>中繼站能透過 SSH 登入你的全部伺服器。請以最高敏感等級保護這台機器和管理員權杖。</p></div>
       <ul class="safe">
         <li><b>限制誰能登入這台機器</b>及時安裝更新。資料磁碟區和 <code>MASTER_KEY</code> 都要備份，並分開存放。</li>
         <li><b>不要直接用 root</b>為中繼站單獨產生 SSH 金鑰，在伺服器上使用專門的部署使用者，只給必要的 sudo 權限。</li>
