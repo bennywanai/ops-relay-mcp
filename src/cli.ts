@@ -1,0 +1,217 @@
+#!/usr/bin/env node
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { parse as parseYaml } from 'yaml';
+import { loadConfig } from './config.js';
+import { Vault } from './crypto.js';
+import { checkToken } from './github.js';
+import { Store, type Level, type Role } from './store.js';
+
+const HELP = `opsmcp —— 运维中转站管理命令（在部署中转站的那台机器上运行）
+
+  gen-key                                   生成一个随机 MASTER_KEY
+  init [--name admin]                       创建第一个管理员并输出令牌
+
+  user add <name> [--role admin|member]     新建用户并输出令牌
+  user list
+  user disable <name> | user enable <name>
+  token create <user> [--name 备注]          给用户再发一个令牌
+  token list [user]
+  token revoke <id>
+  grant <user> <项目通配> <read|deploy>      例: grant alice 'shop-*' deploy
+  ungrant <user> <项目通配>
+
+  ssh-key add <name> --file <路径|-> [--passphrase-env VAR]
+  ssh-key list
+  github add <name> --token-env VAR [--api-base URL] [--no-check]
+  github list
+
+  import <inventory.yaml>                   批量导入密钥、账号、服务器、项目（可重复执行）
+  stats
+
+凭据（SSH 私钥、GitHub 令牌）只从文件或环境变量读取，加密后存库，不会经过 AI 对话。`;
+
+const expand = (p: string) => (p.startsWith('~/') ? path.join(os.homedir(), p.slice(2)) : p);
+const readSecretFile = (p: string) => (p === '-' ? fs.readFileSync(0, 'utf8') : fs.readFileSync(expand(p), 'utf8'));
+function envSecret(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`环境变量 ${name} 没有设置`);
+  return v;
+}
+function need(v: string | undefined, what: string): string {
+  if (!v) throw new Error(`缺少参数: ${what}\n\n${HELP}`);
+  return v;
+}
+function showToken(user: string, token: string) {
+  console.log(`\n用户 ${user} 的令牌（只显示这一次，请立即保存）:\n\n  ${token}\n`);
+}
+
+async function main() {
+  const { positionals: pos, values: opt } = parseArgs({
+    allowPositionals: true,
+    options: {
+      name: { type: 'string' },
+      role: { type: 'string' },
+      file: { type: 'string' },
+      'passphrase-env': { type: 'string' },
+      'token-env': { type: 'string' },
+      'api-base': { type: 'string' },
+      'no-check': { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
+    },
+  });
+  const [cmd, sub, ...rest] = pos;
+  if (!cmd || opt.help) return console.log(HELP);
+  if (cmd === 'gen-key') return console.log(randomBytes(32).toString('base64url'));
+
+  const config = loadConfig();
+  const store = new Store(config.dataDir, new Vault(config.masterKey));
+  const user = (name: string) => {
+    const u = store.userByName(name);
+    if (!u) throw new Error(`用户 "${name}" 不存在`);
+    return u;
+  };
+
+  switch (cmd) {
+    case 'init': {
+      if (store.listUsers().some((u) => u.role === 'admin')) throw new Error('已经有管理员了。要再加用户请用 user add。');
+      const u = store.createUser(opt.name ?? 'admin', 'admin');
+      showToken(u.name, store.issueToken(u.id, 'pat', { name: 'init' }));
+      return;
+    }
+    case 'user': {
+      if (sub === 'add') {
+        const role = (opt.role ?? 'member') as Role;
+        if (role !== 'admin' && role !== 'member') throw new Error('--role 只能是 admin 或 member');
+        const u = store.createUser(need(rest[0], '用户名'), role);
+        showToken(u.name, store.issueToken(u.id, 'pat', { name: 'default' }));
+        if (role === 'member') console.log(`成员默认看不到任何项目，记得授权: opsmcp grant ${u.name} '<项目通配>' read|deploy`);
+      } else if (sub === 'list') {
+        console.table(
+          store.listUsers().map((u) => ({
+            name: u.name,
+            role: u.role,
+            disabled: !!u.disabled,
+            grants: store.grantsOf(u.id).map((g) => `${g.pattern}:${g.level}`).join(' '),
+            tokens: store.listTokens(u.id).length,
+          })),
+        );
+      } else if (sub === 'disable' || sub === 'enable') {
+        if (!store.setUserDisabled(need(rest[0], '用户名'), sub === 'disable')) throw new Error('用户不存在');
+        console.log(sub === 'disable' ? '已禁用，该用户的所有令牌立即失效' : '已启用');
+      } else throw new Error(HELP);
+      return;
+    }
+    case 'token': {
+      if (sub === 'create') {
+        const u = user(need(rest[0], '用户名'));
+        showToken(u.name, store.issueToken(u.id, 'pat', { name: opt.name ?? '' }));
+      } else if (sub === 'list') {
+        const users = new Map(store.listUsers().map((u) => [u.id, u.name]));
+        console.table(
+          store.listTokens(rest[0] ? user(rest[0]).id : undefined).map((t) => ({ id: t.id, user: users.get(t.user_id), name: t.name, created: t.created_at, last_used: t.last_used_at })),
+        );
+      } else if (sub === 'revoke') {
+        console.log(store.revokeTokenById(Number(need(rest[0], '令牌 id'))) ? '已吊销' : '没有这个令牌');
+      } else throw new Error(HELP);
+      return;
+    }
+    case 'grant': {
+      const level = need(rest[1], 'read|deploy') as Level;
+      if (level !== 'read' && level !== 'deploy') throw new Error('权限只能是 read 或 deploy');
+      store.setGrant(user(need(sub, '用户名')).id, need(rest[0], '项目通配'), level);
+      console.log('已授权');
+      return;
+    }
+    case 'ungrant':
+      console.log(store.removeGrant(user(need(sub, '用户名')).id, need(rest[0], '项目通配')) ? '已取消' : '没有这条授权');
+      return;
+    case 'ssh-key': {
+      if (sub === 'add') {
+        const name = need(rest[0], '密钥名');
+        const key = readSecretFile(need(opt.file, '--file'));
+        if (!/PRIVATE KEY/.test(key)) throw new Error('这看起来不是私钥文件（注意不要给 .pub 公钥）');
+        store.upsertSshKey(name, key, opt['passphrase-env'] ? envSecret(opt['passphrase-env']) : undefined);
+        console.log(`SSH 密钥 "${name}" 已加密保存`);
+      } else if (sub === 'list') console.table(store.listSshKeys());
+      else throw new Error(HELP);
+      return;
+    }
+    case 'github': {
+      if (sub === 'add') {
+        const name = need(rest[0], '账号名');
+        const token = envSecret(need(opt['token-env'], '--token-env'));
+        const apiBase = opt['api-base'] ?? 'https://api.github.com';
+        if (!opt['no-check']) console.log(`令牌有效，对应 GitHub 用户: ${await checkToken(apiBase, token)}`);
+        store.upsertGithubAccount(name, token, apiBase);
+        console.log(`GitHub 账号 "${name}" 已加密保存`);
+      } else if (sub === 'list') console.table(store.listGithubAccounts());
+      else throw new Error(HELP);
+      return;
+    }
+    case 'import':
+      importInventory(store, need(sub, 'inventory 文件'));
+      return;
+    case 'stats':
+      console.table(store.counts());
+      return;
+    default:
+      throw new Error(`未知命令: ${cmd}\n\n${HELP}`);
+  }
+}
+
+/** 批量导入。格式见 inventory.example.yaml；按名字 upsert，可以反复执行。 */
+export function importInventory(store: Store, file: string) {
+  const doc = parseYaml(fs.readFileSync(expand(file), 'utf8')) ?? {};
+  const n = { ssh_keys: 0, github_accounts: 0, servers: 0, projects: 0, targets: 0 };
+  store.db.exec('BEGIN');
+  try {
+    for (const k of doc.ssh_keys ?? []) {
+      store.upsertSshKey(k.name, readSecretFile(k.file), k.passphrase_env ? envSecret(k.passphrase_env) : undefined);
+      n.ssh_keys++;
+    }
+    for (const a of doc.github_accounts ?? []) {
+      store.upsertGithubAccount(a.name, envSecret(a.token_env), a.api_base);
+      n.github_accounts++;
+    }
+    const servers: any[] = doc.servers ?? [];
+    // 先建所有服务器，再回头设置跳板机，这样文件里的顺序无所谓
+    for (const s of servers) {
+      store.upsertServer({
+        name: s.name,
+        host: s.host,
+        port: s.port,
+        username: s.user,
+        sshKey: s.ssh_key,
+        password: s.password_env ? envSecret(s.password_env) : undefined,
+        tags: s.tags,
+        note: s.note,
+      });
+      n.servers++;
+    }
+    for (const s of servers) if (s.jump) store.upsertServer({ name: s.name, jump: s.jump });
+    for (const p of doc.projects ?? []) {
+      store.upsertProject({ name: p.name, description: p.description, repo: p.repo, branch: p.branch, githubAccount: p.github_account, tags: p.tags });
+      n.projects++;
+      for (const t of p.targets ?? []) {
+        store.upsertTarget({ ...t, project: p.name });
+        n.targets++;
+      }
+    }
+    store.db.exec('COMMIT');
+  } catch (e) {
+    store.db.exec('ROLLBACK');
+    throw e;
+  }
+  console.log('导入完成:', n);
+}
+
+if (process.argv[1] && /cli\.(ts|js)$/.test(process.argv[1])) {
+  main().catch((e) => {
+    console.error(e instanceof Error ? e.message : e);
+    process.exit(1);
+  });
+}

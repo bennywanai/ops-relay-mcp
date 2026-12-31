@@ -1,0 +1,29 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      TRUST_PROXY: "1"
+    volumes:
+      - ops-data:/data
+      # 导入时用到的 SSH 私钥和 inventory.yaml 放这里，只读挂载
+      - ./secrets:/secrets:ro
+
+  # 自动申请 HTTPS 证书。claude.ai 等网页端客户端要求 MCP 地址必须是 HTTPS
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+volumes:
+  ops-data:
+  caddy-data:

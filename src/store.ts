@@ -1,0 +1,597 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { hashToken, newToken, Vault } from './crypto.js';
+
+export type Role = 'admin' | 'member';
+export type Level = 'read' | 'deploy';
+export const RUNTIMES = ['compose', 'docker', 'pm2', 'systemd', 'file', 'custom'] as const;
+export type Runtime = (typeof RUNTIMES)[number];
+
+export interface User {
+  id: number;
+  name: string;
+  role: Role;
+  disabled: number;
+}
+export interface Grant {
+  user_id: number;
+  pattern: string;
+  level: Level;
+}
+export interface Server {
+  id: number;
+  name: string;
+  host: string;
+  port: number;
+  username: string;
+  ssh_key_id: number | null;
+  password_enc: string | null;
+  jump_server_id: number | null;
+  tags: string;
+  host_fingerprint: string | null;
+  note: string;
+  updated_at: string;
+}
+export interface Project {
+  id: number;
+  name: string;
+  description: string;
+  repo: string;
+  branch: string;
+  github_account_id: number | null;
+  tags: string;
+}
+export interface Target {
+  id: number;
+  project_id: number;
+  server_id: number;
+  env: string;
+  workdir: string;
+  runtime: Runtime;
+  service: string;
+  log_path: string;
+  log_command: string;
+  deploy_command: string;
+  restart_command: string;
+  status_command: string;
+  git_update: number;
+}
+export interface Deployment {
+  id: number;
+  project_name: string;
+  env: string;
+  ref: string;
+  user_name: string;
+  status: 'running' | 'success' | 'failed' | 'interrupted';
+  started_at: string;
+  finished_at: string | null;
+  results: string;
+  output: string;
+}
+export interface TokenRow {
+  id: number;
+  user_id: number;
+  name: string;
+  kind: 'pat' | 'oauth_access' | 'oauth_refresh';
+  client_id: string | null;
+  expires_at: number | null;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
+  role TEXT NOT NULL CHECK (role IN ('admin','member')),
+  disabled INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS api_tokens (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL DEFAULT '', token_hash TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL, client_id TEXT, expires_at INTEGER,
+  created_at TEXT NOT NULL, last_used_at TEXT
+);
+CREATE TABLE IF NOT EXISTS grants (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  pattern TEXT NOT NULL, level TEXT NOT NULL CHECK (level IN ('read','deploy')),
+  PRIMARY KEY (user_id, pattern)
+);
+CREATE TABLE IF NOT EXISTS ssh_keys (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
+  private_key_enc TEXT NOT NULL, passphrase_enc TEXT, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS github_accounts (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
+  token_enc TEXT NOT NULL, api_base TEXT NOT NULL DEFAULT 'https://api.github.com',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS servers (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
+  host TEXT NOT NULL, port INTEGER NOT NULL DEFAULT 22, username TEXT NOT NULL DEFAULT 'root',
+  ssh_key_id INTEGER REFERENCES ssh_keys(id), password_enc TEXT,
+  jump_server_id INTEGER REFERENCES servers(id),
+  tags TEXT NOT NULL DEFAULT '[]', host_fingerprint TEXT,
+  note TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS projects (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
+  description TEXT NOT NULL DEFAULT '', repo TEXT NOT NULL DEFAULT '',
+  branch TEXT NOT NULL DEFAULT '', github_account_id INTEGER REFERENCES github_accounts(id),
+  tags TEXT NOT NULL DEFAULT '[]'
+);
+CREATE TABLE IF NOT EXISTS targets (
+  id INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  server_id INTEGER NOT NULL REFERENCES servers(id),
+  env TEXT NOT NULL DEFAULT 'prod', workdir TEXT NOT NULL DEFAULT '',
+  runtime TEXT NOT NULL, service TEXT NOT NULL DEFAULT '',
+  log_path TEXT NOT NULL DEFAULT '', log_command TEXT NOT NULL DEFAULT '',
+  deploy_command TEXT NOT NULL DEFAULT '', restart_command TEXT NOT NULL DEFAULT '',
+  status_command TEXT NOT NULL DEFAULT '', git_update INTEGER NOT NULL DEFAULT 1,
+  UNIQUE (project_id, server_id, env)
+);
+CREATE TABLE IF NOT EXISTS deployments (
+  id INTEGER PRIMARY KEY, project_name TEXT NOT NULL, env TEXT NOT NULL,
+  ref TEXT NOT NULL DEFAULT '', user_name TEXT NOT NULL, status TEXT NOT NULL,
+  started_at TEXT NOT NULL, finished_at TEXT,
+  results TEXT NOT NULL DEFAULT '[]', output TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY, ts TEXT NOT NULL, user_name TEXT NOT NULL, tool TEXT NOT NULL,
+  args TEXT NOT NULL, ok INTEGER NOT NULL, error TEXT, duration_ms INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS oauth_clients (client_id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_targets_server ON targets(server_id);
+CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit_log(ts);
+`;
+
+const now = () => new Date().toISOString();
+const like = (q: string) => `%${q.replace(/[\\%_]/g, (c) => '\\' + c)}%`;
+
+function globToRegExp(pattern: string): RegExp {
+  const body = pattern
+    .split('*')
+    .map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+    .join('.*');
+  return new RegExp(`^${body}$`);
+}
+
+type Row = Record<string, any>;
+
+export class Store {
+  readonly db: DatabaseSync;
+
+  constructor(
+    dataDir: string,
+    readonly vault: Vault,
+  ) {
+    if (dataDir !== ':memory:') fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+    this.db = new DatabaseSync(dataDir === ':memory:' ? ':memory:' : path.join(dataDir, 'ops.db'));
+    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+    this.db.exec(SCHEMA);
+    // 进程重启后，上次没跑完的部署不可能再继续
+    this.run(`UPDATE deployments SET status='interrupted', finished_at=? WHERE status='running'`, now());
+  }
+
+  private get<T = Row>(sql: string, ...params: any[]): T | undefined {
+    return this.db.prepare(sql).get(...params) as T | undefined;
+  }
+  private all<T = Row>(sql: string, ...params: any[]): T[] {
+    return this.db.prepare(sql).all(...params) as T[];
+  }
+  private run(sql: string, ...params: any[]) {
+    return this.db.prepare(sql).run(...params);
+  }
+
+  // ---------- 用户 / 令牌 / 授权 ----------
+
+  createUser(name: string, role: Role): User {
+    this.run('INSERT INTO users (name, role, created_at) VALUES (?,?,?)', name, role, now());
+    return this.userByName(name)!;
+  }
+  userByName(name: string) {
+    return this.get<User>('SELECT * FROM users WHERE name = ?', name);
+  }
+  userById(id: number) {
+    return this.get<User>('SELECT * FROM users WHERE id = ?', id);
+  }
+  listUsers() {
+    return this.all<User>('SELECT * FROM users ORDER BY name');
+  }
+  setUserDisabled(name: string, disabled: boolean) {
+    const r = this.run('UPDATE users SET disabled = ? WHERE name = ?', disabled ? 1 : 0, name);
+    if (disabled) this.run('DELETE FROM api_tokens WHERE kind != ? AND user_id = (SELECT id FROM users WHERE name = ?)', 'pat', name);
+    return r.changes > 0;
+  }
+
+  /** 生成令牌，库里只存哈希；明文只在这里返回一次。 */
+  issueToken(userId: number, kind: TokenRow['kind'], opts: { name?: string; clientId?: string; ttlSec?: number } = {}): string {
+    const token = newToken(kind === 'pat' ? 'ops' : kind === 'oauth_access' ? 'opsa' : 'opsr');
+    const expires = opts.ttlSec ? Math.floor(Date.now() / 1000) + opts.ttlSec : null;
+    this.run(
+      'INSERT INTO api_tokens (user_id, name, token_hash, kind, client_id, expires_at, created_at) VALUES (?,?,?,?,?,?,?)',
+      userId,
+      opts.name ?? '',
+      hashToken(token),
+      kind,
+      opts.clientId ?? null,
+      expires,
+      now(),
+    );
+    return token;
+  }
+
+  /** 校验令牌并返回所属用户；过期、禁用、类型不符都返回 undefined。 */
+  verifyToken(token: string, kinds: TokenRow['kind'][]): { user: User; row: TokenRow } | undefined {
+    const row = this.get<TokenRow>('SELECT * FROM api_tokens WHERE token_hash = ?', hashToken(token));
+    if (!row || !kinds.includes(row.kind)) return undefined;
+    if (row.expires_at !== null && row.expires_at < Date.now() / 1000) return undefined;
+    const user = this.userById(row.user_id);
+    if (!user || user.disabled) return undefined;
+    this.run('UPDATE api_tokens SET last_used_at = ? WHERE id = ?', now(), row.id);
+    return { user, row };
+  }
+  revokeTokenByValue(token: string) {
+    this.run('DELETE FROM api_tokens WHERE token_hash = ?', hashToken(token));
+  }
+  revokeTokenById(id: number) {
+    return this.run('DELETE FROM api_tokens WHERE id = ?', id).changes > 0;
+  }
+  listTokens(userId?: number) {
+    return userId === undefined
+      ? this.all<TokenRow>(`SELECT * FROM api_tokens WHERE kind = 'pat' ORDER BY id`)
+      : this.all<TokenRow>(`SELECT * FROM api_tokens WHERE kind = 'pat' AND user_id = ? ORDER BY id`, userId);
+  }
+  purgeExpiredTokens() {
+    this.run('DELETE FROM api_tokens WHERE expires_at IS NOT NULL AND expires_at < ?', Math.floor(Date.now() / 1000));
+  }
+
+  setGrant(userId: number, pattern: string, level: Level) {
+    this.run(
+      'INSERT INTO grants (user_id, pattern, level) VALUES (?,?,?) ON CONFLICT(user_id, pattern) DO UPDATE SET level = excluded.level',
+      userId,
+      pattern,
+      level,
+    );
+  }
+  removeGrant(userId: number, pattern: string) {
+    return this.run('DELETE FROM grants WHERE user_id = ? AND pattern = ?', userId, pattern).changes > 0;
+  }
+  grantsOf(userId: number) {
+    return this.all<Grant>('SELECT * FROM grants WHERE user_id = ? ORDER BY pattern', userId);
+  }
+
+  /** 返回一个函数：给定项目名，得到该用户对它的最高权限（没有则 null）。 */
+  accessChecker(user: User): (projectName: string) => Level | null {
+    if (user.role === 'admin') return () => 'deploy';
+    const rules = this.grantsOf(user.id).map((g) => ({ re: globToRegExp(g.pattern), level: g.level }));
+    return (name) => {
+      let best: Level | null = null;
+      for (const r of rules) {
+        if (!r.re.test(name)) continue;
+        if (r.level === 'deploy') return 'deploy';
+        best = 'read';
+      }
+      return best;
+    };
+  }
+
+  // ---------- 凭据 ----------
+
+  upsertSshKey(name: string, privateKey: string, passphrase?: string) {
+    this.run(
+      `INSERT INTO ssh_keys (name, private_key_enc, passphrase_enc, created_at) VALUES (?,?,?,?)
+       ON CONFLICT(name) DO UPDATE SET private_key_enc = excluded.private_key_enc, passphrase_enc = excluded.passphrase_enc`,
+      name,
+      this.vault.encrypt(privateKey),
+      passphrase ? this.vault.encrypt(passphrase) : null,
+      now(),
+    );
+  }
+  sshKeyIdByName(name: string) {
+    return this.get<{ id: number }>('SELECT id FROM ssh_keys WHERE name = ?', name)?.id;
+  }
+  sshKeyMaterial(id: number): { privateKey: string; passphrase?: string } | undefined {
+    const r = this.get<Row>('SELECT * FROM ssh_keys WHERE id = ?', id);
+    if (!r) return undefined;
+    return {
+      privateKey: this.vault.decrypt(r.private_key_enc),
+      passphrase: r.passphrase_enc ? this.vault.decrypt(r.passphrase_enc) : undefined,
+    };
+  }
+  listSshKeys() {
+    return this.all<{ id: number; name: string; created_at: string; servers: number }>(
+      'SELECT k.id, k.name, k.created_at, (SELECT COUNT(*) FROM servers s WHERE s.ssh_key_id = k.id) AS servers FROM ssh_keys k ORDER BY k.name',
+    );
+  }
+
+  upsertGithubAccount(name: string, token: string, apiBase?: string) {
+    this.run(
+      `INSERT INTO github_accounts (name, token_enc, api_base, created_at) VALUES (?,?,?,?)
+       ON CONFLICT(name) DO UPDATE SET token_enc = excluded.token_enc, api_base = excluded.api_base`,
+      name,
+      this.vault.encrypt(token),
+      (apiBase ?? 'https://api.github.com').replace(/\/+$/, ''),
+      now(),
+    );
+  }
+  githubAccountIdByName(name: string) {
+    return this.get<{ id: number }>('SELECT id FROM github_accounts WHERE name = ?', name)?.id;
+  }
+  githubCredential(id: number): { name: string; token: string; apiBase: string } | undefined {
+    const r = this.get<Row>('SELECT * FROM github_accounts WHERE id = ?', id);
+    return r ? { name: r.name, token: this.vault.decrypt(r.token_enc), apiBase: r.api_base } : undefined;
+  }
+  listGithubAccounts() {
+    return this.all<{ id: number; name: string; api_base: string; created_at: string; projects: number }>(
+      'SELECT a.id, a.name, a.api_base, a.created_at, (SELECT COUNT(*) FROM projects p WHERE p.github_account_id = a.id) AS projects FROM github_accounts a ORDER BY a.name',
+    );
+  }
+
+  // ---------- 服务器 ----------
+
+  upsertServer(input: {
+    name: string;
+    host?: string;
+    port?: number;
+    username?: string;
+    sshKey?: string;
+    password?: string;
+    jump?: string | null;
+    tags?: string[];
+    note?: string;
+    resetHostKey?: boolean;
+  }): Server {
+    const existing = this.serverByName(input.name);
+    let keyId = existing?.ssh_key_id ?? null;
+    if (input.sshKey !== undefined) {
+      keyId = this.sshKeyIdByName(input.sshKey) ?? null;
+      if (keyId === null) throw new Error(`SSH 密钥 "${input.sshKey}" 不存在，请先用 CLI 的 ssh-key add 添加`);
+    }
+    let jumpId = existing?.jump_server_id ?? null;
+    if (input.jump !== undefined) {
+      if (input.jump === null || input.jump === '') jumpId = null;
+      else {
+        const j = this.serverByName(input.jump);
+        if (!j) throw new Error(`跳板机 "${input.jump}" 不存在`);
+        if (j.name === input.name) throw new Error('跳板机不能是自己');
+        jumpId = j.id;
+      }
+    }
+    const host = input.host ?? existing?.host;
+    if (!host) throw new Error('新建服务器必须提供 host');
+    const hostChanged = !!existing && (host !== existing.host || (input.port ?? existing.port) !== existing.port);
+    const row = {
+      host,
+      port: input.port ?? existing?.port ?? 22,
+      username: input.username ?? existing?.username ?? 'root',
+      ssh_key_id: keyId,
+      password_enc: input.password !== undefined ? (input.password ? this.vault.encrypt(input.password) : null) : (existing?.password_enc ?? null),
+      jump_server_id: jumpId,
+      tags: JSON.stringify(input.tags ?? JSON.parse(existing?.tags ?? '[]')),
+      host_fingerprint: input.resetHostKey || hostChanged ? null : (existing?.host_fingerprint ?? null),
+      note: input.note ?? existing?.note ?? '',
+    };
+    if (existing) {
+      this.run(
+        'UPDATE servers SET host=?, port=?, username=?, ssh_key_id=?, password_enc=?, jump_server_id=?, tags=?, host_fingerprint=?, note=?, updated_at=? WHERE id=?',
+        row.host, row.port, row.username, row.ssh_key_id, row.password_enc, row.jump_server_id, row.tags, row.host_fingerprint, row.note, now(), existing.id,
+      );
+    } else {
+      this.run(
+        'INSERT INTO servers (name, host, port, username, ssh_key_id, password_enc, jump_server_id, tags, host_fingerprint, note, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+        input.name, row.host, row.port, row.username, row.ssh_key_id, row.password_enc, row.jump_server_id, row.tags, row.host_fingerprint, row.note, now(),
+      );
+    }
+    return this.serverByName(input.name)!;
+  }
+  serverByName(name: string) {
+    return this.get<Server>('SELECT * FROM servers WHERE name = ?', name);
+  }
+  serverById(id: number) {
+    return this.get<Server>('SELECT * FROM servers WHERE id = ?', id);
+  }
+  setServerFingerprint(id: number, fp: string) {
+    this.run('UPDATE servers SET host_fingerprint = ? WHERE id = ?', fp, id);
+  }
+  searchServers(q?: string, tag?: string): Server[] {
+    const where: string[] = [];
+    const params: any[] = [];
+    if (q) {
+      where.push(`(name LIKE ? ESCAPE '\\' OR host LIKE ? ESCAPE '\\' OR note LIKE ? ESCAPE '\\')`);
+      params.push(like(q), like(q), like(q));
+    }
+    if (tag) {
+      where.push(`tags LIKE ? ESCAPE '\\'`);
+      params.push(like(JSON.stringify(tag)));
+    }
+    return this.all<Server>(`SELECT * FROM servers ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY name`, ...params);
+  }
+  deleteServer(name: string) {
+    const s = this.serverByName(name);
+    if (!s) return false;
+    const used = this.get<{ n: number }>('SELECT COUNT(*) AS n FROM targets WHERE server_id = ?', s.id)!.n;
+    if (used > 0) throw new Error(`服务器 "${name}" 还有 ${used} 个部署目标在用，先删除这些目标`);
+    this.run('UPDATE servers SET jump_server_id = NULL WHERE jump_server_id = ?', s.id);
+    this.run('DELETE FROM servers WHERE id = ?', s.id);
+    return true;
+  }
+
+  // ---------- 项目 / 部署目标 ----------
+
+  upsertProject(input: { name: string; description?: string; repo?: string; branch?: string; githubAccount?: string | null; tags?: string[] }): Project {
+    const existing = this.projectByName(input.name);
+    let accountId = existing?.github_account_id ?? null;
+    if (input.githubAccount !== undefined) {
+      if (input.githubAccount === null || input.githubAccount === '') accountId = null;
+      else {
+        accountId = this.githubAccountIdByName(input.githubAccount) ?? null;
+        if (accountId === null) throw new Error(`GitHub 账号 "${input.githubAccount}" 不存在，请先用 CLI 的 github add 添加`);
+      }
+    }
+    const repo = (input.repo ?? existing?.repo ?? '').replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, '');
+    const vals = [
+      input.description ?? existing?.description ?? '',
+      repo,
+      input.branch ?? existing?.branch ?? '',
+      accountId,
+      JSON.stringify(input.tags ?? JSON.parse(existing?.tags ?? '[]')),
+    ];
+    if (existing) this.run('UPDATE projects SET description=?, repo=?, branch=?, github_account_id=?, tags=? WHERE id=?', ...vals, existing.id);
+    else this.run('INSERT INTO projects (description, repo, branch, github_account_id, tags, name) VALUES (?,?,?,?,?,?)', ...vals, input.name);
+    return this.projectByName(input.name)!;
+  }
+  projectByName(name: string) {
+    return this.get<Project>('SELECT * FROM projects WHERE name = ?', name);
+  }
+  searchProjects(q?: string, tag?: string): Project[] {
+    const where: string[] = [];
+    const params: any[] = [];
+    if (q) {
+      where.push(`(name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' OR repo LIKE ? ESCAPE '\\')`);
+      params.push(like(q), like(q), like(q));
+    }
+    if (tag) {
+      where.push(`tags LIKE ? ESCAPE '\\'`);
+      params.push(like(JSON.stringify(tag)));
+    }
+    return this.all<Project>(`SELECT * FROM projects ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY name`, ...params);
+  }
+  deleteProject(name: string) {
+    return this.run('DELETE FROM projects WHERE name = ?', name).changes > 0;
+  }
+
+  upsertTarget(input: {
+    project: string;
+    server: string;
+    env?: string;
+    workdir?: string;
+    runtime?: Runtime;
+    service?: string;
+    log_path?: string;
+    log_command?: string;
+    deploy_command?: string;
+    restart_command?: string;
+    status_command?: string;
+    git_update?: boolean;
+  }): Target {
+    const project = this.projectByName(input.project);
+    if (!project) throw new Error(`项目 "${input.project}" 不存在`);
+    const server = this.serverByName(input.server);
+    if (!server) throw new Error(`服务器 "${input.server}" 不存在`);
+    const env = input.env ?? 'prod';
+    const existing = this.get<Target>('SELECT * FROM targets WHERE project_id = ? AND server_id = ? AND env = ?', project.id, server.id, env);
+    const runtime = input.runtime ?? existing?.runtime;
+    if (!runtime) throw new Error(`新建部署目标必须提供 runtime（${RUNTIMES.join(' / ')}）`);
+    if (!RUNTIMES.includes(runtime)) throw new Error(`runtime 必须是 ${RUNTIMES.join(' / ')} 之一`);
+    const vals = [
+      input.workdir ?? existing?.workdir ?? '',
+      runtime,
+      input.service ?? existing?.service ?? '',
+      input.log_path ?? existing?.log_path ?? '',
+      input.log_command ?? existing?.log_command ?? '',
+      input.deploy_command ?? existing?.deploy_command ?? '',
+      input.restart_command ?? existing?.restart_command ?? '',
+      input.status_command ?? existing?.status_command ?? '',
+      input.git_update === undefined ? (existing?.git_update ?? 1) : input.git_update ? 1 : 0,
+    ];
+    if (existing) {
+      this.run(
+        'UPDATE targets SET workdir=?, runtime=?, service=?, log_path=?, log_command=?, deploy_command=?, restart_command=?, status_command=?, git_update=? WHERE id=?',
+        ...vals, existing.id,
+      );
+    } else {
+      this.run(
+        'INSERT INTO targets (workdir, runtime, service, log_path, log_command, deploy_command, restart_command, status_command, git_update, project_id, server_id, env) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+        ...vals, project.id, server.id, env,
+      );
+    }
+    return this.get<Target>('SELECT * FROM targets WHERE project_id = ? AND server_id = ? AND env = ?', project.id, server.id, env)!;
+  }
+  targetsOfProject(projectId: number) {
+    return this.all<Target & { server_name: string }>(
+      'SELECT t.*, s.name AS server_name FROM targets t JOIN servers s ON s.id = t.server_id WHERE t.project_id = ? ORDER BY t.env, s.name',
+      projectId,
+    );
+  }
+  targetsOnServer(serverId: number) {
+    return this.all<Target & { project_name: string }>(
+      'SELECT t.*, p.name AS project_name FROM targets t JOIN projects p ON p.id = t.project_id WHERE t.server_id = ? ORDER BY p.name',
+      serverId,
+    );
+  }
+  /** 一次取出所有 (项目名, 服务器 id)，用于按权限过滤服务器列表。 */
+  projectServerPairs() {
+    return this.all<{ project_name: string; server_id: number; env: string }>(
+      'SELECT p.name AS project_name, t.server_id, t.env FROM targets t JOIN projects p ON p.id = t.project_id',
+    );
+  }
+  deleteTarget(project: string, server: string, env: string) {
+    return (
+      this.run(
+        'DELETE FROM targets WHERE env = ? AND project_id = (SELECT id FROM projects WHERE name = ?) AND server_id = (SELECT id FROM servers WHERE name = ?)',
+        env, project, server,
+      ).changes > 0
+    );
+  }
+
+  // ---------- 部署记录 ----------
+
+  createDeployment(projectName: string, env: string, ref: string, userName: string): number {
+    const r = this.run(
+      `INSERT INTO deployments (project_name, env, ref, user_name, status, started_at) VALUES (?,?,?,?, 'running', ?)`,
+      projectName, env, ref, userName, now(),
+    );
+    return Number(r.lastInsertRowid);
+  }
+  saveDeployment(id: number, patch: { status?: Deployment['status']; results: unknown; output: string; finished?: boolean }) {
+    this.run(
+      'UPDATE deployments SET status = COALESCE(?, status), results = ?, output = ?, finished_at = COALESCE(?, finished_at) WHERE id = ?',
+      patch.status ?? null, JSON.stringify(patch.results), patch.output, patch.finished ? now() : null, id,
+    );
+  }
+  deploymentById(id: number) {
+    return this.get<Deployment>('SELECT * FROM deployments WHERE id = ?', id);
+  }
+  runningDeployment(projectName: string, env: string) {
+    return this.get<Deployment>(`SELECT * FROM deployments WHERE project_name = ? AND env = ? AND status = 'running'`, projectName, env);
+  }
+  listDeployments(projectName: string | undefined, limit: number) {
+    const cols = 'id, project_name, env, ref, user_name, status, started_at, finished_at, results';
+    return projectName
+      ? this.all<Omit<Deployment, 'output'>>(`SELECT ${cols} FROM deployments WHERE project_name = ? ORDER BY id DESC LIMIT ?`, projectName, limit)
+      : this.all<Omit<Deployment, 'output'>>(`SELECT ${cols} FROM deployments ORDER BY id DESC LIMIT ?`, limit);
+  }
+
+  // ---------- 审计 ----------
+
+  audit(userName: string, tool: string, args: unknown, ok: boolean, error: string | null, durationMs: number) {
+    this.run(
+      'INSERT INTO audit_log (ts, user_name, tool, args, ok, error, duration_ms) VALUES (?,?,?,?,?,?,?)',
+      now(), userName, tool, JSON.stringify(args ?? {}).slice(0, 4000), ok ? 1 : 0, error ? error.slice(0, 2000) : null, Math.round(durationMs),
+    );
+  }
+  listAudit(opts: { user?: string; tool?: string; limit: number }) {
+    const where: string[] = [];
+    const params: any[] = [];
+    if (opts.user) (where.push('user_name = ?'), params.push(opts.user));
+    if (opts.tool) (where.push('tool = ?'), params.push(opts.tool));
+    return this.all(`SELECT * FROM audit_log ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC LIMIT ?`, ...params, opts.limit);
+  }
+
+  // ---------- OAuth 客户端 ----------
+
+  getOAuthClient(clientId: string): any | undefined {
+    const r = this.get<{ data: string }>('SELECT data FROM oauth_clients WHERE client_id = ?', clientId);
+    return r ? JSON.parse(r.data) : undefined;
+  }
+  saveOAuthClient(clientId: string, data: unknown) {
+    this.run('INSERT OR REPLACE INTO oauth_clients (client_id, data, created_at) VALUES (?,?,?)', clientId, JSON.stringify(data), now());
+  }
+
+  counts() {
+    const n = (t: string) => this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`)!.n;
+    return { projects: n('projects'), servers: n('servers'), targets: n('targets'), github_accounts: n('github_accounts'), ssh_keys: n('ssh_keys'), users: n('users') };
+  }
+}

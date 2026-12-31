@@ -1,0 +1,157 @@
+# ops-relay-mcp —— 运维中转 MCP 服务器
+
+**官网：<https://bennywanai.github.io/ops-relay-mcp/>**
+
+把它部署到一台服务器上，任何支持 MCP 的 AI 客户端（Claude、Codex、Gemini、Grok…）连上之后，就能用一句话在几百个项目、几百台服务器之间查看线上日志、查状态、部署、回滚、重启。
+
+```
+ Claude / Codex / Gemini / …            ops-relay-mcp（这个项目）                你的服务器们
+┌──────────────────────────┐  HTTPS  ┌─────────────────────────────┐  SSH   ┌──────────────┐
+│  "shop-api 线上报什么错？" │ ──────▶ │ 鉴权 → 权限 → 审计            │ ─────▶ │ web-1 … web-N │
+│  "把 pay-bot 部署到最新"   │  /mcp   │ 清单：项目/服务器/GitHub 账号  │        └──────────────┘
+└──────────────────────────┘         │ 加密保存 SSH 密钥、GitHub 令牌 │ ─────▶ GitHub API
+                                     └─────────────────────────────┘
+```
+
+- **目标服务器零安装**：中转站用 SSH 连过去执行命令，支持跳板机。
+- **凭据不经过 AI**：SSH 私钥和 GitHub 令牌只能在中转站本机用 CLI 录入，AES‑256‑GCM 加密后存库；对话里只出现它们的名字。
+- **多人多权限**：每人一个令牌；成员按项目通配符授权 `read`（看日志/状态）或 `deploy`（还能部署/重启）；所有调用写审计日志。
+- **两种接入方式**：能带请求头的客户端直接用 Bearer 令牌；只支持 OAuth 的客户端（claude.ai 网页/手机等）走内置的 OAuth 2.1 登录页。
+
+## 工具一览
+
+| 工具 | 作用 |
+| --- | --- |
+| `list_projects` / `get_project` / `list_servers` | 按关键字、标签搜索清单 |
+| `get_logs` | 取日志，自动适配 compose / docker / pm2 / journald / 日志文件；支持服务器端 `grep`、`since` |
+| `project_status` / `server_health` | 进程/容器状态、当前部署的提交；主机负载、内存、磁盘 |
+| `github_commits` / `github_workflow_runs` | 用项目关联的 GitHub 账号查提交和 CI |
+| `deploy` | 先返回执行计划，`confirm=true` 才执行；后台运行、多台滚动、失败即停；填旧提交即回滚 |
+| `get_deployment` / `list_deployments` | 部署进度、输出、历史（含前后提交） |
+| `restart` | 重启服务，同样需要 `confirm=true` |
+| `run_command` | 管理员在任意服务器执行任意命令；默认关闭，`ALLOW_RUN_COMMAND=true` 才出现 |
+| `admin_*` | 管理员维护服务器/项目/部署目标、授权、查看审计日志 |
+
+## 部署
+
+需要一台有公网域名的机器（网页端客户端要求 HTTPS）。
+
+```bash
+cp .env.example .env
+```
+
+编辑 `.env`：填 `DOMAIN`、`PUBLIC_URL`，并生成主密钥填到 `MASTER_KEY`：
+
+```bash
+docker compose run --rm app opsmcp gen-key
+```
+
+```bash
+docker compose up -d --build
+```
+
+创建管理员，拿到令牌（只显示一次）：
+
+```bash
+docker compose exec app opsmcp init
+```
+
+不用 Docker 也可以：`npm ci && npm run build`，然后 `MASTER_KEY=… PUBLIC_URL=… node dist/server.js`，前面自己放一个带 HTTPS 的反向代理。需要 Node 22.13 以上。
+
+## 录入清单
+
+把私钥文件和清单放到 `./secrets/`（已只读挂载到容器的 `/secrets`），照着 [inventory.example.yaml](inventory.example.yaml) 写一份，然后：
+
+```bash
+docker compose exec app opsmcp import /secrets/inventory.yaml
+```
+
+清单按名字新增或更新，可以反复执行。GitHub 令牌通过 `.env` 里的环境变量传入（清单里只写变量名）。导入完成后私钥文件可以从 `./secrets/` 删掉。
+
+也可以单条录入：
+
+```bash
+docker compose exec app opsmcp ssh-key add main --file /secrets/id_ed25519
+```
+
+```bash
+docker compose exec app opsmcp github add personal --token-env GH_TOKEN_PERSONAL
+```
+
+服务器、项目、部署目标这些不含机密的信息，管理员也可以直接在对话里让 AI 用 `admin_upsert_*` 工具维护。
+
+### 部署目标怎么配
+
+| runtime | `service` 含义 | 默认日志 | 默认部署（git 更新之后） | 默认重启 |
+| --- | --- | --- | --- | --- |
+| `compose` | 服务名（可省略） | `docker compose logs` | `docker compose up -d --build` | `docker compose restart` |
+| `docker` | 容器名 | `docker logs` | 必须配 `deploy_command` | `docker restart` |
+| `pm2` | 进程名 | `pm2 logs` | `pm2 reload` | `pm2 restart` |
+| `systemd` | 单元名 | `journalctl -u` | `sudo -n systemctl restart` | 同左 |
+| `file` | — | `tail` `log_path` | 必须配 `deploy_command` | 必须配 `restart_command` |
+| `custom` | — | 必须配 `log_command` | 必须配 `deploy_command` | 必须配 `restart_command` |
+
+任何一项都可以用 `log_command` / `deploy_command` / `restart_command` / `status_command` 覆盖。
+
+部署流程：进入 `workdir` → 如果是 git 仓库就 `fetch`，切到目标分支并 **只允许快进**（服务器上有分叉的本地提交会直接失败，不会被覆盖）；目标是标签或提交哈希时 detach 到该版本 → 执行 `deploy_command` 或上表默认命令。项目关联了 GitHub 账号时，令牌只在这次 SSH 会话的环境变量里提供给 git（仅对 `https://github.com` 远端生效），不落盘。`deploy_command` 里可以用 `$DEPLOY_PROJECT`、`$DEPLOY_ENV`、`$DEPLOY_REF`。
+
+## 团队成员
+
+```bash
+docker compose exec app opsmcp user add alice
+```
+
+```bash
+docker compose exec app opsmcp grant alice 'shop-*' deploy
+```
+
+```bash
+docker compose exec app opsmcp grant alice '*' read
+```
+
+成员默认什么都看不到；只能看到被授权项目以及这些项目所在的服务器。`opsmcp user disable alice` 会让他的全部令牌（包括 OAuth 登录产生的）立即失效。完整命令见 `opsmcp --help`。
+
+## 连接客户端
+
+MCP 地址是 `https://你的域名/mcp`（Streamable HTTP）。
+
+**Claude Code**
+
+```bash
+claude mcp add --transport http ops https://ops.example.com/mcp --header "Authorization: Bearer ops_你的令牌"
+```
+
+**claude.ai 网页 / 手机 / 桌面版**：设置 → Connectors → 添加自定义连接器，填 MCP 地址。浏览器会跳到中转站的授权页，粘贴你的个人令牌即可。令牌只用于这次登录，客户端拿到的是 1 小时有效、可自动续期的 OAuth 令牌。
+
+**其它客户端（Codex、Gemini CLI、Grok 等）**：凡是支持远程 MCP（Streamable HTTP）的都能接。支持自定义请求头的，加 `Authorization: Bearer ops_…`；只支持 OAuth 的，填地址后会自动发现并走上面的授权页（支持动态客户端注册和 PKCE）。具体配置文件写法以各客户端文档为准。
+
+## 安全须知
+
+- 这台机器握有全部服务器的 SSH 权限，请当作最高敏感等级对待：限制登录人员、及时打补丁、备份 `ops-data` 卷和 `MASTER_KEY`（两者要分开存放）。
+- 建议给中转站单独生成一把 SSH 密钥，在目标服务器上用专门的部署用户，只给必要的 sudo（如 `systemctl restart 某服务`），不要直接用 root。
+- GitHub 令牌建议用 fine‑grained PAT，只授予需要的仓库的 Contents 只读和 Actions 只读。
+- 首次连接某台服务器时会记录它的主机指纹，之后指纹变化会拒绝连接；服务器重装后由管理员用 `admin_upsert_server` 的 `reset_host_key` 重置。
+- `deploy` 和 `restart` 需要显式 `confirm=true`，但最终是否执行取决于 AI 客户端和使用者；给成员授权 `deploy` 前请想清楚。
+- `run_command` 等于把所有服务器的 shell 交给管理员的 AI 会话，默认关闭。
+
+## 开发
+
+```bash
+npm test
+```
+
+测试会在本机起一个假的 SSH 服务器和 HTTP 服务，走真实的 MCP 客户端把取日志、权限、部署/回滚、OAuth 全流程跑一遍。
+
+```
+src/
+  app.ts          HTTP 入口：OAuth 路由、Bearer 校验、/mcp
+  tools.ts        全部 MCP 工具与权限检查
+  runtime.ts      各种 runtime 的日志/状态/部署命令生成（含 shell 转义）
+  ssh.ts          SSH 连接池、跳板机、主机指纹校验
+  deployments.ts  后台部署任务
+  github.ts       GitHub API
+  oauth.ts        内置 OAuth 2.1 授权服务器
+  store.ts        SQLite 存储（清单、用户、令牌、审计）
+  crypto.ts       凭据加密、令牌哈希
+  cli.ts          opsmcp 管理命令
+```

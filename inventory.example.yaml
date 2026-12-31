@@ -1,0 +1,99 @@
+# 批量导入清单： opsmcp import /secrets/inventory.yaml
+# 按 name 新增或更新，可以反复执行。凭据只写「文件路径」或「环境变量名」，不要把密钥内容写进来。
+
+ssh_keys:
+  - name: main
+    file: /secrets/id_ed25519          # 私钥文件路径
+    # passphrase_env: MAIN_KEY_PASSPHRASE
+  - name: tencent
+    file: /secrets/tencent_rsa
+
+github_accounts:
+  - name: personal
+    token_env: GH_TOKEN_PERSONAL       # 环境变量名；令牌建议用 fine-grained PAT，只给 Contents 读、Actions 读
+  - name: company
+    token_env: GH_TOKEN_COMPANY
+
+servers:
+  - name: bastion-hk
+    host: 203.0.113.10
+    user: ops
+    ssh_key: main
+    tags: [hk, bastion]
+  - name: shop-web-1
+    host: 10.0.1.11
+    port: 22
+    user: deploy
+    ssh_key: main
+    jump: bastion-hk                   # 内网机器经跳板机连接
+    tags: [prod, hk]
+    note: 商城主站
+  - name: shop-web-2
+    host: 10.0.1.12
+    user: deploy
+    ssh_key: main
+    jump: bastion-hk
+    tags: [prod, hk]
+  - name: pay-1
+    host: 198.51.100.7
+    user: root
+    ssh_key: tencent
+    tags: [prod]
+
+projects:
+  # docker compose 项目，两台机器滚动部署
+  - name: shop-api
+    description: 商城后端 API
+    repo: my-company/shop-api
+    branch: main
+    github_account: company
+    tags: [shop]
+    targets:
+      - server: shop-web-1
+        env: prod
+        workdir: /srv/shop-api
+        runtime: compose
+        service: api                   # 可省略 = compose 里的全部服务
+      - server: shop-web-2
+        env: prod
+        workdir: /srv/shop-api
+        runtime: compose
+        service: api
+
+  # pm2 项目，需要构建，所以自定义 deploy_command（在 git 更新之后执行）
+  - name: pay-bot
+    repo: someone/pay-bot
+    branch: master
+    github_account: personal
+    targets:
+      - server: pay-1
+        env: prod
+        workdir: /root/pay-bot
+        runtime: pm2
+        service: pay-bot
+        deploy_command: npm ci && npm run build && pm2 reload pay-bot --update-env
+
+  # systemd 服务（部署用户需要免密 sudo systemctl restart）
+  - name: ws-gateway
+    repo: my-company/ws-gateway
+    branch: main
+    github_account: company
+    targets:
+      - server: pay-1
+        env: prod
+        workdir: /opt/ws-gateway
+        runtime: systemd
+        service: ws-gateway
+        deploy_command: go build -o bin/gateway ./cmd/gateway && sudo -n systemctl restart ws-gateway
+
+  # 只有日志文件 + 现成的部署脚本
+  - name: legacy-php
+    targets:
+      - server: pay-1
+        env: prod
+        workdir: /var/www/legacy
+        runtime: file
+        log_path: /var/log/nginx/legacy.error.log
+        deploy_command: ./deploy.sh
+        restart_command: sudo -n systemctl reload php8.2-fpm
+        status_command: systemctl is-active php8.2-fpm nginx

@@ -1,0 +1,35 @@
+{
+  "name": "ops-relay-mcp",
+  "version": "0.1.0",
+  "description": "中转 MCP 服务器：通过一个 MCP 端点管理大量项目、服务器和 GitHub 账号（查看日志、部署、重启）",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "bin": {
+    "opsmcp": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "dev": "node --import tsx --watch src/server.ts",
+    "cli": "node --import tsx src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "express": "^5.3.0",
+    "ssh2": "^2.0.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/ssh2": "^1.15.6",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2"
+  }
+}

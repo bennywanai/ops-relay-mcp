@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ops-relay-mcp —— 运维中转 MCP 服务器</title>
+<meta name="description" content="部署一个 MCP 服务器，让 Claude、Codex、Gemini 等 AI 客户端在几百个项目和服务器之间查看线上日志、部署、回滚、重启。">
+<style>
+  :root {
+    --bg: #fbfaf7; --surface: #ffffff; --ink: #1c1b18; --muted: #6b675e; --line: #e6e2d8;
+    --accent: #0f6b52; --accent-soft: #e3f1ec; --code-bg: #16181d; --code-ink: #e8e6df; --warn: #9a5b00; --warn-soft: #fbf1dc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121310; --surface: #1a1c18; --ink: #ecebe5; --muted: #a3a093; --line: #2d302a;
+      --accent: #5fd0a8; --accent-soft: #17332a; --code-bg: #0b0c0a; --code-ink: #e2e0d8; --warn: #f0c26a; --warn-soft: #33290f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.7 -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  code { background: var(--accent-soft); color: var(--accent); padding: 1px 6px; border-radius: 4px; font-size: .88em; }
+  pre { background: var(--code-bg); color: var(--code-ink); padding: 16px 18px; border-radius: 10px; overflow-x: auto; font-size: 13.5px; line-height: 1.6; margin: 12px 0; }
+  pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+  pre .c { color: #8a8f84; }
+
+  header.nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  header.nav .wrap { display: flex; align-items: center; gap: 24px; height: 56px; }
+  .brand { font-weight: 700; color: var(--ink); letter-spacing: -.01em; }
+  .brand span { color: var(--accent); }
+  nav { margin-left: auto; display: flex; gap: 20px; font-size: 14px; }
+  nav a { color: var(--muted); }
+  nav a.gh { color: var(--ink); font-weight: 600; }
+  @media (max-width: 720px) { nav a:not(.gh) { display: none; } }
+
+  .hero { padding-top: 72px; padding-bottom: 40px; }
+  .eyebrow { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  h1 { font-size: clamp(32px, 5.2vw, 52px); line-height: 1.18; letter-spacing: -.02em; margin: 14px 0 18px; max-width: 16em; }
+  .lead { font-size: 18px; color: var(--muted); max-width: 40em; margin: 0 0 28px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-block; padding: 11px 20px; border-radius: 8px; font-weight: 600; font-size: 15px; border: 1px solid var(--line); color: var(--ink); background: var(--surface); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .btn:hover { text-decoration: none; filter: brightness(1.06); }
+
+  .chat { margin-top: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .chat { grid-template-columns: 1fr; } }
+  .bubble { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .bubble .who { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .bubble p { margin: 0; }
+  .bubble .call { margin-top: 10px; font-size: 13px; color: var(--muted); }
+
+  section { padding: 56px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 28px; letter-spacing: -.01em; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 28px; max-width: 44em; }
+  h3 { font-size: 17px; margin: 0 0 6px; }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+
+  .flow { display: grid; grid-template-columns: 1fr auto 1.2fr auto 1fr; gap: 12px; align-items: stretch; }
+  .flow .box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; font-size: 14.5px; }
+  .flow .box b { display: block; margin-bottom: 6px; }
+  .flow .box.mid { border-color: var(--accent); }
+  .flow .arrow { align-self: center; color: var(--muted); font-size: 13px; text-align: center; white-space: nowrap; }
+  @media (max-width: 860px) { .flow { grid-template-columns: 1fr; } .flow .arrow { transform: rotate(90deg); } }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; color: var(--muted); font-weight: 600; background: color-mix(in srgb, var(--line) 35%, transparent); }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+
+  ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 0 0 26px 52px; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; display: grid; place-items: center; }
+  ol.steps p { margin: 4px 0; color: var(--muted); }
+
+  .note { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 14px 18px; font-size: 14.5px; margin-top: 20px; }
+  ul.plain { padding-left: 20px; margin: 0; }
+  ul.plain li { margin: 8px 0; }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top">ops-relay<span>-mcp</span></a>
+    <nav>
+      <a href="#features">功能</a>
+      <a href="#tools">工具</a>
+      <a href="#start">部署</a>
+      <a href="#clients">连接客户端</a>
+      <a href="#security">安全</a>
+      <a class="gh" href="https://github.com/bennywanai/ops-relay-mcp">GitHub →</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <div class="eyebrow">运维中转 MCP 服务器</div>
+    <h1>一个入口，让 AI 管理你所有的项目和服务器</h1>
+    <p class="lead">把它部署到一台服务器上。Claude、Codex、Gemini 等任何支持 MCP 的客户端连上之后，就能用一句话在几百个项目、几百台服务器、多个 GitHub 账号之间查看线上日志、查状态、部署、回滚、重启。</p>
+    <div class="cta">
+      <a class="btn primary" href="#start">开始部署</a>
+      <a class="btn" href="https://github.com/bennywanai/ops-relay-mcp">查看源码</a>
+    </div>
+
+    <div class="chat">
+      <div class="bubble">
+        <div class="who">你</div>
+        <p>shop-api 线上最近半小时报了什么错？</p>
+        <div class="call">→ <code>get_logs</code> project=shop-api grep="ERROR|Exception" since=30m</div>
+      </div>
+      <div class="bubble">
+        <div class="who">你</div>
+        <p>把 pay-bot 部署到最新，有问题就回滚。</p>
+        <div class="call">→ <code>deploy</code> 预览计划 → 你确认 → 执行 → <code>get_deployment</code></div>
+      </div>
+    </div>
+  </div>
+
+  <section id="how">
+    <div class="wrap">
+      <h2>它是怎么工作的</h2>
+      <p class="sub">中转站保存项目、服务器和账号的清单。AI 只说「哪个项目、做什么」，中转站负责鉴权、查权限、通过 SSH 到对应服务器执行，并记下审计日志。</p>
+      <div class="flow">
+        <div class="box"><b>AI 客户端</b>Claude Code、claude.ai、Codex、Gemini CLI……通过 HTTPS 访问 <code>/mcp</code></div>
+        <div class="arrow">HTTPS →</div>
+        <div class="box mid"><b>ops-relay-mcp</b>鉴权 → 权限检查 → 审计<br>清单：项目 / 服务器 / GitHub 账号<br>加密保存 SSH 密钥和 GitHub 令牌</div>
+        <div class="arrow">SSH →</div>
+        <div class="box"><b>你的服务器</b>不用安装任何东西；内网机器可经跳板机连接</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>功能</h2>
+      <p class="sub">为「项目很多、服务器很多、部署方式很杂、多人一起用」的情况设计。</p>
+      <div class="grid">
+        <div class="card"><h3>看线上日志</h3><p>自动适配 docker compose、docker、pm2、journald 和日志文件。支持在服务器端先 grep 再返回，多台服务器的日志分段显示。</p></div>
+        <div class="card"><h3>部署与回滚</h3><p>先给出执行计划，确认后才执行。后台运行，多台服务器滚动部署，一台失败就停。回滚就是把版本指定为旧提交再部署一次。</p></div>
+        <div class="card"><h3>状态与健康检查</h3><p>查看进程或容器状态、服务器当前部署的提交，以及主机负载、内存、磁盘。</p></div>
+        <div class="card"><h3>多个 GitHub 账号</h3><p>每个项目关联自己的 GitHub 账号，用来查提交和 CI 结果，并在部署时为 git 提供临时凭据。</p></div>
+        <div class="card"><h3>团队权限</h3><p>每人一个令牌。成员按项目名通配符授权为只读或可部署，看不到没有授权的项目和服务器。</p></div>
+        <div class="card"><h3>审计日志</h3><p>谁在什么时候调用了什么工具、参数是什么、成功还是失败，全部记录。</p></div>
+        <div class="card"><h3>凭据不经过 AI</h3><p>SSH 私钥和 GitHub 令牌只能在中转站本机用命令行录入，加密后存库。对话里只出现它们的名字。</p></div>
+        <div class="card"><h3>目标服务器零安装</h3><p>通过 SSH 执行，支持跳板机。首次连接记录主机指纹，之后指纹变化会拒绝连接。</p></div>
+        <div class="card"><h3>两种接入方式</h3><p>能带请求头的客户端直接用 Bearer 令牌；只支持 OAuth 的客户端走内置的登录页。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tools">
+    <div class="wrap">
+      <h2>提供的 MCP 工具</h2>
+      <p class="sub">成员只能看到前面这些；<code>admin_*</code> 工具只对管理员可见。</p>
+      <div class="scroll">
+      <table>
+        <tr><th>工具</th><th>作用</th></tr>
+        <tr><td><code>list_projects</code> <code>get_project</code></td><td>按关键字或标签搜索项目，查看仓库、分支和每个部署目标的配置</td></tr>
+        <tr><td><code>list_servers</code></td><td>搜索服务器，查看每台服务器上部署了哪些项目</td></tr>
+        <tr><td><code>get_logs</code></td><td>取最新日志；支持 <code>lines</code>、<code>grep</code>、<code>since</code>，可只看某一台服务器</td></tr>
+        <tr><td><code>project_status</code></td><td>各服务器上的进程或容器状态，以及当前部署的 git 提交</td></tr>
+        <tr><td><code>server_health</code></td><td>一台服务器的负载、内存、磁盘、占用最高的进程和容器列表</td></tr>
+        <tr><td><code>github_commits</code> <code>github_workflow_runs</code></td><td>仓库最近的提交和 GitHub Actions 运行结果</td></tr>
+        <tr><td><code>deploy</code></td><td>更新代码并重新启动；不带 <code>confirm</code> 只返回计划</td></tr>
+        <tr><td><code>get_deployment</code> <code>list_deployments</code></td><td>部署进度、输出和历史，包含部署前后的提交</td></tr>
+        <tr><td><code>restart</code></td><td>只重启服务，不更新代码；同样需要 <code>confirm</code></td></tr>
+        <tr><td><code>run_command</code></td><td>管理员在指定服务器执行任意命令；默认关闭</td></tr>
+        <tr><td><code>admin_upsert_server</code> <code>admin_upsert_project</code> <code>admin_upsert_target</code> <code>admin_delete</code></td><td>在对话里维护清单（不含凭据）</td></tr>
+        <tr><td><code>admin_set_grant</code> <code>admin_list_users</code> <code>admin_list_credentials</code> <code>admin_audit_log</code></td><td>授权、查看用户、查看已录入凭据的名字、查审计日志</td></tr>
+      </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="start">
+    <div class="wrap">
+      <h2>部署</h2>
+      <p class="sub">需要一台带公网域名的机器和 Docker。网页端客户端要求 MCP 地址是 HTTPS，自带的 Caddy 会自动申请证书。</p>
+      <ol class="steps">
+        <li>
+          <h3>拿到代码，准备配置</h3>
+<pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
+cd ops-relay-mcp
+cp .env.example .env</code></pre>
+          <p>编辑 <code>.env</code>，填上 <code>DOMAIN</code> 和 <code>PUBLIC_URL</code>（先把域名解析到这台机器）。</p>
+        </li>
+        <li>
+          <h3>生成主密钥并启动</h3>
+<pre><code>docker compose run --rm app opsmcp gen-key   <span class="c"># 把输出填到 .env 的 MASTER_KEY</span>
+docker compose up -d --build</code></pre>
+          <p>主密钥用来加密库里的 SSH 密钥和 GitHub 令牌，请单独备份。</p>
+        </li>
+        <li>
+          <h3>创建管理员</h3>
+<pre><code>docker compose exec app opsmcp init</code></pre>
+          <p>会输出管理员令牌，只显示一次。</p>
+        </li>
+        <li>
+          <h3>导入服务器和项目</h3>
+          <p>把私钥文件和清单放进 <code>./secrets/</code>，参考仓库里的 <code>inventory.example.yaml</code> 写一份：</p>
+<pre><code>ssh_keys:
+  - name: main
+    file: /secrets/id_ed25519
+github_accounts:
+  - name: company
+    token_env: GH_TOKEN_COMPANY        <span class="c"># 只写环境变量名</span>
+servers:
+  - name: shop-web-1
+    host: 10.0.1.11
+    user: deploy
+    ssh_key: main
+    tags: [prod]
+projects:
+  - name: shop-api
+    repo: my-company/shop-api
+    branch: main
+    github_account: company
+    targets:
+      - server: shop-web-1
+        env: prod
+        workdir: /srv/shop-api
+        runtime: compose
+        service: api</code></pre>
+<pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre>
+          <p>清单按名字新增或更新，可以反复执行。导入后私钥文件可以从 <code>./secrets/</code> 删掉。</p>
+        </li>
+        <li>
+          <h3>给团队成员发令牌并授权</h3>
+<pre><code>docker compose exec app opsmcp user add alice
+docker compose exec app opsmcp grant alice 'shop-*' deploy   <span class="c"># 可部署 shop- 开头的项目</span>
+docker compose exec app opsmcp grant alice '*' read          <span class="c"># 其它项目只读</span></code></pre>
+          <p>成员默认什么都看不到。<code>opsmcp user disable alice</code> 会让他的全部令牌立即失效。</p>
+        </li>
+      </ol>
+
+      <h3 style="margin-top:20px">各种运行方式的默认行为</h3>
+      <p class="sub" style="margin-bottom:14px">每个项目在每台服务器上单独配置 <code>runtime</code>。任何一项都可以用 <code>log_command</code>、<code>deploy_command</code>、<code>restart_command</code>、<code>status_command</code> 覆盖。</p>
+      <div class="scroll">
+      <table>
+        <tr><th>runtime</th><th>service 的含义</th><th>默认日志</th><th>默认部署（git 更新之后）</th><th>默认重启</th></tr>
+        <tr><td><code>compose</code></td><td>服务名，可省略</td><td>docker compose logs</td><td>docker compose up -d --build</td><td>docker compose restart</td></tr>
+        <tr><td><code>docker</code></td><td>容器名</td><td>docker logs</td><td>需配置 deploy_command</td><td>docker restart</td></tr>
+        <tr><td><code>pm2</code></td><td>进程名</td><td>pm2 logs</td><td>pm2 reload</td><td>pm2 restart</td></tr>
+        <tr><td><code>systemd</code></td><td>单元名</td><td>journalctl -u</td><td>sudo systemctl restart</td><td>sudo systemctl restart</td></tr>
+        <tr><td><code>file</code></td><td>—</td><td>tail 日志文件</td><td>需配置 deploy_command</td><td>需配置 restart_command</td></tr>
+        <tr><td><code>custom</code></td><td>—</td><td>需配置 log_command</td><td>需配置 deploy_command</td><td>需配置 restart_command</td></tr>
+      </table>
+      </div>
+      <div class="note">部署时代码更新只允许快进：服务器上如果有分叉的本地提交，部署会直接失败，不会被覆盖。</div>
+    </div>
+  </section>
+
+  <section id="clients">
+    <div class="wrap">
+      <h2>连接客户端</h2>
+      <p class="sub">MCP 地址是 <code>https://你的域名/mcp</code>，传输方式是 Streamable HTTP。</p>
+      <div class="grid" style="grid-template-columns:1fr">
+        <div class="card">
+          <h3>Claude Code</h3>
+<pre><code>claude mcp add --transport http ops https://ops.example.com/mcp \
+  --header "Authorization: Bearer ops_你的令牌"</code></pre>
+        </div>
+        <div class="card">
+          <h3>claude.ai 网页、手机、桌面版</h3>
+          <p>设置 → Connectors → 添加自定义连接器，填入 MCP 地址。浏览器会跳到中转站的授权页，粘贴你的个人令牌即可。令牌只用于这次登录，客户端拿到的是 1 小时有效、可自动续期的 OAuth 令牌。</p>
+        </div>
+        <div class="card">
+          <h3>Codex、Gemini CLI、Grok 等其它客户端</h3>
+          <p>支持远程 MCP 的客户端都可以接入。能自定义请求头的，加上 <code>Authorization: Bearer ops_…</code>；只支持 OAuth 的，填地址后会自动发现并走同一个授权页（支持动态客户端注册和 PKCE）。配置文件的具体写法以各客户端文档为准。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="security">
+    <div class="wrap">
+      <h2>安全须知</h2>
+      <p class="sub">这台中转站握有全部服务器的 SSH 权限，请按最高敏感等级对待。</p>
+      <ul class="plain">
+        <li>限制能登录中转站的人，及时打补丁；数据卷和 <code>MASTER_KEY</code> 都要备份，并且分开存放。</li>
+        <li>给中转站单独生成一把 SSH 密钥，在目标服务器上用专门的部署用户，只给必要的 sudo 权限，不要直接用 root。</li>
+        <li>GitHub 令牌建议用 fine-grained PAT，只授予需要的仓库的 Contents 只读和 Actions 只读。</li>
+        <li><code>deploy</code> 和 <code>restart</code> 需要显式确认，但是否执行最终取决于 AI 客户端和使用者；给成员授予部署权限前请想清楚。</li>
+        <li><code>run_command</code> 等于把所有服务器的 shell 交给管理员的 AI 会话，默认关闭，设置 <code>ALLOW_RUN_COMMAND=true</code> 才会出现。</li>
+        <li>服务器重装导致主机指纹变化时，由管理员用 <code>admin_upsert_server</code> 的 <code>reset_host_key</code> 重置。</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    ops-relay-mcp · <a href="https://github.com/bennywanai/ops-relay-mcp">GitHub 仓库</a> · <a href="https://github.com/bennywanai/ops-relay-mcp#readme">完整文档</a>
+  </div>
+</footer>
+
+</body>
+</html>

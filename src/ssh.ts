@@ -1,0 +1,245 @@
+import { createHash } from 'node:crypto';
+import { StringDecoder } from 'node:string_decoder';
+import { Client, type ConnectConfig } from 'ssh2';
+import type { Server, Store } from './store.js';
+
+export interface ExecResult {
+  /** 远端退出码；连接中断等情况下为 null */
+  code: number | null;
+  /** stdout 与 stderr 按到达顺序合并 */
+  output: string;
+  truncated: boolean;
+  timedOut: boolean;
+  durationMs: number;
+}
+
+export interface ExecOptions {
+  timeoutSec?: number;
+  /** 只保留输出的最后这么多字符 */
+  maxChars?: number;
+  onData?: (chunk: string) => void;
+}
+
+interface Conn {
+  client: Client;
+  parent?: Conn;
+  broken: boolean;
+}
+
+/** 每条远端脚本前都会加上：补全 PATH，并加载 nvm（pm2/node 常装在 nvm 里，非交互 shell 默认找不到）。 */
+const PREAMBLE = `export PATH="$PATH:/usr/local/bin:/usr/local/sbin:$HOME/.local/bin:$HOME/bin"
+[ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1
+`;
+
+export class SshPool {
+  private idle = new Map<string, { conn: Conn; timer: NodeJS.Timeout; drop: () => void }[]>();
+
+  constructor(
+    private readonly store: Store,
+    private readonly idleMs = 60_000,
+  ) {}
+
+  /** 在服务器上执行一段 bash 脚本。脚本走 stdin 传输，不会出现在远端进程参数里。 */
+  async exec(server: Server, script: string, opts: ExecOptions = {}): Promise<ExecResult> {
+    const started = Date.now();
+    const timeoutSec = opts.timeoutSec ?? 60;
+    const maxChars = opts.maxChars ?? 200_000;
+    const key = `${server.id}:${server.updated_at}`;
+    const conn = this.takeIdle(key) ?? (await this.connect(server, 0));
+
+    return new Promise<ExecResult>((resolve, reject) => {
+      const command = `if command -v timeout >/dev/null 2>&1; then exec timeout -k 5 ${timeoutSec} bash -s; else exec bash -s; fi`;
+      let output = '';
+      let truncated = false;
+      let timedOut = false;
+      let settled = false;
+
+      const finish = (code: number | null, err?: Error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        conn.client.removeListener('error', onConnError);
+        if (conn.broken) this.close(conn);
+        else this.putIdle(key, conn);
+        if (err) return reject(err);
+        if (output.length > maxChars) {
+          output = output.slice(-maxChars);
+          truncated = true;
+        }
+        resolve({ code, output, truncated, timedOut: timedOut || code === 124, durationMs: Date.now() - started });
+      };
+      const onConnError = (e: Error) => {
+        conn.broken = true;
+        finish(null, new Error(`与 ${server.name} 的 SSH 连接中断: ${e.message}`));
+      };
+      const append = (s: string) => {
+        if (!s) return;
+        output += s;
+        if (output.length > maxChars * 2) {
+          output = output.slice(-maxChars);
+          truncated = true;
+        }
+        opts.onData?.(s);
+      };
+      // 兜底：远端没有 timeout 命令或卡死时，本地强制断开
+      const timer = setTimeout(() => {
+        timedOut = true;
+        conn.broken = true;
+        finish(null);
+      }, (timeoutSec + 15) * 1000);
+
+      conn.client.once('error', onConnError);
+      conn.client.exec(command, (err, stream) => {
+        if (err) {
+          conn.broken = true;
+          return finish(null, new Error(`在 ${server.name} 上启动命令失败: ${err.message}`));
+        }
+        const out = new StringDecoder('utf8');
+        const errd = new StringDecoder('utf8');
+        stream.on('data', (d: Buffer) => append(out.write(d)));
+        stream.stderr.on('data', (d: Buffer) => append(errd.write(d)));
+        stream.on('close', (code: number | null) => {
+          append(out.end() + errd.end());
+          if (code === null || code === undefined) conn.broken = true;
+          finish(code ?? null);
+        });
+        stream.end(PREAMBLE + script + '\n');
+      });
+    });
+  }
+
+  closeAll() {
+    for (const list of this.idle.values()) {
+      for (const { conn, timer } of list) {
+        clearTimeout(timer);
+        this.close(conn);
+      }
+    }
+    this.idle.clear();
+  }
+
+  private takeIdle(key: string): Conn | undefined {
+    const entry = this.idle.get(key)?.pop();
+    if (!entry) return undefined;
+    clearTimeout(entry.timer);
+    entry.conn.client.removeListener('error', entry.drop);
+    entry.conn.client.removeListener('close', entry.drop);
+    return entry.conn;
+  }
+
+  private putIdle(key: string, conn: Conn) {
+    const list = this.idle.get(key) ?? [];
+    this.idle.set(key, list);
+    const remove = () => {
+      const i = list.indexOf(entry);
+      if (i >= 0) list.splice(i, 1);
+      if (list.length === 0) this.idle.delete(key);
+    };
+    const entry = {
+      conn,
+      timer: setTimeout(() => {
+        remove();
+        this.close(conn);
+      }, this.idleMs),
+      // 空闲期间连接断了就直接丢弃
+      drop: () => {
+        conn.broken = true;
+        clearTimeout(entry.timer);
+        remove();
+      },
+    };
+    entry.timer.unref();
+    conn.client.once('error', entry.drop);
+    conn.client.once('close', entry.drop);
+    list.push(entry);
+  }
+
+  private close(conn: Conn) {
+    conn.client.on('error', () => {});
+    conn.client.end();
+    if (conn.parent) this.close(conn.parent);
+  }
+
+  private async connect(server: Server, depth: number): Promise<Conn> {
+    if (depth > 3) throw new Error('跳板机层级过深（最多 3 层）');
+    const cfg: ConnectConfig = {
+      host: server.host,
+      port: server.port,
+      username: server.username,
+      readyTimeout: 20_000,
+      keepaliveInterval: 20_000,
+    };
+    if (server.ssh_key_id !== null) {
+      const key = this.store.sshKeyMaterial(server.ssh_key_id);
+      if (key) {
+        cfg.privateKey = key.privateKey;
+        if (key.passphrase) cfg.passphrase = key.passphrase;
+      }
+    }
+    if (server.password_enc) cfg.password = this.store.vault.decrypt(server.password_enc);
+    if (!cfg.privateKey && !cfg.password) throw new Error(`服务器 ${server.name} 没有配置 SSH 密钥或密码`);
+
+    // 主机指纹：首次连接时记录（TOFU），之后必须一致，防止中间人
+    let fingerprintMismatch: string | undefined;
+    cfg.hostVerifier = (hostKey: Buffer) => {
+      const fp = 'SHA256:' + createHash('sha256').update(hostKey).digest('base64').replace(/=+$/, '');
+      const known = this.store.serverById(server.id)?.host_fingerprint;
+      if (!known) {
+        this.store.setServerFingerprint(server.id, fp);
+        return true;
+      }
+      if (known === fp) return true;
+      fingerprintMismatch = fp;
+      return false;
+    };
+
+    let parent: Conn | undefined;
+    if (server.jump_server_id !== null) {
+      const jump = this.store.serverById(server.jump_server_id);
+      if (!jump) throw new Error(`服务器 ${server.name} 的跳板机不存在`);
+      parent = await this.connect(jump, depth + 1);
+      cfg.sock = await new Promise((resolve, reject) => {
+        parent!.client.forwardOut('127.0.0.1', 0, server.host, server.port, (err, stream) => {
+          if (err) {
+            this.close(parent!);
+            reject(new Error(`经跳板机 ${jump.name} 连接 ${server.name} 失败: ${err.message}`));
+          } else resolve(stream);
+        });
+      });
+    }
+
+    const client = new Client();
+    return new Promise<Conn>((resolve, reject) => {
+      client.once('ready', () => {
+        client.removeAllListeners('error');
+        resolve({ client, parent, broken: false });
+      });
+      client.once('error', (e) => {
+        if (parent) this.close(parent);
+        reject(
+          new Error(
+            fingerprintMismatch
+              ? `服务器 ${server.name} 的主机指纹变了（现在是 ${fingerprintMismatch}）。如果是重装了系统，请管理员用 admin_upsert_server 的 reset_host_key 重置；否则可能存在中间人攻击。`
+              : `SSH 连接 ${server.name} (${server.username}@${server.host}:${server.port}) 失败: ${e.message}`,
+          ),
+        );
+      });
+      client.connect(cfg);
+    });
+  }
+}
+
+/** 并发上限的 map，批量操作多台服务器时用。 */
+export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) {
+        const i = next++;
+        results[i] = await fn(items[i]);
+      }
+    }),
+  );
+  return results;
+}
