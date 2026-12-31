@@ -154,7 +154,7 @@
     "label": "Clients",
     "path": "RANDOM_PATH",
     "token": "ops_YOUR_TOKEN",
-    "code": "Replace the domain and token with your own, then run:",
+    "code": "Replace the domain, random path and token with your own, then run:",
     "claude": [
       "Go to Settings → Connectors → Add custom connector and enter the MCP address.",
       "Your browser opens an authorization page. Paste your personal token there. This works on web, mobile and desktop."

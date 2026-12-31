@@ -188,8 +188,9 @@ projects:
       <div class="head"><h2>Подключите ИИ-клиент</h2><p>Адрес MCP: <code>https://ваш-домен/RANDOM_PATH/mcp</code></p></div>
       <div data-tabs="Клиенты">
         <div class="panel" data-tab="Claude Code">
-          <p class="muted">Подставьте свой домен и токен и выполните:</p>
-          <pre><code>claude mcp add --transport http ops https://blue.example.com/RANDOM_PATH/mcp \
+          <p class="muted">Подставьте свой домен, случайный путь и токен и выполните:</p>
+          <pre><code>claude mcp add --transport http ops \
+  https://blue.example.com/RANDOM_PATH/mcp \
   --header &quot;Authorization: Bearer ops_YOUR_TOKEN&quot;</code></pre>
         </div>
         <div class="panel" data-tab="claude.ai">

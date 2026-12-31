@@ -199,7 +199,7 @@ ${each(t.start.steps, ([h, p], i) => {
       <div data-tabs="${esc(t.clients.label)}">
         <div class="panel" data-tab="Claude Code">
           <p class="muted">${md(t.clients.code)}</p>
-          ${pre(`claude mcp add --transport http ops https://blue.example.com/${t.clients.path}/mcp \\\n  --header "Authorization: Bearer ${t.clients.token}"`)}
+          ${pre(`claude mcp add --transport http ops \\\n  https://blue.example.com/${t.clients.path}/mcp \\\n  --header "Authorization: Bearer ${t.clients.token}"`)}
         </div>
         <div class="panel" data-tab="claude.ai">
 ${each(t.clients.claude, (p) => `          <p>${md(p)}</p>`)}

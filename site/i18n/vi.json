@@ -154,7 +154,7 @@
     "label": "Ứng dụng",
     "path": "RANDOM_PATH",
     "token": "ops_YOUR_TOKEN",
-    "code": "Thay tên miền và token bằng của bạn, rồi chạy:",
+    "code": "Thay tên miền, đường dẫn ngẫu nhiên và token bằng của bạn, rồi chạy:",
     "claude": [
       "Mở Cài đặt → Connectors → Thêm trình kết nối tùy chỉnh và nhập địa chỉ MCP.",
       "Trình duyệt sẽ mở trang cấp quyền. Dán token cá nhân của bạn vào đó. Dùng được trên web, điện thoại và máy tính."

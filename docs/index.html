@@ -188,8 +188,9 @@ projects:
       <div class="head"><h2>连接你的 AI 客户端</h2><p>MCP 地址是 <code>https://你的域名/随机路径/mcp</code></p></div>
       <div data-tabs="客户端">
         <div class="panel" data-tab="Claude Code">
-          <p class="muted">把域名和令牌换成你自己的，然后运行：</p>
-          <pre><code>claude mcp add --transport http ops https://blue.example.com/随机路径/mcp \
+          <p class="muted">把域名、随机路径和令牌换成你自己的，然后运行：</p>
+          <pre><code>claude mcp add --transport http ops \
+  https://blue.example.com/随机路径/mcp \
   --header &quot;Authorization: Bearer ops_你的令牌&quot;</code></pre>
         </div>
         <div class="panel" data-tab="claude.ai">

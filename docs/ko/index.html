@@ -188,8 +188,9 @@ projects:
       <div class="head"><h2>AI 클라이언트 연결</h2><p>MCP 주소는 <code>https://내-도메인/RANDOM_PATH/mcp</code>입니다</p></div>
       <div data-tabs="클라이언트">
         <div class="panel" data-tab="Claude Code">
-          <p class="muted">도메인과 토큰을 자신의 것으로 바꿔 실행하세요:</p>
-          <pre><code>claude mcp add --transport http ops https://blue.example.com/RANDOM_PATH/mcp \
+          <p class="muted">도메인, 무작위 경로, 토큰을 자신의 것으로 바꿔 실행하세요:</p>
+          <pre><code>claude mcp add --transport http ops \
+  https://blue.example.com/RANDOM_PATH/mcp \
   --header &quot;Authorization: Bearer ops_YOUR_TOKEN&quot;</code></pre>
         </div>
         <div class="panel" data-tab="claude.ai">

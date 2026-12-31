@@ -154,7 +154,7 @@
     "label": "Clients",
     "path": "ZUFALLSPFAD",
     "token": "ops_IHR_TOKEN",
-    "code": "Ersetzen Sie Domain und Token durch Ihre eigenen und führen Sie aus:",
+    "code": "Ersetzen Sie Domain, Zufallspfad und Token durch Ihre eigenen und führen Sie aus:",
     "claude": [
       "Öffnen Sie Einstellungen → Connectors → Benutzerdefinierten Connector hinzufügen und geben Sie die MCP-Adresse ein.",
       "Im Browser öffnet sich eine Autorisierungsseite. Fügen Sie dort Ihr persönliches Token ein. Das gilt für Web, Mobilgeräte und Desktop."

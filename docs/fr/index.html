@@ -188,8 +188,9 @@ projects:
       <div class="head"><h2>Connectez votre client d'IA</h2><p>L'adresse MCP est <code>https://votre-domaine/CHEMIN_ALEATOIRE/mcp</code></p></div>
       <div data-tabs="Clients">
         <div class="panel" data-tab="Claude Code">
-          <p class="muted">Remplacez le domaine et le jeton par les vôtres, puis lancez :</p>
-          <pre><code>claude mcp add --transport http ops https://blue.example.com/CHEMIN_ALEATOIRE/mcp \
+          <p class="muted">Remplacez le domaine, le chemin aléatoire et le jeton par les vôtres, puis lancez :</p>
+          <pre><code>claude mcp add --transport http ops \
+  https://blue.example.com/CHEMIN_ALEATOIRE/mcp \
   --header &quot;Authorization: Bearer ops_VOTRE_JETON&quot;</code></pre>
         </div>
         <div class="panel" data-tab="claude.ai">

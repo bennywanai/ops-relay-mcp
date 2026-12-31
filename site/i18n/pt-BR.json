@@ -154,7 +154,7 @@
     "label": "Clientes",
     "path": "CAMINHO_ALEATORIO",
     "token": "ops_SEU_TOKEN",
-    "code": "Troque o domínio e o token pelos seus e execute:",
+    "code": "Troque o domínio, o caminho aleatório e o token pelos seus e execute:",
     "claude": [
       "Abra Configurações → Connectors → Adicionar conector personalizado e informe o endereço MCP.",
       "O navegador abre uma página de autorização. Cole ali o seu token pessoal. Funciona na web, no celular e no desktop."

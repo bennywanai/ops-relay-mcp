@@ -188,8 +188,9 @@ projects:
       <div class="head"><h2>KI-Client verbinden</h2><p>Die MCP-Adresse lautet <code>https://ihre-domain/ZUFALLSPFAD/mcp</code></p></div>
       <div data-tabs="Clients">
         <div class="panel" data-tab="Claude Code">
-          <p class="muted">Ersetzen Sie Domain und Token durch Ihre eigenen und führen Sie aus:</p>
-          <pre><code>claude mcp add --transport http ops https://blue.example.com/ZUFALLSPFAD/mcp \
+          <p class="muted">Ersetzen Sie Domain, Zufallspfad und Token durch Ihre eigenen und führen Sie aus:</p>
+          <pre><code>claude mcp add --transport http ops \
+  https://blue.example.com/ZUFALLSPFAD/mcp \
   --header &quot;Authorization: Bearer ops_IHR_TOKEN&quot;</code></pre>
         </div>
         <div class="panel" data-tab="claude.ai">

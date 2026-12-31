@@ -188,8 +188,9 @@ projects:
       <div class="head"><h2>AI クライアントを接続</h2><p>MCP のアドレスは <code>https://あなたのドメイン/RANDOM_PATH/mcp</code> です</p></div>
       <div data-tabs="クライアント">
         <div class="panel" data-tab="Claude Code">
-          <p class="muted">ドメインとトークンを自分のものに置き換えて実行します：</p>
-          <pre><code>claude mcp add --transport http ops https://blue.example.com/RANDOM_PATH/mcp \
+          <p class="muted">ドメイン、ランダムなパス、トークンを自分のものに置き換えて実行します：</p>
+          <pre><code>claude mcp add --transport http ops \
+  https://blue.example.com/RANDOM_PATH/mcp \
   --header &quot;Authorization: Bearer ops_YOUR_TOKEN&quot;</code></pre>
         </div>
         <div class="panel" data-tab="claude.ai">

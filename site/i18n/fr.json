@@ -154,7 +154,7 @@
     "label": "Clients",
     "path": "CHEMIN_ALEATOIRE",
     "token": "ops_VOTRE_JETON",
-    "code": "Remplacez le domaine et le jeton par les vôtres, puis lancez :",
+    "code": "Remplacez le domaine, le chemin aléatoire et le jeton par les vôtres, puis lancez :",
     "claude": [
       "Ouvrez Paramètres → Connectors → Ajouter un connecteur personnalisé et saisissez l'adresse MCP.",
       "Le navigateur ouvre une page d'autorisation. Collez-y votre jeton personnel. Cela fonctionne sur le web, mobile et ordinateur."
