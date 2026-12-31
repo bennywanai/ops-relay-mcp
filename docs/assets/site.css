@@ -108,7 +108,7 @@ section { padding: 88px 0; border-top: 1px solid var(--line); }
 .steps p { margin-top: 4px; color: var(--muted); }
 
 .code { position: relative; margin-top: 12px; }
-pre { margin: 0; padding: 15px 76px 15px 18px; border-radius: 8px; background: var(--soft); overflow-x: auto; font: 14px/1.7 var(--mono); }
+pre { margin: 0; padding: 15px 100px 15px 18px; border-radius: 8px; background: var(--soft); overflow-x: auto; font: 14px/1.7 var(--mono); }
 pre code { font: inherit; overflow-wrap: inherit; }
 /* 俄语的“复制”更长 */
 :lang(ru) pre { padding-right: 116px; }

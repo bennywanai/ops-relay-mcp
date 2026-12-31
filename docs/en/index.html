@@ -98,7 +98,7 @@
         <div class="link">HTTPS</div>
         <div class="node mid"><h3>Kiteline</h3><p>Checks permissions, encrypts credentials and records every action</p></div>
         <div class="link">SSH</div>
-        <div class="node"><h3>Your servers</h3><p>One or hundreds, with no extra software to install</p></div>
+        <div class="node"><h3>Your servers</h3><p>One or hundreds, with no extra software to install. Older Linux systems work too</p></div>
       </div>
     </div>
   </section>
@@ -113,8 +113,11 @@
         <div><h3>Deploy and roll back</h3><p>See the plan first. Nothing runs until you confirm. If something breaks, go back to the previous version with one request.</p></div>
         <div><h3>Health checks and auto rollback</h3><p>Confirm the service really started, and return to the previous code if it did not. Requires setup. Database migrations are not undone.</p></div>
         <div><h3>Deployment notifications</h3><p>Send results to Slack, Discord, Telegram, Feishu, DingTalk or WeCom. Requires setup.</p></div>
+        <div><h3>Read and write files and data</h3><p>View, add, change and delete project files and data in PostgreSQL, MySQL and SQLite, within the access you allow.</p></div>
+        <div><h3>Permissions in a web panel</h3><p>Give each AI or teammate a token and tick what it may do in each project. Changes apply at once, and every action is recorded.</p></div>
         <div><h3>Credentials stay away from AI</h3><p>SSH keys and GitHub tokens are entered only on the relay itself and stored encrypted. Conversations show only their names.</p></div>
-        <div><h3>Team permissions and audit log</h3><p>Each person has a token with read or deploy access per project. Every action is recorded.</p></div>
+        <div><h3>Hard to find by scanning</h3><p>The entrance sits under a random path. Every other address returns a blank 404 that does not reveal what is running.</p></div>
+        <div><h3>Post-quantum encryption</h3><p>HTTPS and SSH connections prefer post-quantum key exchange. SSH needs OpenSSH 9.9 or later on the server. If the other side does not support it, standard encryption is used.</p></div>
         <div><h3>Multiple GitHub accounts</h3><p>Each project uses its own account to show commits and CI results and to pull code when deploying.</p></div>
       </div>
     </div>
@@ -129,18 +132,19 @@
           <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
 cd ops-relay-mcp
 cp .env.example .env</code></pre>
-          <p>Fill in <code>DOMAIN</code> and <code>PUBLIC_URL</code> in <code>.env</code>.</p>
+          <p>Fill in <code>DOMAIN</code> in <code>.env</code>. Domain names are publicly recorded, so pick one that does not hint at its purpose.</p>
         </li>
         <li>
-          <h3>Generate the master key</h3>
-          <pre><code>docker compose run --rm app opsmcp gen-key</code></pre>
-          <p>Put the output in <code>.env</code> as <code>MASTER_KEY</code>, and keep a separate backup.</p>
+          <h3>Generate the master key and entry path</h3>
+          <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
+docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
+          <p>Put the first output in <code>.env</code> as <code>MASTER_KEY</code> and keep a separate backup. Then set <code>PUBLIC_URL</code> to <code>https://your-domain/SECOND_OUTPUT</code>.</p>
         </li>
         <li>
           <h3>Start it and create an admin</h3>
           <pre><code>docker compose up -d --build
 docker compose exec app opsmcp init</code></pre>
-          <p>The admin token is shown only once, so save it right away.</p>
+          <p>This shows the admin token and the address of the web panel. The token is shown only once, so save it right away.</p>
         </li>
         <li>
           <h3>Import servers and projects</h3>
@@ -171,10 +175,9 @@ projects:
         service: api</code></pre></details>
         </li>
         <li>
-          <h3>Invite your team</h3>
-          <pre><code>docker compose exec app opsmcp user add alice
-docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
-          <p>Members see nothing by default. This example lets alice deploy projects whose names start with shop-.</p>
+          <h3>Set the AI's permissions</h3>
+          <pre><code>docker compose exec app opsmcp admin-url</code></pre>
+          <p>Log in at this address with the admin token, create an access entry and tick its permissions. Then give its token to your AI client. Never give the admin token to an AI.</p>
         </li>
       </ol>
     </div>
@@ -182,11 +185,12 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
 
   <section id="clients">
     <div class="wrap split">
-      <div class="head"><h2>Connect your AI client</h2><p>The MCP address is <code>https://your-domain/mcp</code></p></div>
+      <div class="head"><h2>Connect your AI client</h2><p>The MCP address is <code>https://your-domain/RANDOM_PATH/mcp</code></p></div>
       <div data-tabs="Clients">
         <div class="panel" data-tab="Claude Code">
-          <p class="muted">Replace the domain and token with your own, then run:</p>
-          <pre><code>claude mcp add --transport http ops https://ops.example.com/mcp \
+          <p class="muted">Replace the domain, random path and token with your own, then run:</p>
+          <pre><code>claude mcp add --transport http ops \
+  https://blue.example.com/RANDOM_PATH/mcp \
   --header &quot;Authorization: Bearer ops_YOUR_TOKEN&quot;</code></pre>
         </div>
         <div class="panel" data-tab="claude.ai">
@@ -228,6 +232,15 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
           </dl>
         </details>
         <details>
+          <summary>Files and data</summary>
+          <dl>
+            <div><dt><code>list_files</code><code>read_file</code></dt><dd>List and read files in the project folder</dd></div>
+            <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>Create, change and delete files</dd></div>
+            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>See table structure and query one table at a time</dd></div>
+            <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>Add, change and delete data</dd></div>
+          </dl>
+        </details>
+        <details>
           <summary>Admin</summary>
           <dl>
             <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>Maintain the list of servers and projects in conversation, without credentials</dd></div>
@@ -248,7 +261,7 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
         <li><b>Limit who can log in to this machine</b>Install updates promptly. Back up both the data volume and <code>MASTER_KEY</code>, and store them separately.</li>
         <li><b>Do not use root</b>Create a separate SSH key for the relay and a dedicated deploy user on each server, with only the sudo rights it needs.</li>
         <li><b>Give GitHub tokens minimal access</b>Use a fine-grained PAT with read-only access to Contents and Actions, only for the repositories you need.</li>
-        <li><b>Grant deploy access carefully</b>Deploying and restarting require confirmation, but the AI client and its user have the final say.</li>
+        <li><b>Allow only what is needed</b>Deploying and restarting ask for confirmation first. File and data changes run right away and deletions cannot be undone, so back up your database.</li>
         <li><b>Keep <code>run_command</code> off</b>When it is on, an admin's AI session can run any command on every server.</li>
       </ul>
     </div>

@@ -64,7 +64,7 @@
     "relay": "Kiểm tra quyền, mã hóa thông tin đăng nhập và ghi lại mọi thao tác",
     "server": [
       "Máy chủ của bạn",
-      "Một hay hàng trăm máy đều được, không cần cài thêm phần mềm"
+      "Một hay hàng trăm máy đều được, không cần cài thêm phần mềm, kể cả Linux đời cũ"
     ]
   },
   "features": {
@@ -95,12 +95,24 @@
         "Gửi kết quả tới Telegram, Slack, Discord, Feishu, DingTalk hoặc WeCom. Cần cấu hình."
       ],
       [
+        "Đọc và ghi tệp, dữ liệu",
+        "Xem, thêm, sửa và xóa tệp dự án cùng dữ liệu trong PostgreSQL, MySQL và SQLite, trong phạm vi bạn cho phép."
+      ],
+      [
+        "Phân quyền trên trang quản trị",
+        "Cấp cho mỗi AI hoặc đồng nghiệp một token và chọn việc được làm trong từng dự án. Thay đổi có hiệu lực ngay, mọi thao tác đều được ghi lại."
+      ],
+      [
         "Thông tin đăng nhập không qua AI",
         "Khóa SSH và token GitHub chỉ được nhập trên máy chủ trung chuyển và lưu ở dạng mã hóa. Hội thoại chỉ hiện tên của chúng."
       ],
       [
-        "Phân quyền nhóm và nhật ký",
-        "Mỗi người một token, có quyền xem hoặc triển khai theo từng dự án. Mọi thao tác đều được ghi lại."
+        "Khó bị quét ra",
+        "Lối vào nằm dưới một đường dẫn ngẫu nhiên. Mọi địa chỉ khác chỉ trả về trang 404 trống, không lộ đây là dịch vụ gì."
+      ],
+      [
+        "Mã hóa kháng lượng tử",
+        "Kết nối HTTPS và SSH ưu tiên trao đổi khóa kháng lượng tử. Với SSH, máy chủ cần OpenSSH 9.9 trở lên. Nếu bên kia không hỗ trợ, hệ thống dùng mã hóa thông thường."
       ],
       [
         "Nhiều tài khoản GitHub",
@@ -114,23 +126,23 @@
     "steps": [
       [
         "Tải mã nguồn",
-        "Điền `DOMAIN` và `PUBLIC_URL` trong `.env`."
+        "Điền `DOMAIN` trong `.env`. Tên miền sẽ nằm trong hồ sơ công khai, nên hãy chọn tên không lộ mục đích sử dụng."
       ],
       [
-        "Tạo khóa chính",
-        "Ghi kết quả vào `.env` ở mục `MASTER_KEY` và sao lưu riêng."
+        "Tạo khóa chính và đường dẫn vào",
+        "Ghi kết quả thứ nhất vào `.env` ở mục `MASTER_KEY` và sao lưu riêng. Sau đó đặt `PUBLIC_URL` thành `https://ten-mien-cua-ban/KET_QUA_THU_HAI`."
       ],
       [
         "Khởi động và tạo quản trị viên",
-        "Token quản trị chỉ hiện một lần. Hãy lưu lại ngay."
+        "Token quản trị và địa chỉ trang quản trị sẽ hiện ra. Token chỉ hiện một lần. Hãy lưu lại ngay."
       ],
       [
         "Nhập máy chủ và dự án",
         "Đặt khóa riêng và tệp danh sách vào `./secrets/`, rồi chạy:"
       ],
       [
-        "Mời thành viên",
-        "Mặc định thành viên không thấy gì. Ví dụ này cho phép alice triển khai các dự án có tên bắt đầu bằng shop-."
+        "Đặt quyền cho AI",
+        "Đăng nhập địa chỉ này bằng token quản trị, tạo một kết nối và chọn quyền, rồi nhập token của kết nối đó vào ứng dụng AI. Không bao giờ đưa token quản trị cho AI."
       ]
     ],
     "example": "Xem danh sách mẫu",
@@ -138,10 +150,11 @@
   },
   "clients": {
     "h": "Kết nối ứng dụng AI",
-    "p": "Địa chỉ MCP là `https://ten-mien-cua-ban/mcp`",
+    "p": "Địa chỉ MCP là `https://ten-mien-cua-ban/RANDOM_PATH/mcp`",
     "label": "Ứng dụng",
+    "path": "RANDOM_PATH",
     "token": "ops_YOUR_TOKEN",
-    "code": "Thay tên miền và token bằng của bạn, rồi chạy:",
+    "code": "Thay tên miền, đường dẫn ngẫu nhiên và token bằng của bạn, rồi chạy:",
     "claude": [
       "Mở Cài đặt → Connectors → Thêm trình kết nối tùy chỉnh và nhập địa chỉ MCP.",
       "Trình duyệt sẽ mở trang cấp quyền. Dán token cá nhân của bạn vào đó. Dùng được trên web, điện thoại và máy tính."
@@ -179,6 +192,15 @@
         ]
       },
       {
+        "h": "Tệp và dữ liệu",
+        "items": [
+          "Liệt kê và đọc tệp trong thư mục dự án",
+          "Tạo, sửa và xóa tệp",
+          "Xem cấu trúc bảng và truy vấn từng bảng một",
+          "Thêm, sửa và xóa dữ liệu"
+        ]
+      },
+      {
         "h": "Quản trị",
         "items": [
           "Quản lý danh sách máy chủ và dự án trong hội thoại, không gồm thông tin đăng nhập",
@@ -207,8 +229,8 @@
         "Dùng fine-grained PAT chỉ có quyền đọc Contents và Actions, cho đúng những kho mã cần thiết."
       ],
       [
-        "Cẩn thận khi cấp quyền triển khai",
-        "Triển khai và khởi động lại cần xác nhận, nhưng quyết định cuối cùng thuộc về ứng dụng AI và người dùng."
+        "Chỉ cấp quyền cần thiết",
+        "Triển khai và khởi động lại sẽ hỏi xác nhận trước. Thay đổi tệp và dữ liệu được thực hiện ngay và không thể khôi phục khi đã xóa, nên hãy sao lưu cơ sở dữ liệu."
       ],
       [
         "Luôn tắt `run_command`",

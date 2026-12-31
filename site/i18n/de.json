@@ -64,7 +64,7 @@
     "relay": "Prüft Rechte, verschlüsselt Zugangsdaten und protokolliert jede Aktion",
     "server": [
       "Ihre Server",
-      "Einer oder Hunderte, ohne zusätzliche Software"
+      "Einer oder Hunderte, ohne zusätzliche Software. Auch ältere Linux-Systeme funktionieren"
     ]
   },
   "features": {
@@ -95,12 +95,24 @@
         "Sendet Ergebnisse an Slack, Discord, Telegram, Feishu, DingTalk oder WeCom. Muss eingerichtet werden."
       ],
       [
+        "Dateien und Daten lesen und schreiben",
+        "Projektdateien und Daten in PostgreSQL, MySQL und SQLite ansehen, hinzufügen, ändern und löschen, soweit Sie es erlauben."
+      ],
+      [
+        "Rechte im Web-Panel",
+        "Geben Sie jeder KI oder Person ein Token und haken Sie an, was sie pro Projekt darf. Änderungen gelten sofort, jede Aktion wird protokolliert."
+      ],
+      [
         "Zugangsdaten bleiben der KI verborgen",
         "SSH-Schlüssel und GitHub-Tokens werden nur auf dem Relay eingegeben und verschlüsselt gespeichert. Im Gespräch erscheinen nur ihre Namen."
       ],
       [
-        "Teamrechte und Audit-Log",
-        "Jede Person hat ein Token mit Lese- oder Deploy-Rechten pro Projekt. Jede Aktion wird protokolliert."
+        "Durch Scans schwer zu finden",
+        "Der Zugang liegt unter einem zufälligen Pfad. Jede andere Adresse liefert eine leere 404-Seite, die den Dienst nicht verrät."
+      ],
+      [
+        "Post-Quanten-Verschlüsselung",
+        "HTTPS- und SSH-Verbindungen bevorzugen einen Post-Quanten-Schlüsselaustausch. Für SSH braucht der Server OpenSSH 9.9 oder neuer. Unterstützt die Gegenseite ihn nicht, wird normal verschlüsselt."
       ],
       [
         "Mehrere GitHub-Konten",
@@ -114,23 +126,23 @@
     "steps": [
       [
         "Code herunterladen",
-        "Tragen Sie `DOMAIN` und `PUBLIC_URL` in `.env` ein."
+        "Tragen Sie `DOMAIN` in `.env` ein. Domains werden öffentlich protokolliert. Wählen Sie daher einen Namen, der den Zweck nicht verrät."
       ],
       [
-        "Hauptschlüssel erzeugen",
-        "Tragen Sie die Ausgabe in `.env` als `MASTER_KEY` ein und sichern Sie sie separat."
+        "Hauptschlüssel und Zugangspfad erzeugen",
+        "Tragen Sie die erste Ausgabe in `.env` als `MASTER_KEY` ein und sichern Sie sie separat. Setzen Sie dann `PUBLIC_URL` auf `https://ihre-domain/ZWEITE_AUSGABE`."
       ],
       [
         "Starten und Admin anlegen",
-        "Das Admin-Token wird nur einmal angezeigt. Speichern Sie es sofort."
+        "Sie sehen das Admin-Token und die Adresse des Web-Panels. Das Token wird nur einmal angezeigt. Speichern Sie es sofort."
       ],
       [
         "Server und Projekte importieren",
         "Legen Sie den privaten Schlüssel und das Inventar in `./secrets/` ab und führen Sie aus:"
       ],
       [
-        "Team einladen",
-        "Mitglieder sehen zunächst nichts. In diesem Beispiel darf alice Projekte deployen, deren Name mit shop- beginnt."
+        "Rechte der KI festlegen",
+        "Melden Sie sich unter dieser Adresse mit dem Admin-Token an, legen Sie einen Zugang an und haken Sie seine Rechte an. Tragen Sie dessen Token im KI-Client ein. Geben Sie das Admin-Token nie an eine KI."
       ]
     ],
     "example": "Beispielinventar ansehen",
@@ -138,10 +150,11 @@
   },
   "clients": {
     "h": "KI-Client verbinden",
-    "p": "Die MCP-Adresse lautet `https://ihre-domain/mcp`",
+    "p": "Die MCP-Adresse lautet `https://ihre-domain/ZUFALLSPFAD/mcp`",
     "label": "Clients",
+    "path": "ZUFALLSPFAD",
     "token": "ops_IHR_TOKEN",
-    "code": "Ersetzen Sie Domain und Token durch Ihre eigenen und führen Sie aus:",
+    "code": "Ersetzen Sie Domain, Zufallspfad und Token durch Ihre eigenen und führen Sie aus:",
     "claude": [
       "Öffnen Sie Einstellungen → Connectors → Benutzerdefinierten Connector hinzufügen und geben Sie die MCP-Adresse ein.",
       "Im Browser öffnet sich eine Autorisierungsseite. Fügen Sie dort Ihr persönliches Token ein. Das gilt für Web, Mobilgeräte und Desktop."
@@ -179,6 +192,15 @@
         ]
       },
       {
+        "h": "Dateien und Daten",
+        "items": [
+          "Dateien im Projektordner auflisten und lesen",
+          "Dateien anlegen, ändern und löschen",
+          "Tabellenstruktur ansehen und jeweils eine Tabelle abfragen",
+          "Daten hinzufügen, ändern und löschen"
+        ]
+      },
+      {
         "h": "Admin",
         "items": [
           "Pflegt Server und Projekte im Gespräch, ohne Zugangsdaten",
@@ -207,8 +229,8 @@
         "Nutzen Sie ein fine-grained PAT mit Lesezugriff auf Contents und Actions, nur für die benötigten Repositorys."
       ],
       [
-        "Deploy-Rechte mit Bedacht vergeben",
-        "Deployments und Neustarts erfordern eine Bestätigung, die letzte Entscheidung liegt aber beim KI-Client und der Person, die ihn nutzt."
+        "Nur nötige Rechte vergeben",
+        "Deployments und Neustarts werden vorher bestätigt. Änderungen an Dateien und Daten laufen sofort, Gelöschtes ist nicht wiederherstellbar. Sichern Sie daher Ihre Datenbank."
       ],
       [
         "`run_command` ausgeschaltet lassen",

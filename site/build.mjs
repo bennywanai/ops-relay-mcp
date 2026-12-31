@@ -43,14 +43,15 @@ const pages = languages.map((l) => {
 const TOOLS = [
   ['find_issues', 'diagnose_project', 'list_projects get_project', 'list_servers', 'get_logs', 'project_status', 'server_health', 'github_commits github_workflow_runs'],
   ['deploy', 'rollback', 'restart', 'get_deployment list_deployments'],
+  ['list_files read_file', 'write_file edit_file delete_file', 'data_schema query_data', 'insert_data update_data delete_data'],
   ['admin_upsert_server admin_upsert_project admin_upsert_target admin_delete', 'admin_set_grant admin_list_users', 'admin_list_credentials', 'admin_audit_log', 'run_command'],
 ];
 const CODE = [
   `git clone ${repo}.git\ncd ops-relay-mcp\ncp .env.example .env`,
-  'docker compose run --rm app opsmcp gen-key',
+  'docker compose run --rm --no-deps app opsmcp gen-key\ndocker compose run --rm --no-deps app opsmcp gen-path',
   'docker compose up -d --build\ndocker compose exec app opsmcp init',
   'docker compose exec app opsmcp import /secrets/inventory.yaml',
-  "docker compose exec app opsmcp user add alice\ndocker compose exec app opsmcp grant alice 'shop-*' deploy",
+  'docker compose exec app opsmcp admin-url',
 ];
 const inventory = (comment) => `ssh_keys:
   - name: main
@@ -198,7 +199,7 @@ ${each(t.start.steps, ([h, p], i) => {
       <div data-tabs="${esc(t.clients.label)}">
         <div class="panel" data-tab="Claude Code">
           <p class="muted">${md(t.clients.code)}</p>
-          ${pre(`claude mcp add --transport http ops https://ops.example.com/mcp \\\n  --header "Authorization: Bearer ${t.clients.token}"`)}
+          ${pre(`claude mcp add --transport http ops \\\n  https://blue.example.com/${t.clients.path}/mcp \\\n  --header "Authorization: Bearer ${t.clients.token}"`)}
         </div>
         <div class="panel" data-tab="claude.ai">
 ${each(t.clients.claude, (p) => `          <p>${md(p)}</p>`)}

@@ -98,7 +98,7 @@
         <div class="link">HTTPS</div>
         <div class="node mid"><h3>Kiteline</h3><p>Vérifie les droits, chiffre les identifiants et enregistre chaque action</p></div>
         <div class="link">SSH</div>
-        <div class="node"><h3>Vos serveurs</h3><p>Un seul ou des centaines, sans logiciel supplémentaire à installer</p></div>
+        <div class="node"><h3>Vos serveurs</h3><p>Un seul ou des centaines, sans logiciel supplémentaire. Les anciens systèmes Linux conviennent aussi</p></div>
       </div>
     </div>
   </section>
@@ -113,8 +113,11 @@
         <div><h3>Déployer et revenir en arrière</h3><p>Vous voyez d'abord le plan, et rien ne s'exécute sans votre accord. En cas de souci, une phrase suffit pour retrouver la version précédente.</p></div>
         <div><h3>Contrôle et retour automatiques</h3><p>Vérifie que le service a bien démarré et, sinon, revient au code précédent. À configurer. Les migrations de base de données ne sont pas annulées.</p></div>
         <div><h3>Notifications de déploiement</h3><p>Envoie les résultats vers Slack, Discord, Telegram, Feishu, DingTalk ou WeCom. À configurer.</p></div>
+        <div><h3>Lire et écrire fichiers et données</h3><p>Consultez, ajoutez, modifiez et supprimez les fichiers du projet et les données PostgreSQL, MySQL et SQLite, dans la limite des droits accordés.</p></div>
+        <div><h3>Droits gérés dans un panneau web</h3><p>Donnez un jeton à chaque IA ou collègue et cochez ce qu'il peut faire dans chaque projet. Les changements sont immédiats et chaque action est enregistrée.</p></div>
         <div><h3>Les identifiants ne passent pas par l'IA</h3><p>Les clés SSH et jetons GitHub sont saisis uniquement sur le relais et stockés chiffrés. Seuls leurs noms apparaissent dans les conversations.</p></div>
-        <div><h3>Droits d'équipe et audit</h3><p>Chaque personne a un jeton, en lecture ou en déploiement selon le projet. Chaque action est enregistrée.</p></div>
+        <div><h3>Difficile à repérer par balayage</h3><p>L'entrée se trouve sous un chemin aléatoire. Toute autre adresse renvoie une page 404 vide qui ne révèle pas le service.</p></div>
+        <div><h3>Chiffrement post-quantique</h3><p>Les connexions HTTPS et SSH privilégient un échange de clés post-quantique. Pour SSH, le serveur doit avoir OpenSSH 9.9 ou plus récent. Si l'autre côté ne le prend pas en charge, le chiffrement classique est utilisé.</p></div>
         <div><h3>Plusieurs comptes GitHub</h3><p>Chaque projet utilise son propre compte pour consulter les commits et la CI, et récupérer le code au déploiement.</p></div>
       </div>
     </div>
@@ -129,18 +132,19 @@
           <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
 cd ops-relay-mcp
 cp .env.example .env</code></pre>
-          <p>Renseignez <code>DOMAIN</code> et <code>PUBLIC_URL</code> dans <code>.env</code>.</p>
+          <p>Renseignez <code>DOMAIN</code> dans <code>.env</code>. Les noms de domaine figurent dans des registres publics : choisissez-en un qui ne révèle pas son usage.</p>
         </li>
         <li>
-          <h3>Générez la clé maîtresse</h3>
-          <pre><code>docker compose run --rm app opsmcp gen-key</code></pre>
-          <p>Placez le résultat dans <code>.env</code> sous <code>MASTER_KEY</code> et gardez-en une copie à part.</p>
+          <h3>Générez la clé maîtresse et le chemin d'entrée</h3>
+          <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
+docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
+          <p>Placez le premier résultat dans <code>.env</code> sous <code>MASTER_KEY</code> et gardez-en une copie à part. Donnez ensuite à <code>PUBLIC_URL</code> la valeur <code>https://votre-domaine/SECOND_RESULTAT</code>.</p>
         </li>
         <li>
           <h3>Démarrez et créez un administrateur</h3>
           <pre><code>docker compose up -d --build
 docker compose exec app opsmcp init</code></pre>
-          <p>Le jeton administrateur n'est affiché qu'une fois. Enregistrez-le tout de suite.</p>
+          <p>Le jeton administrateur et l'adresse du panneau web s'affichent. Le jeton n'apparaît qu'une fois. Enregistrez-le tout de suite.</p>
         </li>
         <li>
           <h3>Importez serveurs et projets</h3>
@@ -171,10 +175,9 @@ projects:
         service: api</code></pre></details>
         </li>
         <li>
-          <h3>Invitez votre équipe</h3>
-          <pre><code>docker compose exec app opsmcp user add alice
-docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
-          <p>Par défaut, les membres ne voient rien. Cet exemple permet à alice de déployer les projets dont le nom commence par shop-.</p>
+          <h3>Réglez les droits de l'IA</h3>
+          <pre><code>docker compose exec app opsmcp admin-url</code></pre>
+          <p>Connectez-vous à cette adresse avec le jeton administrateur, créez un accès et cochez ses droits. Placez ensuite son jeton dans le client d'IA. Ne donnez jamais le jeton administrateur à une IA.</p>
         </li>
       </ol>
     </div>
@@ -182,11 +185,12 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
 
   <section id="clients">
     <div class="wrap split">
-      <div class="head"><h2>Connectez votre client d'IA</h2><p>L'adresse MCP est <code>https://votre-domaine/mcp</code></p></div>
+      <div class="head"><h2>Connectez votre client d'IA</h2><p>L'adresse MCP est <code>https://votre-domaine/CHEMIN_ALEATOIRE/mcp</code></p></div>
       <div data-tabs="Clients">
         <div class="panel" data-tab="Claude Code">
-          <p class="muted">Remplacez le domaine et le jeton par les vôtres, puis lancez :</p>
-          <pre><code>claude mcp add --transport http ops https://ops.example.com/mcp \
+          <p class="muted">Remplacez le domaine, le chemin aléatoire et le jeton par les vôtres, puis lancez :</p>
+          <pre><code>claude mcp add --transport http ops \
+  https://blue.example.com/CHEMIN_ALEATOIRE/mcp \
   --header &quot;Authorization: Bearer ops_VOTRE_JETON&quot;</code></pre>
         </div>
         <div class="panel" data-tab="claude.ai">
@@ -228,6 +232,15 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
           </dl>
         </details>
         <details>
+          <summary>Fichiers et données</summary>
+          <dl>
+            <div><dt><code>list_files</code><code>read_file</code></dt><dd>Liste et lit les fichiers du dossier du projet</dd></div>
+            <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>Crée, modifie et supprime des fichiers</dd></div>
+            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>Affiche la structure des tables et interroge une table à la fois</dd></div>
+            <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>Ajoute, modifie et supprime des données</dd></div>
+          </dl>
+        </details>
+        <details>
           <summary>Administration</summary>
           <dl>
             <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>Gère la liste des serveurs et projets en conversation, sans identifiants</dd></div>
@@ -248,7 +261,7 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
         <li><b>Limitez l'accès à cette machine</b>Installez vite les mises à jour. Sauvegardez le volume de données et <code>MASTER_KEY</code>, et conservez-les séparément.</li>
         <li><b>N'utilisez pas root</b>Créez une clé SSH réservée au relais et un utilisateur de déploiement sur chaque serveur, avec les seuls droits sudo nécessaires.</li>
         <li><b>Donnez un accès minimal aux jetons GitHub</b>Utilisez un fine-grained PAT en lecture seule sur Contents et Actions, pour les seuls dépôts nécessaires.</li>
-        <li><b>Accordez le déploiement avec prudence</b>Déployer et redémarrer demandent une confirmation, mais la décision finale revient au client d'IA et à son utilisateur.</li>
+        <li><b>N'autorisez que le nécessaire</b>Déployer et redémarrer demandent d'abord une confirmation. Les changements de fichiers et de données sont immédiats et une suppression est définitive : sauvegardez votre base de données.</li>
         <li><b>Laissez <code>run_command</code> désactivé</b>Une fois activé, la session d'IA d'un administrateur peut exécuter n'importe quelle commande sur tous les serveurs.</li>
       </ul>
     </div>

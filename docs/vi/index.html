@@ -98,7 +98,7 @@
         <div class="link">HTTPS</div>
         <div class="node mid"><h3>Kiteline</h3><p>Kiểm tra quyền, mã hóa thông tin đăng nhập và ghi lại mọi thao tác</p></div>
         <div class="link">SSH</div>
-        <div class="node"><h3>Máy chủ của bạn</h3><p>Một hay hàng trăm máy đều được, không cần cài thêm phần mềm</p></div>
+        <div class="node"><h3>Máy chủ của bạn</h3><p>Một hay hàng trăm máy đều được, không cần cài thêm phần mềm, kể cả Linux đời cũ</p></div>
       </div>
     </div>
   </section>
@@ -113,8 +113,11 @@
         <div><h3>Triển khai và khôi phục</h3><p>Bạn xem kế hoạch trước, và chỉ khi bạn xác nhận thì mới thực hiện. Nếu có sự cố, chỉ cần một câu để quay lại bản trước.</p></div>
         <div><h3>Kiểm tra và tự động khôi phục</h3><p>Xác nhận dịch vụ đã thực sự chạy, nếu không thì tự quay về mã trước đó. Cần cấu hình. Không hoàn tác việc di chuyển cơ sở dữ liệu.</p></div>
         <div><h3>Thông báo triển khai</h3><p>Gửi kết quả tới Telegram, Slack, Discord, Feishu, DingTalk hoặc WeCom. Cần cấu hình.</p></div>
+        <div><h3>Đọc và ghi tệp, dữ liệu</h3><p>Xem, thêm, sửa và xóa tệp dự án cùng dữ liệu trong PostgreSQL, MySQL và SQLite, trong phạm vi bạn cho phép.</p></div>
+        <div><h3>Phân quyền trên trang quản trị</h3><p>Cấp cho mỗi AI hoặc đồng nghiệp một token và chọn việc được làm trong từng dự án. Thay đổi có hiệu lực ngay, mọi thao tác đều được ghi lại.</p></div>
         <div><h3>Thông tin đăng nhập không qua AI</h3><p>Khóa SSH và token GitHub chỉ được nhập trên máy chủ trung chuyển và lưu ở dạng mã hóa. Hội thoại chỉ hiện tên của chúng.</p></div>
-        <div><h3>Phân quyền nhóm và nhật ký</h3><p>Mỗi người một token, có quyền xem hoặc triển khai theo từng dự án. Mọi thao tác đều được ghi lại.</p></div>
+        <div><h3>Khó bị quét ra</h3><p>Lối vào nằm dưới một đường dẫn ngẫu nhiên. Mọi địa chỉ khác chỉ trả về trang 404 trống, không lộ đây là dịch vụ gì.</p></div>
+        <div><h3>Mã hóa kháng lượng tử</h3><p>Kết nối HTTPS và SSH ưu tiên trao đổi khóa kháng lượng tử. Với SSH, máy chủ cần OpenSSH 9.9 trở lên. Nếu bên kia không hỗ trợ, hệ thống dùng mã hóa thông thường.</p></div>
         <div><h3>Nhiều tài khoản GitHub</h3><p>Mỗi dự án dùng tài khoản riêng để xem commit, kết quả CI và lấy mã khi triển khai.</p></div>
       </div>
     </div>
@@ -129,18 +132,19 @@
           <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
 cd ops-relay-mcp
 cp .env.example .env</code></pre>
-          <p>Điền <code>DOMAIN</code> và <code>PUBLIC_URL</code> trong <code>.env</code>.</p>
+          <p>Điền <code>DOMAIN</code> trong <code>.env</code>. Tên miền sẽ nằm trong hồ sơ công khai, nên hãy chọn tên không lộ mục đích sử dụng.</p>
         </li>
         <li>
-          <h3>Tạo khóa chính</h3>
-          <pre><code>docker compose run --rm app opsmcp gen-key</code></pre>
-          <p>Ghi kết quả vào <code>.env</code> ở mục <code>MASTER_KEY</code> và sao lưu riêng.</p>
+          <h3>Tạo khóa chính và đường dẫn vào</h3>
+          <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
+docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
+          <p>Ghi kết quả thứ nhất vào <code>.env</code> ở mục <code>MASTER_KEY</code> và sao lưu riêng. Sau đó đặt <code>PUBLIC_URL</code> thành <code>https://ten-mien-cua-ban/KET_QUA_THU_HAI</code>.</p>
         </li>
         <li>
           <h3>Khởi động và tạo quản trị viên</h3>
           <pre><code>docker compose up -d --build
 docker compose exec app opsmcp init</code></pre>
-          <p>Token quản trị chỉ hiện một lần. Hãy lưu lại ngay.</p>
+          <p>Token quản trị và địa chỉ trang quản trị sẽ hiện ra. Token chỉ hiện một lần. Hãy lưu lại ngay.</p>
         </li>
         <li>
           <h3>Nhập máy chủ và dự án</h3>
@@ -171,10 +175,9 @@ projects:
         service: api</code></pre></details>
         </li>
         <li>
-          <h3>Mời thành viên</h3>
-          <pre><code>docker compose exec app opsmcp user add alice
-docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
-          <p>Mặc định thành viên không thấy gì. Ví dụ này cho phép alice triển khai các dự án có tên bắt đầu bằng shop-.</p>
+          <h3>Đặt quyền cho AI</h3>
+          <pre><code>docker compose exec app opsmcp admin-url</code></pre>
+          <p>Đăng nhập địa chỉ này bằng token quản trị, tạo một kết nối và chọn quyền, rồi nhập token của kết nối đó vào ứng dụng AI. Không bao giờ đưa token quản trị cho AI.</p>
         </li>
       </ol>
     </div>
@@ -182,11 +185,12 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
 
   <section id="clients">
     <div class="wrap split">
-      <div class="head"><h2>Kết nối ứng dụng AI</h2><p>Địa chỉ MCP là <code>https://ten-mien-cua-ban/mcp</code></p></div>
+      <div class="head"><h2>Kết nối ứng dụng AI</h2><p>Địa chỉ MCP là <code>https://ten-mien-cua-ban/RANDOM_PATH/mcp</code></p></div>
       <div data-tabs="Ứng dụng">
         <div class="panel" data-tab="Claude Code">
-          <p class="muted">Thay tên miền và token bằng của bạn, rồi chạy:</p>
-          <pre><code>claude mcp add --transport http ops https://ops.example.com/mcp \
+          <p class="muted">Thay tên miền, đường dẫn ngẫu nhiên và token bằng của bạn, rồi chạy:</p>
+          <pre><code>claude mcp add --transport http ops \
+  https://blue.example.com/RANDOM_PATH/mcp \
   --header &quot;Authorization: Bearer ops_YOUR_TOKEN&quot;</code></pre>
         </div>
         <div class="panel" data-tab="claude.ai">
@@ -228,6 +232,15 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
           </dl>
         </details>
         <details>
+          <summary>Tệp và dữ liệu</summary>
+          <dl>
+            <div><dt><code>list_files</code><code>read_file</code></dt><dd>Liệt kê và đọc tệp trong thư mục dự án</dd></div>
+            <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>Tạo, sửa và xóa tệp</dd></div>
+            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>Xem cấu trúc bảng và truy vấn từng bảng một</dd></div>
+            <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>Thêm, sửa và xóa dữ liệu</dd></div>
+          </dl>
+        </details>
+        <details>
           <summary>Quản trị</summary>
           <dl>
             <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>Quản lý danh sách máy chủ và dự án trong hội thoại, không gồm thông tin đăng nhập</dd></div>
@@ -248,7 +261,7 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
         <li><b>Giới hạn người được đăng nhập máy này</b>Cập nhật bản vá kịp thời. Sao lưu cả ổ dữ liệu và <code>MASTER_KEY</code>, và cất ở hai nơi khác nhau.</li>
         <li><b>Không dùng root</b>Tạo khóa SSH riêng cho máy chủ trung chuyển và một người dùng triển khai trên từng máy chủ, chỉ với quyền sudo cần thiết.</li>
         <li><b>Cấp quyền tối thiểu cho token GitHub</b>Dùng fine-grained PAT chỉ có quyền đọc Contents và Actions, cho đúng những kho mã cần thiết.</li>
-        <li><b>Cẩn thận khi cấp quyền triển khai</b>Triển khai và khởi động lại cần xác nhận, nhưng quyết định cuối cùng thuộc về ứng dụng AI và người dùng.</li>
+        <li><b>Chỉ cấp quyền cần thiết</b>Triển khai và khởi động lại sẽ hỏi xác nhận trước. Thay đổi tệp và dữ liệu được thực hiện ngay và không thể khôi phục khi đã xóa, nên hãy sao lưu cơ sở dữ liệu.</li>
         <li><b>Luôn tắt <code>run_command</code></b>Khi bật, phiên AI của quản trị viên có thể chạy bất kỳ lệnh nào trên mọi máy chủ.</li>
       </ul>
     </div>

@@ -98,7 +98,7 @@
         <div class="link">HTTPS</div>
         <div class="node mid"><h3>Kiteline</h3><p>Prüft Rechte, verschlüsselt Zugangsdaten und protokolliert jede Aktion</p></div>
         <div class="link">SSH</div>
-        <div class="node"><h3>Ihre Server</h3><p>Einer oder Hunderte, ohne zusätzliche Software</p></div>
+        <div class="node"><h3>Ihre Server</h3><p>Einer oder Hunderte, ohne zusätzliche Software. Auch ältere Linux-Systeme funktionieren</p></div>
       </div>
     </div>
   </section>
@@ -113,8 +113,11 @@
         <div><h3>Deployen und zurückrollen</h3><p>Sie sehen zuerst den Plan, und ohne Ihre Bestätigung läuft nichts. Geht etwas schief, genügt ein Satz für die vorherige Version.</p></div>
         <div><h3>Health-Check und Auto-Rollback</h3><p>Prüft, ob der Dienst wirklich läuft, und kehrt sonst zum vorherigen Code zurück. Muss eingerichtet werden. Datenbankmigrationen werden nicht rückgängig gemacht.</p></div>
         <div><h3>Benachrichtigungen</h3><p>Sendet Ergebnisse an Slack, Discord, Telegram, Feishu, DingTalk oder WeCom. Muss eingerichtet werden.</p></div>
+        <div><h3>Dateien und Daten lesen und schreiben</h3><p>Projektdateien und Daten in PostgreSQL, MySQL und SQLite ansehen, hinzufügen, ändern und löschen, soweit Sie es erlauben.</p></div>
+        <div><h3>Rechte im Web-Panel</h3><p>Geben Sie jeder KI oder Person ein Token und haken Sie an, was sie pro Projekt darf. Änderungen gelten sofort, jede Aktion wird protokolliert.</p></div>
         <div><h3>Zugangsdaten bleiben der KI verborgen</h3><p>SSH-Schlüssel und GitHub-Tokens werden nur auf dem Relay eingegeben und verschlüsselt gespeichert. Im Gespräch erscheinen nur ihre Namen.</p></div>
-        <div><h3>Teamrechte und Audit-Log</h3><p>Jede Person hat ein Token mit Lese- oder Deploy-Rechten pro Projekt. Jede Aktion wird protokolliert.</p></div>
+        <div><h3>Durch Scans schwer zu finden</h3><p>Der Zugang liegt unter einem zufälligen Pfad. Jede andere Adresse liefert eine leere 404-Seite, die den Dienst nicht verrät.</p></div>
+        <div><h3>Post-Quanten-Verschlüsselung</h3><p>HTTPS- und SSH-Verbindungen bevorzugen einen Post-Quanten-Schlüsselaustausch. Für SSH braucht der Server OpenSSH 9.9 oder neuer. Unterstützt die Gegenseite ihn nicht, wird normal verschlüsselt.</p></div>
         <div><h3>Mehrere GitHub-Konten</h3><p>Jedes Projekt nutzt sein eigenes Konto für Commits, CI-Ergebnisse und den Code beim Deployment.</p></div>
       </div>
     </div>
@@ -129,18 +132,19 @@
           <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
 cd ops-relay-mcp
 cp .env.example .env</code></pre>
-          <p>Tragen Sie <code>DOMAIN</code> und <code>PUBLIC_URL</code> in <code>.env</code> ein.</p>
+          <p>Tragen Sie <code>DOMAIN</code> in <code>.env</code> ein. Domains werden öffentlich protokolliert. Wählen Sie daher einen Namen, der den Zweck nicht verrät.</p>
         </li>
         <li>
-          <h3>Hauptschlüssel erzeugen</h3>
-          <pre><code>docker compose run --rm app opsmcp gen-key</code></pre>
-          <p>Tragen Sie die Ausgabe in <code>.env</code> als <code>MASTER_KEY</code> ein und sichern Sie sie separat.</p>
+          <h3>Hauptschlüssel und Zugangspfad erzeugen</h3>
+          <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
+docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
+          <p>Tragen Sie die erste Ausgabe in <code>.env</code> als <code>MASTER_KEY</code> ein und sichern Sie sie separat. Setzen Sie dann <code>PUBLIC_URL</code> auf <code>https://ihre-domain/ZWEITE_AUSGABE</code>.</p>
         </li>
         <li>
           <h3>Starten und Admin anlegen</h3>
           <pre><code>docker compose up -d --build
 docker compose exec app opsmcp init</code></pre>
-          <p>Das Admin-Token wird nur einmal angezeigt. Speichern Sie es sofort.</p>
+          <p>Sie sehen das Admin-Token und die Adresse des Web-Panels. Das Token wird nur einmal angezeigt. Speichern Sie es sofort.</p>
         </li>
         <li>
           <h3>Server und Projekte importieren</h3>
@@ -171,10 +175,9 @@ projects:
         service: api</code></pre></details>
         </li>
         <li>
-          <h3>Team einladen</h3>
-          <pre><code>docker compose exec app opsmcp user add alice
-docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
-          <p>Mitglieder sehen zunächst nichts. In diesem Beispiel darf alice Projekte deployen, deren Name mit shop- beginnt.</p>
+          <h3>Rechte der KI festlegen</h3>
+          <pre><code>docker compose exec app opsmcp admin-url</code></pre>
+          <p>Melden Sie sich unter dieser Adresse mit dem Admin-Token an, legen Sie einen Zugang an und haken Sie seine Rechte an. Tragen Sie dessen Token im KI-Client ein. Geben Sie das Admin-Token nie an eine KI.</p>
         </li>
       </ol>
     </div>
@@ -182,11 +185,12 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
 
   <section id="clients">
     <div class="wrap split">
-      <div class="head"><h2>KI-Client verbinden</h2><p>Die MCP-Adresse lautet <code>https://ihre-domain/mcp</code></p></div>
+      <div class="head"><h2>KI-Client verbinden</h2><p>Die MCP-Adresse lautet <code>https://ihre-domain/ZUFALLSPFAD/mcp</code></p></div>
       <div data-tabs="Clients">
         <div class="panel" data-tab="Claude Code">
-          <p class="muted">Ersetzen Sie Domain und Token durch Ihre eigenen und führen Sie aus:</p>
-          <pre><code>claude mcp add --transport http ops https://ops.example.com/mcp \
+          <p class="muted">Ersetzen Sie Domain, Zufallspfad und Token durch Ihre eigenen und führen Sie aus:</p>
+          <pre><code>claude mcp add --transport http ops \
+  https://blue.example.com/ZUFALLSPFAD/mcp \
   --header &quot;Authorization: Bearer ops_IHR_TOKEN&quot;</code></pre>
         </div>
         <div class="panel" data-tab="claude.ai">
@@ -228,6 +232,15 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
           </dl>
         </details>
         <details>
+          <summary>Dateien und Daten</summary>
+          <dl>
+            <div><dt><code>list_files</code><code>read_file</code></dt><dd>Dateien im Projektordner auflisten und lesen</dd></div>
+            <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>Dateien anlegen, ändern und löschen</dd></div>
+            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>Tabellenstruktur ansehen und jeweils eine Tabelle abfragen</dd></div>
+            <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>Daten hinzufügen, ändern und löschen</dd></div>
+          </dl>
+        </details>
+        <details>
           <summary>Admin</summary>
           <dl>
             <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>Pflegt Server und Projekte im Gespräch, ohne Zugangsdaten</dd></div>
@@ -248,7 +261,7 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
         <li><b>Zugang zu diesem Rechner begrenzen</b>Installieren Sie Updates zügig. Sichern Sie das Datenvolume und <code>MASTER_KEY</code>, und bewahren Sie beides getrennt auf.</li>
         <li><b>Kein root verwenden</b>Erzeugen Sie einen eigenen SSH-Schlüssel für das Relay und auf jedem Server einen Deploy-Benutzer mit nur den nötigen sudo-Rechten.</li>
         <li><b>GitHub-Tokens minimal berechtigen</b>Nutzen Sie ein fine-grained PAT mit Lesezugriff auf Contents und Actions, nur für die benötigten Repositorys.</li>
-        <li><b>Deploy-Rechte mit Bedacht vergeben</b>Deployments und Neustarts erfordern eine Bestätigung, die letzte Entscheidung liegt aber beim KI-Client und der Person, die ihn nutzt.</li>
+        <li><b>Nur nötige Rechte vergeben</b>Deployments und Neustarts werden vorher bestätigt. Änderungen an Dateien und Daten laufen sofort, Gelöschtes ist nicht wiederherstellbar. Sichern Sie daher Ihre Datenbank.</li>
         <li><b><code>run_command</code> ausgeschaltet lassen</b>Ist es aktiv, kann die KI-Sitzung eines Admins auf allen Servern beliebige Befehle ausführen.</li>
       </ul>
     </div>

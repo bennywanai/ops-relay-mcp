@@ -98,7 +98,7 @@
         <div class="link">HTTPS</div>
         <div class="node mid"><h3>Kiteline</h3><p>権限を確認し、認証情報を暗号化して保存し、すべての操作を記録</p></div>
         <div class="link">SSH</div>
-        <div class="node"><h3>あなたのサーバー</h3><p>1 台でも数百台でも、追加のソフトは不要です</p></div>
+        <div class="node"><h3>あなたのサーバー</h3><p>1 台でも数百台でも、追加のソフトは不要。古めの Linux でも使えます</p></div>
       </div>
     </div>
   </section>
@@ -113,8 +113,11 @@
         <div><h3>デプロイとロールバック</h3><p>先に計画を確認し、承認してから実行。問題が起きたら、ひと言で前のバージョンに戻せます。</p></div>
         <div><h3>ヘルスチェックと自動ロールバック</h3><p>デプロイ後に起動を確認し、失敗なら前のコードに自動で戻します。設定が必要です。データベースの移行は元に戻りません。</p></div>
         <div><h3>デプロイ通知</h3><p>結果を Slack、Discord、Telegram、Feishu、DingTalk、WeCom に送信。設定が必要です。</p></div>
+        <div><h3>ファイルとデータの読み書き</h3><p>許可した範囲で、プロジェクトのファイルと PostgreSQL、MySQL、SQLite のデータを閲覧、追加、変更、削除できます。</p></div>
+        <div><h3>Web 管理画面で権限設定</h3><p>AI やメンバーごとにトークンを発行し、プロジェクト単位でできることを選びます。変更はすぐに反映され、操作はすべて記録されます。</p></div>
         <div><h3>認証情報は AI に渡しません</h3><p>SSH 秘密鍵と GitHub トークンは中継サーバー上でのみ登録し、暗号化して保存。会話には名前だけが出ます。</p></div>
-        <div><h3>チームの権限と監査</h3><p>1 人に 1 つのトークン。プロジェクトごとに閲覧のみかデプロイ可を設定でき、操作はすべて記録されます。</p></div>
+        <div><h3>スキャンで見つかりにくい</h3><p>入口はランダムなパスの下にあります。それ以外のアドレスは空の 404 を返すだけで、何のサービスか分かりません。</p></div>
+        <div><h3>耐量子暗号</h3><p>HTTPS と SSH の接続では耐量子の鍵交換を優先します。SSH ではサーバーに OpenSSH 9.9 以上が必要です。相手が対応していない場合は、通常の暗号に切り替わります。</p></div>
         <div><h3>複数の GitHub アカウント</h3><p>プロジェクトごとに別のアカウントで、コミットや CI 結果の確認、デプロイ時のコード取得ができます。</p></div>
       </div>
     </div>
@@ -129,18 +132,19 @@
           <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
 cd ops-relay-mcp
 cp .env.example .env</code></pre>
-          <p><code>.env</code> に <code>DOMAIN</code> と <code>PUBLIC_URL</code> を記入します。</p>
+          <p><code>.env</code> に <code>DOMAIN</code> を記入します。ドメイン名は公開記録に残るため、用途が分からない名前にしてください。</p>
         </li>
         <li>
-          <h3>マスターキーを生成</h3>
-          <pre><code>docker compose run --rm app opsmcp gen-key</code></pre>
-          <p>出力を <code>.env</code> の <code>MASTER_KEY</code> に記入し、別の場所にもバックアップしてください。</p>
+          <h3>マスターキーと入口のパスを生成</h3>
+          <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
+docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
+          <p>1 つ目の出力は <code>.env</code> の <code>MASTER_KEY</code> に記入し、別の場所にもバックアップします。<code>PUBLIC_URL</code> は <code>https://あなたのドメイン/2つ目の出力</code> の形にします。</p>
         </li>
         <li>
           <h3>起動して管理者を作成</h3>
           <pre><code>docker compose up -d --build
 docker compose exec app opsmcp init</code></pre>
-          <p>管理者トークンは一度しか表示されません。すぐに保存してください。</p>
+          <p>管理者トークンと Web 管理画面のアドレスが表示されます。トークンは一度しか表示されないので、すぐに保存してください。</p>
         </li>
         <li>
           <h3>サーバーとプロジェクトを登録</h3>
@@ -171,10 +175,9 @@ projects:
         service: api</code></pre></details>
         </li>
         <li>
-          <h3>チームメンバーを招待</h3>
-          <pre><code>docker compose exec app opsmcp user add alice
-docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
-          <p>メンバーは初期状態では何も見えません。この例では、名前が shop- で始まるプロジェクトのデプロイを alice に許可しています。</p>
+          <h3>AI の権限を設定</h3>
+          <pre><code>docker compose exec app opsmcp admin-url</code></pre>
+          <p>このアドレスに管理者トークンでログインし、接続を作成して権限を選びます。そのトークンを AI クライアントに設定してください。管理者トークンは AI に渡さないでください。</p>
         </li>
       </ol>
     </div>
@@ -182,11 +185,12 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
 
   <section id="clients">
     <div class="wrap split">
-      <div class="head"><h2>AI クライアントを接続</h2><p>MCP のアドレスは <code>https://あなたのドメイン/mcp</code> です</p></div>
+      <div class="head"><h2>AI クライアントを接続</h2><p>MCP のアドレスは <code>https://あなたのドメイン/RANDOM_PATH/mcp</code> です</p></div>
       <div data-tabs="クライアント">
         <div class="panel" data-tab="Claude Code">
-          <p class="muted">ドメインとトークンを自分のものに置き換えて実行します：</p>
-          <pre><code>claude mcp add --transport http ops https://ops.example.com/mcp \
+          <p class="muted">ドメイン、ランダムなパス、トークンを自分のものに置き換えて実行します：</p>
+          <pre><code>claude mcp add --transport http ops \
+  https://blue.example.com/RANDOM_PATH/mcp \
   --header &quot;Authorization: Bearer ops_YOUR_TOKEN&quot;</code></pre>
         </div>
         <div class="panel" data-tab="claude.ai">
@@ -228,6 +232,15 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
           </dl>
         </details>
         <details>
+          <summary>ファイルとデータ</summary>
+          <dl>
+            <div><dt><code>list_files</code><code>read_file</code></dt><dd>プロジェクト内のファイルを一覧、閲覧</dd></div>
+            <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>ファイルの作成、変更、削除</dd></div>
+            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>テーブル構造の確認と、1 つのテーブルごとの検索</dd></div>
+            <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>データの追加、変更、削除</dd></div>
+          </dl>
+        </details>
+        <details>
           <summary>管理者</summary>
           <dl>
             <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>会話でサーバーとプロジェクトの一覧を管理（認証情報は除く）</dd></div>
@@ -248,7 +261,7 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
         <li><b>このマシンにログインできる人を絞る</b>更新は早めに適用してください。データボリュームと <code>MASTER_KEY</code> は両方バックアップし、別々に保管します。</li>
         <li><b>root を使わない</b>中継サーバー専用の SSH 鍵を作り、各サーバーではデプロイ専用ユーザーに必要な sudo 権限だけを与えます。</li>
         <li><b>GitHub トークンは最小限の権限に</b>fine-grained PAT を使い、必要なリポジトリの Contents と Actions の読み取りだけを許可します。</li>
-        <li><b>デプロイ権限は慎重に付与</b>デプロイと再起動には確認が必要ですが、最終的に実行するかどうかは AI クライアントと利用者次第です。</li>
+        <li><b>必要な権限だけを許可</b>デプロイと再起動は先に確認します。ファイルやデータの変更はすぐに実行され、削除は元に戻せません。先にデータベースをバックアップしてください。</li>
         <li><b><code>run_command</code> はオフのままに</b>オンにすると、管理者の AI セッションが全サーバーで任意のコマンドを実行できます。</li>
       </ul>
     </div>
