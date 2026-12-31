@@ -1,0 +1,223 @@
+{
+  "title": "{name}: programmieren, auch ohne eigenen Rechner",
+  "description": "Programmieren Sie mit einer KI wie Claude in der Cloud und nutzen Sie {name}, um auf eigenen Servern zu deployen, Logs zu lesen und Fehler zu finden, ohne am Rechner zu sitzen.",
+  "nav": {
+    "label": "Hauptmenü",
+    "features": "Funktionen",
+    "start": "Einrichten",
+    "clients": "Verbinden",
+    "security": "Sicherheit",
+    "language": "Sprache"
+  },
+  "ui": {
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "failed": "Fehler"
+  },
+  "suggest": {
+    "view": "Diese Seite auf Deutsch ansehen",
+    "dismiss": "Schließen"
+  },
+  "h1": [
+    "Programmieren,",
+    "auch fern vom Rechner"
+  ],
+  "lead": "Programmieren Sie mit einer KI wie Claude in der Cloud. Über {name} deployt sie auf Ihre eigenen Server, liest Logs und sucht Fehler. Sie brauchen nur ein KI-Abo und einen Server.",
+  "cta": {
+    "start": "Loslegen",
+    "source": "Quellcode ansehen"
+  },
+  "demo": {
+    "label": "Beispielgespräche",
+    "note": "Gespräche und Daten sind Beispiele",
+    "logs": {
+      "tab": "Logs",
+      "ask": "Welche Fehler gab es bei shop-api in der letzten halben Stunde?",
+      "call": "Ruft `get_logs` auf: 30 Minuten, nur ERROR",
+      "answer": "Alle drei sind Zeitüberschreitungen bei der Datenbank 10.0.1.20. Prüfen Sie zuerst, ob sie erreichbar ist."
+    },
+    "deploy": {
+      "tab": "Deployen",
+      "ask": "Deploye die neueste Version von pay-bot",
+      "call": "Ruft `deploy` auf und zeigt zuerst nur den Plan",
+      "version": "Version",
+      "order": "Server: pay-1, dann pay-2",
+      "confirm": "Ausführen",
+      "ok": "erfolgreich"
+    },
+    "scan": {
+      "tab": "Alles prüfen",
+      "ask": "Welche Projekte haben gerade Probleme?",
+      "call": "Ruft `find_issues` auf und prüft alle Projekte und Server",
+      "restarting": "Container startet ständig neu",
+      "disk": "Festplatte zu 91 % voll",
+      "answer": "Zwei Probleme gefunden. Sehen Sie sich zuerst die Logs von shop-api an und schaffen Sie dann Platz auf shop-web-1."
+    }
+  },
+  "how": {
+    "h": "Vom fertigen Code direkt live",
+    "p": "Sobald der Code auf GitHub liegt, aktualisiert die KI über {name} Ihre Server. SSH-Schlüssel bleiben in {name}, die KI kann sie nicht sehen.",
+    "client": [
+      "KI-Umgebung in der Cloud",
+      "Code schreiben und zu GitHub pushen, auch vom Handy aus"
+    ],
+    "relay": "Prüft Rechte, verschlüsselt Zugangsdaten und protokolliert jede Aktion",
+    "server": [
+      "Ihre Server",
+      "Einer oder Hunderte, ohne zusätzliche Software"
+    ]
+  },
+  "features": {
+    "h": "Nach dem Start geht es im Gespräch weiter",
+    "items": [
+      [
+        "Produktionslogs",
+        "Für Docker Compose, Docker, pm2, systemd und Logdateien. Passwörter und Tokens in gängigen Formaten werden automatisch ausgeblendet."
+      ],
+      [
+        "Diagnose in einem Schritt",
+        "Status, Fehlerlogs, letzte Deployments und der Vergleich mit dem neuesten GitHub-Commit auf einmal."
+      ],
+      [
+        "Gesamtprüfung",
+        "Prüft alle Projekte und Server und zeigt nur die mit Problemen."
+      ],
+      [
+        "Deployen und zurückrollen",
+        "Sie sehen zuerst den Plan, und ohne Ihre Bestätigung läuft nichts. Geht etwas schief, genügt ein Satz für die vorherige Version."
+      ],
+      [
+        "Health-Check und Auto-Rollback",
+        "Prüft, ob der Dienst wirklich läuft, und kehrt sonst zum vorherigen Code zurück. Muss eingerichtet werden. Datenbankmigrationen werden nicht rückgängig gemacht."
+      ],
+      [
+        "Benachrichtigungen",
+        "Sendet Ergebnisse an Slack, Discord, Telegram, Feishu, DingTalk oder WeCom. Muss eingerichtet werden."
+      ],
+      [
+        "Zugangsdaten bleiben der KI verborgen",
+        "SSH-Schlüssel und GitHub-Tokens werden nur auf dem Relay eingegeben und verschlüsselt gespeichert. Im Gespräch erscheinen nur ihre Namen."
+      ],
+      [
+        "Teamrechte und Audit-Log",
+        "Jede Person hat ein Token mit Lese- oder Deploy-Rechten pro Projekt. Jede Aktion wird protokolliert."
+      ],
+      [
+        "Mehrere GitHub-Konten",
+        "Jedes Projekt nutzt sein eigenes Konto für Commits, CI-Ergebnisse und den Code beim Deployment."
+      ]
+    ]
+  },
+  "start": {
+    "h": "Einrichtung in fünf Schritten",
+    "p": "Sie brauchen einen Rechner mit Docker und eine Domain, die auf ihn zeigt. Das HTTPS-Zertifikat wird automatisch ausgestellt. Bei mehreren Servern nehmen Sie am besten einen eigenen. Haben Sie nur einen, installieren Sie es dort, sofern die Ports 80 und 443 frei sind.",
+    "steps": [
+      [
+        "Code herunterladen",
+        "Tragen Sie `DOMAIN` und `PUBLIC_URL` in `.env` ein."
+      ],
+      [
+        "Hauptschlüssel erzeugen",
+        "Tragen Sie die Ausgabe in `.env` als `MASTER_KEY` ein und sichern Sie sie separat."
+      ],
+      [
+        "Starten und Admin anlegen",
+        "Das Admin-Token wird nur einmal angezeigt. Speichern Sie es sofort."
+      ],
+      [
+        "Server und Projekte importieren",
+        "Legen Sie den privaten Schlüssel und das Inventar in `./secrets/` ab und führen Sie aus:"
+      ],
+      [
+        "Team einladen",
+        "Mitglieder sehen zunächst nichts. In diesem Beispiel darf alice Projekte deployen, deren Name mit shop- beginnt."
+      ]
+    ],
+    "example": "Beispielinventar ansehen",
+    "comment": "nur der Name der Umgebungsvariable"
+  },
+  "clients": {
+    "h": "KI-Client verbinden",
+    "p": "Die MCP-Adresse lautet `https://ihre-domain/mcp`",
+    "label": "Clients",
+    "token": "ops_IHR_TOKEN",
+    "code": "Ersetzen Sie Domain und Token durch Ihre eigenen und führen Sie aus:",
+    "claude": [
+      "Öffnen Sie Einstellungen → Connectors → Benutzerdefinierten Connector hinzufügen und geben Sie die MCP-Adresse ein.",
+      "Im Browser öffnet sich eine Autorisierungsseite. Fügen Sie dort Ihr persönliches Token ein. Das gilt für Web, Mobilgeräte und Desktop."
+    ],
+    "otherTab": "Andere",
+    "other": [
+      "Unterstützt der Client eigene Header, ergänzen Sie `Authorization: Bearer ops_IHR_TOKEN`.",
+      "Unterstützt er nur OAuth, geben Sie die MCP-Adresse ein. Die Autorisierungsseite öffnet sich dann automatisch. Die genauen Schritte stehen in der Dokumentation Ihres Clients."
+    ]
+  },
+  "tools": {
+    "h": "Werkzeuge für die KI",
+    "p": "Mitglieder sehen die Admin-Werkzeuge nicht.",
+    "groups": [
+      {
+        "h": "Abfragen",
+        "items": [
+          "Prüft alle Projekte und Server und zeigt nur Probleme",
+          "Status, Fehler und letzte Deployments eines Projekts",
+          "Sucht Projekte und zeigt Repository, Branch und Deploy-Einstellungen",
+          "Sucht Server und zeigt, welche Projekte darauf laufen",
+          "Liest Logs, gefiltert nach Zeilen, Stichwort und Zeitraum",
+          "Status von Prozessen oder Containern und der aktuelle Commit",
+          "Last, Speicher, Festplatte und die aktivsten Prozesse",
+          "Letzte Commits und Ergebnisse von GitHub Actions"
+        ]
+      },
+      {
+        "h": "Deployment",
+        "items": [
+          "Aktualisiert den Code und startet neu, nach Bestätigung",
+          "Kehrt zur vorherigen Version zurück, nach Bestätigung",
+          "Startet nur den Dienst neu, nach Bestätigung",
+          "Fortschritt, Ausgabe und Verlauf der Deployments"
+        ]
+      },
+      {
+        "h": "Admin",
+        "items": [
+          "Pflegt Server und Projekte im Gespräch, ohne Zugangsdaten",
+          "Vergibt Rechte und listet Benutzer auf",
+          "Zeigt die Namen gespeicherter Zugangsdaten",
+          "Zeigt das Audit-Log",
+          "Führt beliebige Befehle auf einem Server aus. Standardmäßig aus"
+        ]
+      }
+    ]
+  },
+  "security": {
+    "h": "Vor dem Start prüfen",
+    "p": "Das Relay kann sich per SSH auf allen Ihren Servern anmelden. Schützen Sie es wie Ihren sensibelsten Rechner.",
+    "items": [
+      [
+        "Zugang zu diesem Rechner begrenzen",
+        "Installieren Sie Updates zügig. Sichern Sie das Datenvolume und `MASTER_KEY`, und bewahren Sie beides getrennt auf."
+      ],
+      [
+        "Kein root verwenden",
+        "Erzeugen Sie einen eigenen SSH-Schlüssel für das Relay und auf jedem Server einen Deploy-Benutzer mit nur den nötigen sudo-Rechten."
+      ],
+      [
+        "GitHub-Tokens minimal berechtigen",
+        "Nutzen Sie ein fine-grained PAT mit Lesezugriff auf Contents und Actions, nur für die benötigten Repositorys."
+      ],
+      [
+        "Deploy-Rechte mit Bedacht vergeben",
+        "Deployments und Neustarts erfordern eine Bestätigung, die letzte Entscheidung liegt aber beim KI-Client und der Person, die ihn nutzt."
+      ],
+      [
+        "`run_command` ausgeschaltet lassen",
+        "Ist es aktiv, kann die KI-Sitzung eines Admins auf allen Servern beliebige Befehle ausführen."
+      ]
+    ]
+  },
+  "footer": {
+    "license": "{name}, MIT-Lizenz",
+    "docs": "Vollständige Dokumentation (Chinesisch)"
+  }
+}

@@ -1,0 +1,223 @@
+{
+  "title": "{name} : codez même loin de votre ordinateur",
+  "description": "Codez dans le cloud avec une IA comme Claude, puis utilisez {name} pour déployer sur vos serveurs, lire les journaux et résoudre les problèmes sans rester devant votre ordinateur.",
+  "nav": {
+    "label": "Principal",
+    "features": "Fonctions",
+    "start": "Installer",
+    "clients": "Connecter",
+    "security": "Sécurité",
+    "language": "Langue"
+  },
+  "ui": {
+    "copy": "Copier",
+    "copied": "Copié",
+    "failed": "Échec"
+  },
+  "suggest": {
+    "view": "Voir cette page en français",
+    "dismiss": "Fermer"
+  },
+  "h1": [
+    "Codez, même loin",
+    "de votre ordinateur"
+  ],
+  "lead": "Codez dans le cloud avec une IA comme Claude, puis laissez-la utiliser {name} pour déployer sur vos serveurs, lire les journaux et trouver les problèmes. Un abonnement à une IA et un serveur suffisent.",
+  "cta": {
+    "start": "Commencer",
+    "source": "Voir le code"
+  },
+  "demo": {
+    "label": "Exemples de conversations",
+    "note": "Conversations et données d'exemple",
+    "logs": {
+      "tab": "Journaux",
+      "ask": "Quelles erreurs sur shop-api depuis une demi-heure ?",
+      "call": "Appelle `get_logs` sur 30 minutes, filtre ERROR",
+      "answer": "Les trois sont des délais dépassés vers la base de données 10.0.1.20. Vérifiez d'abord qu'elle est en ligne."
+    },
+    "deploy": {
+      "tab": "Déployer",
+      "ask": "Déploie la dernière version de pay-bot",
+      "call": "Appelle `deploy`, qui renvoie un plan sans rien exécuter",
+      "version": "Version",
+      "order": "Serveurs : pay-1, puis pay-2",
+      "confirm": "Vas-y",
+      "ok": "réussi"
+    },
+    "scan": {
+      "tab": "Tout vérifier",
+      "ask": "Quels projets ont un problème en ce moment ?",
+      "call": "Appelle `find_issues` pour vérifier tous les projets et serveurs",
+      "restarting": "le conteneur redémarre en boucle",
+      "disk": "disque plein à 91 %",
+      "answer": "Deux problèmes trouvés. Regardez d'abord les journaux de shop-api, puis libérez de l'espace sur shop-web-1."
+    }
+  },
+  "how": {
+    "h": "Du code terminé à la mise en ligne",
+    "p": "Une fois le code sur GitHub, l'IA utilise {name} pour mettre à jour vos serveurs. Les clés SSH restent dans {name} et l'IA ne peut pas les voir.",
+    "client": [
+      "Environnement d'IA dans le cloud",
+      "Écrivez le code et envoyez-le sur GitHub, même depuis un téléphone"
+    ],
+    "relay": "Vérifie les droits, chiffre les identifiants et enregistre chaque action",
+    "server": [
+      "Vos serveurs",
+      "Un seul ou des centaines, sans logiciel supplémentaire à installer"
+    ]
+  },
+  "features": {
+    "h": "Après la mise en ligne, la conversation continue",
+    "items": [
+      [
+        "Journaux de production",
+        "Compatible avec Docker Compose, Docker, pm2, systemd et les fichiers journaux. Les mots de passe et jetons aux formats courants sont masqués automatiquement."
+      ],
+      [
+        "Diagnostic en une étape",
+        "État, erreurs, déploiements récents et comparaison avec le dernier commit GitHub, en une seule fois."
+      ],
+      [
+        "Vérification globale",
+        "Contrôle tous les projets et serveurs et n'affiche que ceux qui ont un problème."
+      ],
+      [
+        "Déployer et revenir en arrière",
+        "Vous voyez d'abord le plan, et rien ne s'exécute sans votre accord. En cas de souci, une phrase suffit pour retrouver la version précédente."
+      ],
+      [
+        "Contrôle et retour automatiques",
+        "Vérifie que le service a bien démarré et, sinon, revient au code précédent. À configurer. Les migrations de base de données ne sont pas annulées."
+      ],
+      [
+        "Notifications de déploiement",
+        "Envoie les résultats vers Slack, Discord, Telegram, Feishu, DingTalk ou WeCom. À configurer."
+      ],
+      [
+        "Les identifiants ne passent pas par l'IA",
+        "Les clés SSH et jetons GitHub sont saisis uniquement sur le relais et stockés chiffrés. Seuls leurs noms apparaissent dans les conversations."
+      ],
+      [
+        "Droits d'équipe et audit",
+        "Chaque personne a un jeton, en lecture ou en déploiement selon le projet. Chaque action est enregistrée."
+      ],
+      [
+        "Plusieurs comptes GitHub",
+        "Chaque projet utilise son propre compte pour consulter les commits et la CI, et récupérer le code au déploiement."
+      ]
+    ]
+  },
+  "start": {
+    "h": "Installation en cinq étapes",
+    "p": "Il vous faut une machine avec Docker et un domaine qui pointe vers elle. Le certificat HTTPS est obtenu automatiquement. Avec plusieurs serveurs, réservez-en un. Avec un seul, installez-le dessus, si les ports 80 et 443 sont libres.",
+    "steps": [
+      [
+        "Téléchargez le code",
+        "Renseignez `DOMAIN` et `PUBLIC_URL` dans `.env`."
+      ],
+      [
+        "Générez la clé maîtresse",
+        "Placez le résultat dans `.env` sous `MASTER_KEY` et gardez-en une copie à part."
+      ],
+      [
+        "Démarrez et créez un administrateur",
+        "Le jeton administrateur n'est affiché qu'une fois. Enregistrez-le tout de suite."
+      ],
+      [
+        "Importez serveurs et projets",
+        "Placez la clé privée et l'inventaire dans `./secrets/`, puis lancez :"
+      ],
+      [
+        "Invitez votre équipe",
+        "Par défaut, les membres ne voient rien. Cet exemple permet à alice de déployer les projets dont le nom commence par shop-."
+      ]
+    ],
+    "example": "Voir un exemple d'inventaire",
+    "comment": "uniquement le nom de la variable d'environnement"
+  },
+  "clients": {
+    "h": "Connectez votre client d'IA",
+    "p": "L'adresse MCP est `https://votre-domaine/mcp`",
+    "label": "Clients",
+    "token": "ops_VOTRE_JETON",
+    "code": "Remplacez le domaine et le jeton par les vôtres, puis lancez :",
+    "claude": [
+      "Ouvrez Paramètres → Connectors → Ajouter un connecteur personnalisé et saisissez l'adresse MCP.",
+      "Le navigateur ouvre une page d'autorisation. Collez-y votre jeton personnel. Cela fonctionne sur le web, mobile et ordinateur."
+    ],
+    "otherTab": "Autres",
+    "other": [
+      "Si le client accepte des en-têtes personnalisés, ajoutez `Authorization: Bearer ops_VOTRE_JETON`.",
+      "S'il ne prend en charge qu'OAuth, saisissez l'adresse MCP et la page d'autorisation s'ouvrira d'elle-même. Consultez la documentation de votre client pour les étapes exactes."
+    ]
+  },
+  "tools": {
+    "h": "Les outils à disposition de l'IA",
+    "p": "Les membres ne voient pas les outils d'administration.",
+    "groups": [
+      {
+        "h": "Consultation",
+        "items": [
+          "Vérifie tous les projets et serveurs et n'affiche que les problèmes",
+          "État, erreurs et déploiements récents d'un projet",
+          "Recherche des projets, avec dépôt, branche et configuration",
+          "Recherche des serveurs et des projets qu'ils hébergent",
+          "Lit les journaux, filtrés par lignes, mot-clé et durée",
+          "État des processus ou conteneurs et commit déployé",
+          "Charge, mémoire, disque et processus les plus gourmands",
+          "Commits récents et résultats GitHub Actions"
+        ]
+      },
+      {
+        "h": "Déploiement",
+        "items": [
+          "Met à jour le code et redémarre, après confirmation",
+          "Revient à la version précédente, après confirmation",
+          "Redémarre seulement le service, après confirmation",
+          "Progression, sortie et historique des déploiements"
+        ]
+      },
+      {
+        "h": "Administration",
+        "items": [
+          "Gère la liste des serveurs et projets en conversation, sans identifiants",
+          "Accorde des droits et liste les utilisateurs",
+          "Affiche les noms des identifiants enregistrés",
+          "Consulte le journal d'audit",
+          "Exécute une commande sur un serveur choisi. Désactivé par défaut"
+        ]
+      }
+    ]
+  },
+  "security": {
+    "h": "Avant la mise en service",
+    "p": "Le relais peut se connecter en SSH à tous vos serveurs. Protégez-le comme votre machine la plus sensible.",
+    "items": [
+      [
+        "Limitez l'accès à cette machine",
+        "Installez vite les mises à jour. Sauvegardez le volume de données et `MASTER_KEY`, et conservez-les séparément."
+      ],
+      [
+        "N'utilisez pas root",
+        "Créez une clé SSH réservée au relais et un utilisateur de déploiement sur chaque serveur, avec les seuls droits sudo nécessaires."
+      ],
+      [
+        "Donnez un accès minimal aux jetons GitHub",
+        "Utilisez un fine-grained PAT en lecture seule sur Contents et Actions, pour les seuls dépôts nécessaires."
+      ],
+      [
+        "Accordez le déploiement avec prudence",
+        "Déployer et redémarrer demandent une confirmation, mais la décision finale revient au client d'IA et à son utilisateur."
+      ],
+      [
+        "Laissez `run_command` désactivé",
+        "Une fois activé, la session d'IA d'un administrateur peut exécuter n'importe quelle commande sur tous les serveurs."
+      ]
+    ]
+  },
+  "footer": {
+    "license": "{name}, licence MIT",
+    "docs": "Documentation complète (en chinois)"
+  }
+}

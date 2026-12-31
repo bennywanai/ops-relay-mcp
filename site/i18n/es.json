@@ -1,0 +1,223 @@
+{
+  "title": "{name}: sigue programando lejos del ordenador",
+  "description": "Programa en la nube con una IA como Claude y usa {name} para desplegar en tus propios servidores, ver registros y resolver problemas sin estar delante del ordenador.",
+  "nav": {
+    "label": "Principal",
+    "features": "Funciones",
+    "start": "Instalar",
+    "clients": "Conectar",
+    "security": "Seguridad",
+    "language": "Idioma"
+  },
+  "ui": {
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "failed": "Error"
+  },
+  "suggest": {
+    "view": "Ver esta página en español",
+    "dismiss": "Cerrar"
+  },
+  "h1": [
+    "Sigue programando,",
+    "lejos del ordenador"
+  ],
+  "lead": "Programa en la nube con una IA como Claude y deja que use {name} para desplegar en tus servidores, ver registros y buscar problemas. Solo necesitas una suscripción de IA y un servidor.",
+  "cta": {
+    "start": "Empezar",
+    "source": "Ver el código"
+  },
+  "demo": {
+    "label": "Conversaciones de ejemplo",
+    "note": "Conversaciones y datos de ejemplo",
+    "logs": {
+      "tab": "Registros",
+      "ask": "¿Qué errores ha tenido shop-api en la última media hora?",
+      "call": "Llama a `get_logs`: últimos 30 minutos, solo ERROR",
+      "answer": "Los tres son tiempos de espera agotados al conectar con la base de datos 10.0.1.20. Comprueba primero que esté en línea."
+    },
+    "deploy": {
+      "tab": "Desplegar",
+      "ask": "Despliega la última versión de pay-bot",
+      "call": "Llama a `deploy`, que devuelve un plan sin ejecutar nada",
+      "version": "Versión",
+      "order": "Servidores: pay-1 y luego pay-2",
+      "confirm": "Adelante",
+      "ok": "correcto"
+    },
+    "scan": {
+      "tab": "Revisar todo",
+      "ask": "¿Qué proyectos tienen problemas ahora?",
+      "call": "Llama a `find_issues` para revisar todos los proyectos y servidores",
+      "restarting": "el contenedor se reinicia sin parar",
+      "disk": "disco al 91 %",
+      "answer": "Hay dos problemas. Mira primero los registros de shop-api y después libera espacio en shop-web-1."
+    }
+  },
+  "how": {
+    "h": "Del código terminado a producción",
+    "p": "Con el código en GitHub, la IA usa {name} para actualizar tus servidores. Las claves SSH se quedan en {name} y la IA no puede verlas.",
+    "client": [
+      "Entorno de IA en la nube",
+      "Programa y sube el código a GitHub, también desde el móvil"
+    ],
+    "relay": "Comprueba permisos, cifra las credenciales y registra cada acción",
+    "server": [
+      "Tus servidores",
+      "Uno o cientos, sin instalar nada más en ellos"
+    ]
+  },
+  "features": {
+    "h": "Después de publicar, sigue conversando",
+    "items": [
+      [
+        "Registros de producción",
+        "Compatible con Docker Compose, Docker, pm2, systemd y archivos de registro. Las contraseñas y tokens en formatos comunes se ocultan automáticamente."
+      ],
+      [
+        "Diagnóstico en un paso",
+        "Estado, errores, despliegues recientes y comparación con el último commit de GitHub, todo a la vez."
+      ],
+      [
+        "Revisión general",
+        "Revisa todos los proyectos y servidores y muestra solo los que tienen problemas."
+      ],
+      [
+        "Desplegar y revertir",
+        "Primero ves el plan y nada se ejecuta sin tu confirmación. Si algo falla, vuelves a la versión anterior con una frase."
+      ],
+      [
+        "Comprobación y reversión automática",
+        "Confirma que el servicio arrancó y, si no, vuelve al código anterior. Requiere configuración. No deshace migraciones de base de datos."
+      ],
+      [
+        "Avisos de despliegue",
+        "Envía los resultados a Slack, Discord, Telegram, Feishu, DingTalk o WeCom. Requiere configuración."
+      ],
+      [
+        "Las credenciales no pasan por la IA",
+        "Las claves SSH y los tokens de GitHub se introducen solo en el relé y se guardan cifrados. En la conversación solo aparecen sus nombres."
+      ],
+      [
+        "Permisos y auditoría",
+        "Cada persona tiene un token con acceso de lectura o despliegue por proyecto. Todo queda registrado."
+      ],
+      [
+        "Varias cuentas de GitHub",
+        "Cada proyecto usa su propia cuenta para ver commits y resultados de CI y para descargar el código al desplegar."
+      ]
+    ]
+  },
+  "start": {
+    "h": "Instalación en cinco pasos",
+    "p": "Necesitas una máquina con Docker y un dominio que apunte a ella. El certificado HTTPS se obtiene automáticamente. Si tienes varios servidores, usa uno aparte. Si solo tienes uno, instálalo ahí, siempre que los puertos 80 y 443 estén libres.",
+    "steps": [
+      [
+        "Descarga el código",
+        "Rellena `DOMAIN` y `PUBLIC_URL` en `.env`."
+      ],
+      [
+        "Genera la clave maestra",
+        "Copia el resultado en `.env` como `MASTER_KEY` y guarda una copia aparte."
+      ],
+      [
+        "Inicia y crea un administrador",
+        "El token de administrador se muestra una sola vez. Guárdalo enseguida."
+      ],
+      [
+        "Importa servidores y proyectos",
+        "Pon la clave privada y el inventario en `./secrets/` y ejecuta:"
+      ],
+      [
+        "Invita a tu equipo",
+        "Los miembros no ven nada por defecto. Este ejemplo permite a alice desplegar los proyectos cuyo nombre empieza por shop-."
+      ]
+    ],
+    "example": "Ver un inventario de ejemplo",
+    "comment": "solo el nombre de la variable de entorno"
+  },
+  "clients": {
+    "h": "Conecta tu cliente de IA",
+    "p": "La dirección MCP es `https://tu-dominio/mcp`",
+    "label": "Clientes",
+    "token": "ops_TU_TOKEN",
+    "code": "Sustituye el dominio y el token por los tuyos y ejecuta:",
+    "claude": [
+      "Abre Configuración → Connectors → Añadir conector personalizado e introduce la dirección MCP.",
+      "El navegador abre una página de autorización. Pega ahí tu token personal. Funciona en web, móvil y escritorio."
+    ],
+    "otherTab": "Otros",
+    "other": [
+      "Si el cliente admite cabeceras personalizadas, añade `Authorization: Bearer ops_TU_TOKEN`.",
+      "Si solo admite OAuth, introduce la dirección MCP y la página de autorización se abrirá sola. Consulta la documentación de tu cliente para los pasos exactos."
+    ]
+  },
+  "tools": {
+    "h": "Herramientas para la IA",
+    "p": "Los miembros no ven las herramientas de administración.",
+    "groups": [
+      {
+        "h": "Consulta",
+        "items": [
+          "Revisa todos los proyectos y servidores y muestra solo los problemas",
+          "Estado, errores y despliegues recientes de un proyecto",
+          "Busca proyectos y muestra repositorio, rama y configuración",
+          "Busca servidores y muestra qué proyectos alojan",
+          "Lee registros, filtrados por líneas, palabra clave y tiempo",
+          "Estado de procesos o contenedores y commit desplegado",
+          "Carga, memoria, disco y procesos con más consumo",
+          "Commits recientes y resultados de GitHub Actions"
+        ]
+      },
+      {
+        "h": "Despliegue",
+        "items": [
+          "Actualiza el código y reinicia, tras confirmar",
+          "Vuelve a la versión anterior, tras confirmar",
+          "Solo reinicia el servicio, tras confirmar",
+          "Progreso, salida e historial de despliegues"
+        ]
+      },
+      {
+        "h": "Administración",
+        "items": [
+          "Mantiene la lista de servidores y proyectos en la conversación, sin credenciales",
+          "Concede acceso y lista usuarios",
+          "Muestra los nombres de las credenciales guardadas",
+          "Consulta el registro de auditoría",
+          "Ejecuta cualquier comando en un servidor. Desactivado por defecto"
+        ]
+      }
+    ]
+  },
+  "security": {
+    "h": "Antes de ponerlo en marcha",
+    "p": "El relé puede entrar por SSH en todos tus servidores. Protégelo como tu máquina más sensible.",
+    "items": [
+      [
+        "Limita quién puede entrar en esta máquina",
+        "Instala las actualizaciones pronto. Haz copias del volumen de datos y de `MASTER_KEY`, y guárdalas por separado."
+      ],
+      [
+        "No uses root",
+        "Crea una clave SSH exclusiva para el relé y un usuario de despliegue en cada servidor, solo con los permisos sudo necesarios."
+      ],
+      [
+        "Da a los tokens de GitHub el mínimo acceso",
+        "Usa un fine-grained PAT con lectura de Contents y Actions, solo en los repositorios necesarios."
+      ],
+      [
+        "Concede el despliegue con cuidado",
+        "Desplegar y reiniciar requieren confirmación, pero la decisión final depende del cliente de IA y de quien lo usa."
+      ],
+      [
+        "Mantén `run_command` desactivado",
+        "Si se activa, la sesión de IA de un administrador puede ejecutar cualquier comando en todos los servidores."
+      ]
+    ]
+  },
+  "footer": {
+    "license": "{name}, licencia MIT",
+    "docs": "Documentación completa (en chino)"
+  }
+}
