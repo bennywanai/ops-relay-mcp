@@ -99,7 +99,8 @@ fi
 
 opsmcp init --if-needed
 echo
-echo "网页后台: $(opsmcp admin-url)"
+# 通过中转站升级自己时，输出会进部署记录，不能带上后台地址
+if [ -t 1 ]; then echo "网页后台: $(opsmcp admin-url)"; else echo "查看网页后台的地址: docker compose exec app opsmcp admin-url"; fi
 if [ -n "$proxy_port" ]; then
   domain=$(sed -n 's/^DOMAIN=//p' .env)
   cat <<END

@@ -73,15 +73,13 @@ function suggest(runtime: string, name: string, workdir: string, service: string
   return `docker compose${project}${usual ? '' : list.map((f) => ` -f ${arg(f)}`).join('')} up -d --build`;
 }
 
-/** self 是中转站自己的容器 ID（容器里的主机名），它所在的项目不列出来：让它部署自己会中途断掉。 */
+/** self 是中转站自己的容器 ID（容器里的主机名）。它也能像别的项目一样升级自己：部署在服务器上独立运行，重启后会接着跟进。 */
 export function parseDiscover(output: string, self = os.hostname()): { found: Found[]; notes: string[] } {
   const rows = [...output.matchAll(/^::found\|(.*)$/gm)].map((m) => m[1].split('|')).filter((r) => r.length === 9);
-  const isSelf = (id: string) => /^[0-9a-f]{12}$/.test(self) && id.startsWith(self);
-  const own = rows.find((r) => isSelf(r[4]));
+  const own = /^[0-9a-f]{12}$/.test(self) ? rows.find((r) => r[0] === 'compose' && r[4].startsWith(self))?.[2] : undefined;
   const found: Found[] = [];
   const seen = new Set<string>();
-  for (const [runtime, rawName, workdir, service, id, url, branch, script, files] of rows) {
-    if (isSelf(id) || (own && own[0] === 'compose' && ((runtime === 'compose' && rawName === own[1]) || workdir === own[2]))) continue;
+  for (const [runtime, rawName, workdir, service, , url, branch, script, files] of rows) {
     // 同一个目录只留最先找到的（正在运行的排在前面）；一个目录里可以有多个 pm2 进程或服务
     const key = runtime === 'compose' || runtime === 'custom' ? workdir || rawName : `${runtime}:${service}`;
     if (seen.has(key) || ((runtime === 'compose' || runtime === 'custom') && seen.has(`dir:${workdir}`))) continue;
@@ -89,7 +87,7 @@ export function parseDiscover(output: string, self = os.hostname()): { found: Fo
     if (workdir) seen.add(`dir:${workdir}`);
     // 远端地址里可能带令牌，只取仓库名
     const repo = /github\.com[:/]+([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(url)?.[1] ?? '';
-    found.push({ runtime: runtime as Runtime, name: rawName.replace(/[^\w.-]+/g, '-').slice(0, 64) || 'app', workdir, service, repo, branch, suggest: script || suggest(runtime, rawName, workdir, service, files) });
+    found.push({ runtime: runtime as Runtime, name: rawName.replace(/[^\w.-]+/g, '-').slice(0, 64) || 'app', workdir, service, repo, branch, suggest: workdir && workdir === own ? './install.sh' : script || suggest(runtime, rawName, workdir, service, files) });
   }
   return { found, notes: [...output.matchAll(/^::note\|(.*)$/gm)].map((m) => m[1]) };
 }

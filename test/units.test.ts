@@ -140,7 +140,7 @@ test('PUBLIC_URL 可以带随机路径，格式不对会报错；默认只监听
   for (const bad of ['a.example.com', 'https://a.example.com/换成随机路径', 'https://a.example.com/x?y=1']) assert.throws(() => load(bad), /PUBLIC_URL/);
 });
 
-test('查找项目：去重、排除中转站自己、不带出令牌', () => {
+test('查找项目：去重、中转站自己用安装脚本升级、不带出令牌', () => {
   const self = 'aaaaaaaaaaaa';
   const { found, notes } = parseDiscover(
     [
@@ -159,6 +159,7 @@ test('查找项目：去重、排除中转站自己、不带出令牌', () => {
     self,
   );
   assert.deepEqual(found.map((f) => [f.runtime, f.name, f.service, f.repo, f.suggest]), [
+    ['compose', 'relay', '', 'a/relay', './install.sh'],
     ['compose', 'blog', '', 'acme/blog', 'docker compose up -d --build'],
     ['pm2', 'api', 'api', 'acme/api', './deploy.sh'],
     ['pm2', 'my-worker', 'my worker', 'acme/api', "pm2 reload 'my worker'"],

@@ -54,6 +54,8 @@ git clone https://github.com/bennywanai/ops-relay-mcp.git relay && cd relay
 git pull && ./install.sh
 ```
 
+中转站管理着自己所在的机器时，也可以让 AI 来升级：用“查找项目”把中转站自己加进来，部署命令填 `./install.sh`。升级时会断开几秒，重启后会接着跟进结果。能部署它的接入等于能更换中转站的代码，只给自己用的接入开这个权限。
+
 管理员令牌丢了就重发一个，旧的会失效，用它连接的 AI 也会断开：
 
 ```bash
