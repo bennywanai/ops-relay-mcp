@@ -64,7 +64,7 @@
     "relay": "Verifica permissões, criptografa credenciais e registra cada ação",
     "server": [
       "Seus servidores",
-      "Um ou centenas, sem instalar nenhum programa extra"
+      "Um ou centenas, sem instalar nenhum programa extra. Sistemas Linux mais antigos também funcionam"
     ]
   },
   "features": {
@@ -95,12 +95,24 @@
         "Envia os resultados para Slack, Discord, Telegram, Feishu, DingTalk ou WeCom. Requer configuração."
       ],
       [
+        "Ler e gravar arquivos e dados",
+        "Veja, adicione, altere e apague arquivos do projeto e dados no PostgreSQL, MySQL e SQLite, dentro do que você permitir."
+      ],
+      [
+        "Permissões em um painel web",
+        "Dê um token a cada IA ou colega e marque o que pode fazer em cada projeto. As mudanças valem na hora e toda ação fica registrada."
+      ],
+      [
         "Credenciais não passam pela IA",
         "Chaves SSH e tokens do GitHub são cadastrados só no relay e guardados com criptografia. Na conversa aparecem apenas os nomes."
       ],
       [
-        "Permissões e auditoria",
-        "Cada pessoa tem um token com acesso de leitura ou deploy por projeto. Toda ação fica registrada."
+        "Difícil de achar por varredura",
+        "A entrada fica em um caminho aleatório. Qualquer outro endereço devolve um 404 vazio, que não revela qual é o serviço."
+      ],
+      [
+        "Criptografia pós-quântica",
+        "As conexões HTTPS e SSH dão preferência à troca de chaves pós-quântica. No SSH, o servidor precisa do OpenSSH 9.9 ou mais recente. Se o outro lado não oferecer suporte, a criptografia comum é usada."
       ],
       [
         "Várias contas do GitHub",
@@ -114,23 +126,23 @@
     "steps": [
       [
         "Baixe o código",
-        "Preencha `DOMAIN` e `PUBLIC_URL` no `.env`."
+        "Preencha `DOMAIN` no `.env`. Domínios ficam em registros públicos, então escolha um nome que não revele a finalidade."
       ],
       [
-        "Gere a chave mestra",
-        "Coloque o resultado no `.env` como `MASTER_KEY` e guarde uma cópia separada."
+        "Gere a chave mestra e o caminho de entrada",
+        "Coloque o primeiro resultado no `.env` como `MASTER_KEY` e guarde uma cópia separada. Acrescente o segundo ao `PUBLIC_URL`, depois do domínio."
       ],
       [
         "Inicie e crie um administrador",
-        "O token de administrador aparece só uma vez. Salve-o na hora."
+        "Aparecem o token de administrador e o endereço do painel web. O token é mostrado só uma vez. Salve-o na hora."
       ],
       [
         "Importe servidores e projetos",
         "Coloque a chave privada e o inventário em `./secrets/` e execute:"
       ],
       [
-        "Convide a equipe",
-        "Por padrão, os membros não veem nada. Este exemplo permite que alice faça deploy de projetos cujo nome começa com shop-."
+        "Defina as permissões da IA",
+        "Entre nesse endereço com o token de administrador, crie um acesso e marque as permissões. Depois coloque o token dele no cliente de IA. Nunca entregue o token de administrador a uma IA."
       ]
     ],
     "example": "Ver um inventário de exemplo",
@@ -138,8 +150,9 @@
   },
   "clients": {
     "h": "Conecte seu cliente de IA",
-    "p": "O endereço MCP é `https://seu-dominio/mcp`",
+    "p": "O endereço MCP é `https://seu-dominio/CAMINHO_ALEATORIO/mcp`",
     "label": "Clientes",
+    "path": "CAMINHO_ALEATORIO",
     "token": "ops_SEU_TOKEN",
     "code": "Troque o domínio e o token pelos seus e execute:",
     "claude": [
@@ -179,6 +192,15 @@
         ]
       },
       {
+        "h": "Arquivos e dados",
+        "items": [
+          "Lista e lê arquivos da pasta do projeto",
+          "Cria, altera e apaga arquivos",
+          "Mostra a estrutura das tabelas e consulta dados",
+          "Adiciona, altera e apaga dados"
+        ]
+      },
+      {
         "h": "Administração",
         "items": [
           "Mantém a lista de servidores e projetos na conversa, sem credenciais",
@@ -207,8 +229,8 @@
         "Use um fine-grained PAT com leitura de Contents e Actions, só nos repositórios necessários."
       ],
       [
-        "Conceda deploy com cuidado",
-        "Deploy e reinício exigem confirmação, mas a decisão final cabe ao cliente de IA e a quem o usa."
+        "Permita só o necessário",
+        "Deploy e reinício pedem confirmação antes. Mudanças em arquivos e dados são feitas na hora e o que for apagado não volta, então faça backup do banco de dados."
       ],
       [
         "Mantenha `run_command` desativado",

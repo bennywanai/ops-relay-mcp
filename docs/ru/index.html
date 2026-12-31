@@ -98,7 +98,7 @@
         <div class="link">HTTPS</div>
         <div class="node mid"><h3>Kiteline</h3><p>Проверяет права, шифрует учётные данные и записывает каждое действие</p></div>
         <div class="link">SSH</div>
-        <div class="node"><h3>Ваши серверы</h3><p>Один или сотни, без установки дополнительных программ</p></div>
+        <div class="node"><h3>Ваши серверы</h3><p>Один или сотни, без установки дополнительных программ. Подойдут и старые версии Linux</p></div>
       </div>
     </div>
   </section>
@@ -113,8 +113,11 @@
         <div><h3>Деплой и откат</h3><p>Сначала вы видите план, и без подтверждения ничего не выполняется. Если что-то сломалось, одной фразы хватит, чтобы вернуть прошлую версию.</p></div>
         <div><h3>Проверка и автоматический откат</h3><p>Проверяет, что сервис действительно запустился, а если нет, возвращает прежний код. Требует настройки. Миграции базы данных не отменяются.</p></div>
         <div><h3>Уведомления о деплое</h3><p>Отправляет результаты в Telegram, Slack, Discord, Feishu, DingTalk или WeCom. Требует настройки.</p></div>
+        <div><h3>Чтение и запись файлов и данных</h3><p>Просмотр, добавление, изменение и удаление файлов проекта и данных в PostgreSQL, MySQL и SQLite в пределах выданных прав.</p></div>
+        <div><h3>Права в веб-панели</h3><p>Дайте каждому ИИ или коллеге свой токен и отметьте, что ему можно в каждом проекте. Изменения действуют сразу, все действия записываются.</p></div>
         <div><h3>Учётные данные не попадают к ИИ</h3><p>SSH-ключи и токены GitHub вводятся только на промежуточном сервере и хранятся в зашифрованном виде. В диалоге видны лишь их названия.</p></div>
-        <div><h3>Права команды и аудит</h3><p>У каждого свой токен с правом чтения или деплоя для отдельных проектов. Все действия записываются.</p></div>
+        <div><h3>Трудно найти сканированием</h3><p>Вход скрыт за случайным путём. Любой другой адрес возвращает пустую страницу 404 и не выдаёт, что это за сервис.</p></div>
+        <div><h3>Постквантовое шифрование</h3><p>Для HTTPS и SSH в первую очередь используется постквантовый обмен ключами. Для SSH на сервере нужен OpenSSH 9.9 или новее. Если другая сторона его не поддерживает, применяется обычное шифрование.</p></div>
         <div><h3>Несколько аккаунтов GitHub</h3><p>Каждый проект использует свой аккаунт для просмотра коммитов и CI и загрузки кода при деплое.</p></div>
       </div>
     </div>
@@ -129,18 +132,19 @@
           <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
 cd ops-relay-mcp
 cp .env.example .env</code></pre>
-          <p>Укажите <code>DOMAIN</code> и <code>PUBLIC_URL</code> в <code>.env</code>.</p>
+          <p>Укажите <code>DOMAIN</code> в <code>.env</code>. Домены попадают в открытые реестры, поэтому выберите имя, которое не выдаёт назначение.</p>
         </li>
         <li>
-          <h3>Создайте главный ключ</h3>
-          <pre><code>docker compose run --rm app opsmcp gen-key</code></pre>
-          <p>Запишите результат в <code>.env</code> как <code>MASTER_KEY</code> и сохраните отдельную копию.</p>
+          <h3>Создайте главный ключ и путь входа</h3>
+          <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
+docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
+          <p>Первый результат запишите в <code>.env</code> как <code>MASTER_KEY</code> и сохраните отдельную копию. Второй добавьте в <code>PUBLIC_URL</code> после домена.</p>
         </li>
         <li>
           <h3>Запустите и создайте администратора</h3>
           <pre><code>docker compose up -d --build
 docker compose exec app opsmcp init</code></pre>
-          <p>Токен администратора показывается только один раз. Сразу сохраните его.</p>
+          <p>Появятся токен администратора и адрес веб-панели. Токен показывается только один раз. Сразу сохраните его.</p>
         </li>
         <li>
           <h3>Импортируйте серверы и проекты</h3>
@@ -171,10 +175,9 @@ projects:
         service: api</code></pre></details>
         </li>
         <li>
-          <h3>Пригласите команду</h3>
-          <pre><code>docker compose exec app opsmcp user add alice
-docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
-          <p>По умолчанию участники ничего не видят. В этом примере alice может развёртывать проекты, название которых начинается с shop-.</p>
+          <h3>Настройте права ИИ</h3>
+          <pre><code>docker compose exec app opsmcp admin-url</code></pre>
+          <p>Войдите по этому адресу с токеном администратора, создайте доступ и отметьте права. Затем укажите его токен в ИИ-клиенте. Никогда не передавайте ИИ токен администратора.</p>
         </li>
       </ol>
     </div>
@@ -182,11 +185,11 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
 
   <section id="clients">
     <div class="wrap split">
-      <div class="head"><h2>Подключите ИИ-клиент</h2><p>Адрес MCP: <code>https://ваш-домен/mcp</code></p></div>
+      <div class="head"><h2>Подключите ИИ-клиент</h2><p>Адрес MCP: <code>https://ваш-домен/RANDOM_PATH/mcp</code></p></div>
       <div data-tabs="Клиенты">
         <div class="panel" data-tab="Claude Code">
           <p class="muted">Подставьте свой домен и токен и выполните:</p>
-          <pre><code>claude mcp add --transport http ops https://ops.example.com/mcp \
+          <pre><code>claude mcp add --transport http ops https://blue.example.com/RANDOM_PATH/mcp \
   --header &quot;Authorization: Bearer ops_YOUR_TOKEN&quot;</code></pre>
         </div>
         <div class="panel" data-tab="claude.ai">
@@ -228,6 +231,15 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
           </dl>
         </details>
         <details>
+          <summary>Файлы и данные</summary>
+          <dl>
+            <div><dt><code>list_files</code><code>read_file</code></dt><dd>Список и чтение файлов в папке проекта</dd></div>
+            <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>Создание, изменение и удаление файлов</dd></div>
+            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>Структура таблиц и запросы к данным</dd></div>
+            <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>Добавление, изменение и удаление данных</dd></div>
+          </dl>
+        </details>
+        <details>
           <summary>Администратор</summary>
           <dl>
             <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>Ведение списка серверов и проектов в диалоге, без учётных данных</dd></div>
@@ -248,7 +260,7 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
         <li><b>Ограничьте вход на эту машину</b>Вовремя ставьте обновления. Сделайте копии тома с данными и <code>MASTER_KEY</code> и храните их отдельно друг от друга.</li>
         <li><b>Не используйте root</b>Создайте отдельный SSH-ключ и отдельного пользователя для деплоя на каждом сервере, только с нужными правами sudo.</li>
         <li><b>Дайте токенам GitHub минимум прав</b>Используйте fine-grained PAT с доступом на чтение Contents и Actions только для нужных репозиториев.</li>
-        <li><b>Осторожно выдавайте право на деплой</b>Деплой и перезапуск требуют подтверждения, но окончательное решение остаётся за ИИ-клиентом и тем, кто им пользуется.</li>
+        <li><b>Разрешайте только нужное</b>Деплой и перезапуск сначала требуют подтверждения. Изменения файлов и данных выполняются сразу, удалённое не вернуть, поэтому сделайте копию базы данных.</li>
         <li><b>Не включайте <code>run_command</code></b>Если его включить, ИИ-сессия администратора сможет выполнять любые команды на всех серверах.</li>
       </ul>
     </div>

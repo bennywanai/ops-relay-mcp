@@ -98,7 +98,7 @@
         <div class="link">HTTPS</div>
         <div class="node mid"><h3>纸鸢</h3><p>检查权限，加密保存凭据，记录每次操作</p></div>
         <div class="link">SSH</div>
-        <div class="node"><h3>你的服务器</h3><p>一台或几百台都可以，不用另外安装软件</p></div>
+        <div class="node"><h3>你的服务器</h3><p>一台或几百台都可以，不用另外安装软件，较老的 Linux 也能用</p></div>
       </div>
     </div>
   </section>
@@ -113,8 +113,11 @@
         <div><h3>部署与回滚</h3><p>先看计划，确认后才执行。出了问题，一句话退回上一版。</p></div>
         <div><h3>健康检查与自动回滚</h3><p>部署后确认服务真的起来了，不行就自动退回之前的代码。需要配置，不会撤销数据库迁移。</p></div>
         <div><h3>部署通知</h3><p>结果发到飞书、钉钉、企业微信、Slack、Discord 或 Telegram。需要配置。</p></div>
+        <div><h3>读写文件和数据库</h3><p>在授权范围内查看、新增、修改和删除项目文件，以及 PostgreSQL、MySQL、SQLite 里的数据。</p></div>
+        <div><h3>网页后台配权限</h3><p>给每个 AI 或同事一个令牌，按项目勾选能做什么，改完立即生效。所有操作都有记录。</p></div>
         <div><h3>凭据不经过 AI</h3><p>SSH 私钥和 GitHub 令牌只在中转站本机录入，加密保存，对话里只出现名字。</p></div>
-        <div><h3>团队权限与审计</h3><p>每人一个令牌，按项目授权只读或可部署。谁做过什么都有记录。</p></div>
+        <div><h3>不易被扫描发现</h3><p>入口藏在一段随机路径下，其他地址只返回空白 404，看不出这是什么服务。</p></div>
+        <div><h3>抗量子加密</h3><p>HTTPS 和 SSH 连接优先使用抗量子的密钥交换，其中 SSH 需要服务器装有 OpenSSH 9.9 以上。对方不支持时，自动改用常规加密。</p></div>
         <div><h3>多个 GitHub 账号</h3><p>每个项目使用自己的账号，查看提交和 CI 结果，部署时拉取代码。</p></div>
       </div>
     </div>
@@ -129,18 +132,19 @@
           <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
 cd ops-relay-mcp
 cp .env.example .env</code></pre>
-          <p>在 <code>.env</code> 里填写 <code>DOMAIN</code> 和 <code>PUBLIC_URL</code>。</p>
+          <p>在 <code>.env</code> 里填写 <code>DOMAIN</code>。域名会公开登记，请用看不出用途的名字。</p>
         </li>
         <li>
-          <h3>生成主密钥</h3>
-          <pre><code>docker compose run --rm app opsmcp gen-key</code></pre>
-          <p>把输出填到 <code>.env</code> 的 <code>MASTER_KEY</code>，并单独备份。</p>
+          <h3>生成主密钥和入口路径</h3>
+          <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
+docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
+          <p>第一行的输出填到 <code>.env</code> 的 <code>MASTER_KEY</code>，并单独备份。第二行的输出接在 <code>PUBLIC_URL</code> 的域名后面。</p>
         </li>
         <li>
           <h3>启动并创建管理员</h3>
           <pre><code>docker compose up -d --build
 docker compose exec app opsmcp init</code></pre>
-          <p>管理员令牌只显示一次，请立即保存。</p>
+          <p>会显示管理员令牌和网页后台的地址。令牌只显示一次，请立即保存。</p>
         </li>
         <li>
           <h3>导入服务器和项目</h3>
@@ -171,10 +175,9 @@ projects:
         service: api</code></pre></details>
         </li>
         <li>
-          <h3>邀请团队成员</h3>
-          <pre><code>docker compose exec app opsmcp user add alice
-docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
-          <p>成员默认什么都看不到。上面的例子允许 alice 部署名字以 shop- 开头的项目。</p>
+          <h3>在后台给 AI 配权限</h3>
+          <pre><code>docker compose exec app opsmcp admin-url</code></pre>
+          <p>用管理员令牌登录这个地址，新建一个接入并勾选权限，再把它的令牌填到 AI 客户端。不要把管理员令牌交给 AI。</p>
         </li>
       </ol>
     </div>
@@ -182,11 +185,11 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
 
   <section id="clients">
     <div class="wrap split">
-      <div class="head"><h2>连接你的 AI 客户端</h2><p>MCP 地址是 <code>https://你的域名/mcp</code></p></div>
+      <div class="head"><h2>连接你的 AI 客户端</h2><p>MCP 地址是 <code>https://你的域名/随机路径/mcp</code></p></div>
       <div data-tabs="客户端">
         <div class="panel" data-tab="Claude Code">
           <p class="muted">把域名和令牌换成你自己的，然后运行：</p>
-          <pre><code>claude mcp add --transport http ops https://ops.example.com/mcp \
+          <pre><code>claude mcp add --transport http ops https://blue.example.com/随机路径/mcp \
   --header &quot;Authorization: Bearer ops_你的令牌&quot;</code></pre>
         </div>
         <div class="panel" data-tab="claude.ai">
@@ -228,6 +231,15 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
           </dl>
         </details>
         <details>
+          <summary>文件和数据</summary>
+          <dl>
+            <div><dt><code>list_files</code><code>read_file</code></dt><dd>列出和读取项目目录里的文件</dd></div>
+            <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>新建、修改和删除文件</dd></div>
+            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>查看表结构，查询数据</dd></div>
+            <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>新增、修改和删除数据</dd></div>
+          </dl>
+        </details>
+        <details>
           <summary>管理员</summary>
           <dl>
             <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>在对话里维护服务器和项目清单，不含凭据</dd></div>
@@ -248,7 +260,7 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
         <li><b>限制谁能登录这台机器</b>及时打补丁。数据卷和 <code>MASTER_KEY</code> 都要备份，并分开存放。</li>
         <li><b>不要直接用 root</b>给中转站单独生成 SSH 密钥，在服务器上使用专门的部署用户，只给必要的 sudo 权限。</li>
         <li><b>GitHub 令牌只给最小权限</b>建议使用 fine-grained PAT，只开放所需仓库的 Contents 和 Actions 只读权限。</li>
-        <li><b>谨慎授予部署权限</b>部署和重启需要确认，但最终是否执行取决于 AI 客户端和使用者。</li>
+        <li><b>按需要勾选权限</b>部署和重启会先确认。文件和数据的增删改会直接执行，删除后无法恢复，请先备份数据库。</li>
         <li><b>保持 <code>run_command</code> 关闭</b>开启后，管理员的 AI 会话可以在所有服务器上执行任意命令。</li>
       </ul>
     </div>

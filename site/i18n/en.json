@@ -64,7 +64,7 @@
     "relay": "Checks permissions, encrypts credentials and records every action",
     "server": [
       "Your servers",
-      "One or hundreds, with no extra software to install"
+      "One or hundreds, with no extra software to install. Older Linux systems work too"
     ]
   },
   "features": {
@@ -95,12 +95,24 @@
         "Send results to Slack, Discord, Telegram, Feishu, DingTalk or WeCom. Requires setup."
       ],
       [
+        "Read and write files and data",
+        "View, add, change and delete project files and data in PostgreSQL, MySQL and SQLite, within the access you allow."
+      ],
+      [
+        "Permissions in a web panel",
+        "Give each AI or teammate a token and tick what it may do in each project. Changes apply at once, and every action is recorded."
+      ],
+      [
         "Credentials stay away from AI",
         "SSH keys and GitHub tokens are entered only on the relay itself and stored encrypted. Conversations show only their names."
       ],
       [
-        "Team permissions and audit log",
-        "Each person has a token with read or deploy access per project. Every action is recorded."
+        "Hard to find by scanning",
+        "The entrance sits under a random path. Every other address returns a blank 404 that does not reveal what is running."
+      ],
+      [
+        "Post-quantum encryption",
+        "HTTPS and SSH connections prefer post-quantum key exchange. SSH needs OpenSSH 9.9 or later on the server. If the other side does not support it, standard encryption is used."
       ],
       [
         "Multiple GitHub accounts",
@@ -114,23 +126,23 @@
     "steps": [
       [
         "Download the code",
-        "Fill in `DOMAIN` and `PUBLIC_URL` in `.env`."
+        "Fill in `DOMAIN` in `.env`. Domain names are publicly recorded, so pick one that does not hint at its purpose."
       ],
       [
-        "Generate the master key",
-        "Put the output in `.env` as `MASTER_KEY`, and keep a separate backup."
+        "Generate the master key and entry path",
+        "Put the first output in `.env` as `MASTER_KEY` and keep a separate backup. Add the second to `PUBLIC_URL`, after the domain."
       ],
       [
         "Start it and create an admin",
-        "The admin token is shown only once, so save it right away."
+        "This shows the admin token and the address of the web panel. The token is shown only once, so save it right away."
       ],
       [
         "Import servers and projects",
         "Put your private key and inventory file in `./secrets/`, then run:"
       ],
       [
-        "Invite your team",
-        "Members see nothing by default. This example lets alice deploy projects whose names start with shop-."
+        "Set the AI's permissions",
+        "Log in at this address with the admin token, create an access entry and tick its permissions. Then give its token to your AI client. Never give the admin token to an AI."
       ]
     ],
     "example": "See an example inventory",
@@ -138,8 +150,9 @@
   },
   "clients": {
     "h": "Connect your AI client",
-    "p": "The MCP address is `https://your-domain/mcp`",
+    "p": "The MCP address is `https://your-domain/RANDOM_PATH/mcp`",
     "label": "Clients",
+    "path": "RANDOM_PATH",
     "token": "ops_YOUR_TOKEN",
     "code": "Replace the domain and token with your own, then run:",
     "claude": [
@@ -179,6 +192,15 @@
         ]
       },
       {
+        "h": "Files and data",
+        "items": [
+          "List and read files in the project folder",
+          "Create, change and delete files",
+          "See table structure and query data",
+          "Add, change and delete data"
+        ]
+      },
+      {
         "h": "Admin",
         "items": [
           "Maintain the list of servers and projects in conversation, without credentials",
@@ -207,8 +229,8 @@
         "Use a fine-grained PAT with read-only access to Contents and Actions, only for the repositories you need."
       ],
       [
-        "Grant deploy access carefully",
-        "Deploying and restarting require confirmation, but the AI client and its user have the final say."
+        "Allow only what is needed",
+        "Deploying and restarting ask for confirmation first. File and data changes run right away and deletions cannot be undone, so back up your database."
       ],
       [
         "Keep `run_command` off",

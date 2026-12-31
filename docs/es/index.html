@@ -98,7 +98,7 @@
         <div class="link">HTTPS</div>
         <div class="node mid"><h3>Kiteline</h3><p>Comprueba permisos, cifra las credenciales y registra cada acción</p></div>
         <div class="link">SSH</div>
-        <div class="node"><h3>Tus servidores</h3><p>Uno o cientos, sin instalar nada más en ellos</p></div>
+        <div class="node"><h3>Tus servidores</h3><p>Uno o cientos, sin instalar nada más en ellos. También sirven sistemas Linux antiguos</p></div>
       </div>
     </div>
   </section>
@@ -113,8 +113,11 @@
         <div><h3>Desplegar y revertir</h3><p>Primero ves el plan y nada se ejecuta sin tu confirmación. Si algo falla, vuelves a la versión anterior con una frase.</p></div>
         <div><h3>Comprobación y reversión automática</h3><p>Confirma que el servicio arrancó y, si no, vuelve al código anterior. Requiere configuración. No deshace migraciones de base de datos.</p></div>
         <div><h3>Avisos de despliegue</h3><p>Envía los resultados a Slack, Discord, Telegram, Feishu, DingTalk o WeCom. Requiere configuración.</p></div>
+        <div><h3>Leer y escribir archivos y datos</h3><p>Consulta, añade, cambia y borra archivos del proyecto y datos en PostgreSQL, MySQL y SQLite, dentro de lo que permitas.</p></div>
+        <div><h3>Permisos desde un panel web</h3><p>Da un token a cada IA o compañero y marca qué puede hacer en cada proyecto. Los cambios se aplican al momento y todo queda registrado.</p></div>
         <div><h3>Las credenciales no pasan por la IA</h3><p>Las claves SSH y los tokens de GitHub se introducen solo en el relé y se guardan cifrados. En la conversación solo aparecen sus nombres.</p></div>
-        <div><h3>Permisos y auditoría</h3><p>Cada persona tiene un token con acceso de lectura o despliegue por proyecto. Todo queda registrado.</p></div>
+        <div><h3>Difícil de encontrar con escaneos</h3><p>La entrada está en una ruta aleatoria. Cualquier otra dirección devuelve un 404 vacío que no revela qué servicio es.</p></div>
+        <div><h3>Cifrado poscuántico</h3><p>Las conexiones HTTPS y SSH dan prioridad al intercambio de claves poscuántico. En SSH, el servidor necesita OpenSSH 9.9 o posterior. Si el otro lado no lo admite, se usa el cifrado habitual.</p></div>
         <div><h3>Varias cuentas de GitHub</h3><p>Cada proyecto usa su propia cuenta para ver commits y resultados de CI y para descargar el código al desplegar.</p></div>
       </div>
     </div>
@@ -129,18 +132,19 @@
           <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
 cd ops-relay-mcp
 cp .env.example .env</code></pre>
-          <p>Rellena <code>DOMAIN</code> y <code>PUBLIC_URL</code> en <code>.env</code>.</p>
+          <p>Rellena <code>DOMAIN</code> en <code>.env</code>. Los dominios quedan en registros públicos, así que elige un nombre que no delate su uso.</p>
         </li>
         <li>
-          <h3>Genera la clave maestra</h3>
-          <pre><code>docker compose run --rm app opsmcp gen-key</code></pre>
-          <p>Copia el resultado en <code>.env</code> como <code>MASTER_KEY</code> y guarda una copia aparte.</p>
+          <h3>Genera la clave maestra y la ruta de entrada</h3>
+          <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
+docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
+          <p>Copia el primer resultado en <code>.env</code> como <code>MASTER_KEY</code> y guarda una copia aparte. Añade el segundo a <code>PUBLIC_URL</code>, después del dominio.</p>
         </li>
         <li>
           <h3>Inicia y crea un administrador</h3>
           <pre><code>docker compose up -d --build
 docker compose exec app opsmcp init</code></pre>
-          <p>El token de administrador se muestra una sola vez. Guárdalo enseguida.</p>
+          <p>Verás el token de administrador y la dirección del panel web. El token se muestra una sola vez. Guárdalo enseguida.</p>
         </li>
         <li>
           <h3>Importa servidores y proyectos</h3>
@@ -171,10 +175,9 @@ projects:
         service: api</code></pre></details>
         </li>
         <li>
-          <h3>Invita a tu equipo</h3>
-          <pre><code>docker compose exec app opsmcp user add alice
-docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
-          <p>Los miembros no ven nada por defecto. Este ejemplo permite a alice desplegar los proyectos cuyo nombre empieza por shop-.</p>
+          <h3>Configura los permisos de la IA</h3>
+          <pre><code>docker compose exec app opsmcp admin-url</code></pre>
+          <p>Entra en esta dirección con el token de administrador, crea un acceso y marca sus permisos. Después pon su token en el cliente de IA. Nunca des a una IA el token de administrador.</p>
         </li>
       </ol>
     </div>
@@ -182,11 +185,11 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
 
   <section id="clients">
     <div class="wrap split">
-      <div class="head"><h2>Conecta tu cliente de IA</h2><p>La dirección MCP es <code>https://tu-dominio/mcp</code></p></div>
+      <div class="head"><h2>Conecta tu cliente de IA</h2><p>La dirección MCP es <code>https://tu-dominio/RUTA_ALEATORIA/mcp</code></p></div>
       <div data-tabs="Clientes">
         <div class="panel" data-tab="Claude Code">
           <p class="muted">Sustituye el dominio y el token por los tuyos y ejecuta:</p>
-          <pre><code>claude mcp add --transport http ops https://ops.example.com/mcp \
+          <pre><code>claude mcp add --transport http ops https://blue.example.com/RUTA_ALEATORIA/mcp \
   --header &quot;Authorization: Bearer ops_TU_TOKEN&quot;</code></pre>
         </div>
         <div class="panel" data-tab="claude.ai">
@@ -228,6 +231,15 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
           </dl>
         </details>
         <details>
+          <summary>Archivos y datos</summary>
+          <dl>
+            <div><dt><code>list_files</code><code>read_file</code></dt><dd>Lista y lee archivos de la carpeta del proyecto</dd></div>
+            <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>Crea, cambia y borra archivos</dd></div>
+            <div><dt><code>data_schema</code><code>query_data</code></dt><dd>Muestra la estructura de las tablas y consulta datos</dd></div>
+            <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>Añade, cambia y borra datos</dd></div>
+          </dl>
+        </details>
+        <details>
           <summary>Administración</summary>
           <dl>
             <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>Mantiene la lista de servidores y proyectos en la conversación, sin credenciales</dd></div>
@@ -248,7 +260,7 @@ docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
         <li><b>Limita quién puede entrar en esta máquina</b>Instala las actualizaciones pronto. Haz copias del volumen de datos y de <code>MASTER_KEY</code>, y guárdalas por separado.</li>
         <li><b>No uses root</b>Crea una clave SSH exclusiva para el relé y un usuario de despliegue en cada servidor, solo con los permisos sudo necesarios.</li>
         <li><b>Da a los tokens de GitHub el mínimo acceso</b>Usa un fine-grained PAT con lectura de Contents y Actions, solo en los repositorios necesarios.</li>
-        <li><b>Concede el despliegue con cuidado</b>Desplegar y reiniciar requieren confirmación, pero la decisión final depende del cliente de IA y de quien lo usa.</li>
+        <li><b>Permite solo lo necesario</b>Desplegar y reiniciar piden confirmación antes. Los cambios en archivos y datos se ejecutan al momento y lo borrado no se recupera, así que haz una copia de la base de datos.</li>
         <li><b>Mantén <code>run_command</code> desactivado</b>Si se activa, la sesión de IA de un administrador puede ejecutar cualquier comando en todos los servidores.</li>
       </ul>
     </div>

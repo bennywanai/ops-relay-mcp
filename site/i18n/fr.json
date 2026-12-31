@@ -64,7 +64,7 @@
     "relay": "Vérifie les droits, chiffre les identifiants et enregistre chaque action",
     "server": [
       "Vos serveurs",
-      "Un seul ou des centaines, sans logiciel supplémentaire à installer"
+      "Un seul ou des centaines, sans logiciel supplémentaire. Les anciens systèmes Linux conviennent aussi"
     ]
   },
   "features": {
@@ -95,12 +95,24 @@
         "Envoie les résultats vers Slack, Discord, Telegram, Feishu, DingTalk ou WeCom. À configurer."
       ],
       [
+        "Lire et écrire fichiers et données",
+        "Consultez, ajoutez, modifiez et supprimez les fichiers du projet et les données PostgreSQL, MySQL et SQLite, dans la limite des droits accordés."
+      ],
+      [
+        "Droits gérés dans un panneau web",
+        "Donnez un jeton à chaque IA ou collègue et cochez ce qu'il peut faire dans chaque projet. Les changements sont immédiats et chaque action est enregistrée."
+      ],
+      [
         "Les identifiants ne passent pas par l'IA",
         "Les clés SSH et jetons GitHub sont saisis uniquement sur le relais et stockés chiffrés. Seuls leurs noms apparaissent dans les conversations."
       ],
       [
-        "Droits d'équipe et audit",
-        "Chaque personne a un jeton, en lecture ou en déploiement selon le projet. Chaque action est enregistrée."
+        "Difficile à repérer par balayage",
+        "L'entrée se trouve sous un chemin aléatoire. Toute autre adresse renvoie une page 404 vide qui ne révèle pas le service."
+      ],
+      [
+        "Chiffrement post-quantique",
+        "Les connexions HTTPS et SSH privilégient un échange de clés post-quantique. Pour SSH, le serveur doit avoir OpenSSH 9.9 ou plus récent. Si l'autre côté ne le prend pas en charge, le chiffrement classique est utilisé."
       ],
       [
         "Plusieurs comptes GitHub",
@@ -114,23 +126,23 @@
     "steps": [
       [
         "Téléchargez le code",
-        "Renseignez `DOMAIN` et `PUBLIC_URL` dans `.env`."
+        "Renseignez `DOMAIN` dans `.env`. Les noms de domaine figurent dans des registres publics : choisissez-en un qui ne révèle pas son usage."
       ],
       [
-        "Générez la clé maîtresse",
-        "Placez le résultat dans `.env` sous `MASTER_KEY` et gardez-en une copie à part."
+        "Générez la clé maîtresse et le chemin d'entrée",
+        "Placez le premier résultat dans `.env` sous `MASTER_KEY` et gardez-en une copie à part. Ajoutez le second à `PUBLIC_URL`, après le domaine."
       ],
       [
         "Démarrez et créez un administrateur",
-        "Le jeton administrateur n'est affiché qu'une fois. Enregistrez-le tout de suite."
+        "Le jeton administrateur et l'adresse du panneau web s'affichent. Le jeton n'apparaît qu'une fois. Enregistrez-le tout de suite."
       ],
       [
         "Importez serveurs et projets",
         "Placez la clé privée et l'inventaire dans `./secrets/`, puis lancez :"
       ],
       [
-        "Invitez votre équipe",
-        "Par défaut, les membres ne voient rien. Cet exemple permet à alice de déployer les projets dont le nom commence par shop-."
+        "Réglez les droits de l'IA",
+        "Connectez-vous à cette adresse avec le jeton administrateur, créez un accès et cochez ses droits. Placez ensuite son jeton dans le client d'IA. Ne donnez jamais le jeton administrateur à une IA."
       ]
     ],
     "example": "Voir un exemple d'inventaire",
@@ -138,8 +150,9 @@
   },
   "clients": {
     "h": "Connectez votre client d'IA",
-    "p": "L'adresse MCP est `https://votre-domaine/mcp`",
+    "p": "L'adresse MCP est `https://votre-domaine/CHEMIN_ALEATOIRE/mcp`",
     "label": "Clients",
+    "path": "CHEMIN_ALEATOIRE",
     "token": "ops_VOTRE_JETON",
     "code": "Remplacez le domaine et le jeton par les vôtres, puis lancez :",
     "claude": [
@@ -179,6 +192,15 @@
         ]
       },
       {
+        "h": "Fichiers et données",
+        "items": [
+          "Liste et lit les fichiers du dossier du projet",
+          "Crée, modifie et supprime des fichiers",
+          "Affiche la structure des tables et interroge les données",
+          "Ajoute, modifie et supprime des données"
+        ]
+      },
+      {
         "h": "Administration",
         "items": [
           "Gère la liste des serveurs et projets en conversation, sans identifiants",
@@ -207,8 +229,8 @@
         "Utilisez un fine-grained PAT en lecture seule sur Contents et Actions, pour les seuls dépôts nécessaires."
       ],
       [
-        "Accordez le déploiement avec prudence",
-        "Déployer et redémarrer demandent une confirmation, mais la décision finale revient au client d'IA et à son utilisateur."
+        "N'autorisez que le nécessaire",
+        "Déployer et redémarrer demandent d'abord une confirmation. Les changements de fichiers et de données sont immédiats et une suppression est définitive : sauvegardez votre base de données."
       ],
       [
         "Laissez `run_command` désactivé",
