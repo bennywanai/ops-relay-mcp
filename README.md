@@ -1,15 +1,15 @@
-# 牧码（ops-relay-mcp）
+# 纸鸢（ops-relay-mcp）
 
 **离开电脑，照样写代码。**
 
 **官网：<https://bennywanai.github.io/ops-relay-mcp/>**
 
-在 Claude 等 AI 的云环境里写代码，提交到 GitHub，再让 AI 通过牧码部署到你自己的服务器、查日志、排查问题，不用守着自己的电脑。
+在 Claude 等 AI 的云环境里写代码，提交到 GitHub，再让 AI 通过纸鸢部署到你自己的服务器、查日志、排查问题，不用守着自己的电脑。
 
-牧码是一个自己部署的 MCP 中转站。服务器多，可以单独用一台来装；只有一台，也可以直接装在上面（需要 80 和 443 端口空闲，或者接到你现有的反向代理后面）。任何支持远程 MCP 的 AI 客户端（Claude、Codex、Gemini、Grok…）都能连接。
+纸鸢是一个自己部署的 MCP 中转站。服务器多，可以单独用一台来装；只有一台，也可以直接装在上面（需要 80 和 443 端口空闲，或者接到你现有的反向代理后面）。任何支持远程 MCP 的 AI 客户端（Claude、Codex、Gemini、Grok…）都能连接。
 
 ```
- Claude / Codex / Gemini / …            牧码（ops-relay-mcp）                    你的服务器们
+ Claude / Codex / Gemini / …            纸鸢（ops-relay-mcp）                    你的服务器们
 ┌──────────────────────────┐  HTTPS  ┌─────────────────────────────┐  SSH   ┌──────────────┐
 │  "shop-api 线上报什么错？" │ ──────▶ │ 鉴权 → 权限 → 审计            │ ─────▶ │ web-1 … web-N │
 │  "把 pay-bot 部署到最新"   │  /mcp   │ 清单：项目/服务器/GitHub 账号  │        └──────────────┘
