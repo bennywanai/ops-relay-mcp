@@ -33,8 +33,8 @@ const projectBody = z.object({ create, description: optional, repo: optional, br
 const targetBody = z.object({
   create, project: z.string(), server: z.string().min(1, '请选择服务器'), env: name, runtime: z.enum(RUNTIMES),
   workdir: optional.refine((s) => !s || s.startsWith('/'), '项目目录要写完整路径，以 / 开头'),
-  service: optional, log_command: optional, deploy_command: optional, restart_command: optional,
-  git_update: z.boolean(), health_url: optional, health_command: optional, health_timeout: z.number('等待时间要填数字').int().min(5).max(600), auto_rollback: z.boolean(),
+  service: optional, log_command: optional, deploy_command: optional, restart_command: optional, rollback_command: optional,
+  git_update: z.boolean(), health_url: optional,
 });
 
 /** 这些字段只进不出：不返回给页面，也不写进操作记录 */

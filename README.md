@@ -27,12 +27,12 @@
 | 工具 | 作用 |
 | --- | --- |
 | `list_projects` | 按关键字、标签搜索项目，返回仓库、权限和部署配置 |
-| `get_logs` | 取日志，自动适配 compose / docker / pm2 / journald，其它的用自定义命令；支持服务器端 `grep`、`since` |
+| `get_logs` | 取日志，自动适配 compose / docker / pm2 / journald / 日志文件；支持服务器端 `grep`、`since` |
 | `diagnose` | 出问题先用它。传项目：状态、当前提交、报错日志、最近部署；传服务器：负载、内存、磁盘、进程、容器；都不传：检查全部，只列出有问题的 |
-| `deploy` | 先返回执行计划，`confirm=true` 才执行；后台运行、多台滚动、失败即停；可配健康检查和失败自动回滚 |
-| `rollback` | 按部署历史退回上一个版本，同样先看计划再 `confirm=true`；连续回滚会一步步往前退 |
+| `deploy` | 更新代码并执行项目的部署命令；后台运行、多台滚动、失败即停；断线后继续跑完；可配健康检查 |
+| `rollback` | 按部署历史退回上一个版本，或执行项目自己的回滚命令；连续回滚会一步步往前退 |
 | `get_deployment` | 部署进度、输出、历史（含前后提交） |
-| `restart` | 重启服务，同样需要 `confirm=true` |
+| `restart` | 执行项目的重启命令 |
 | `list_files` / `read_file` / `write_file` / `edit_file` / `delete_file` | 项目目录里文件的增删改查，单个文件最大 256 KB |
 | `data_schema` / `query_data` / `insert_data` / `update_data` / `delete_data` | 项目数据库的增删改查，支持 PostgreSQL、MySQL / MariaDB、SQLite |
 | `run_command` | 在项目目录里执行任意命令，要单独授权 |
@@ -83,34 +83,39 @@ docker compose exec app opsmcp init
 
 ### 部署目标怎么配
 
-| runtime | `service` 含义 | 默认日志 | 默认部署（git 更新之后） | 默认重启 |
+| runtime | `service` 含义 | 默认日志 | 部署命令示例 | 重启命令示例 |
 | --- | --- | --- | --- | --- |
-| `compose` | 服务名（可省略） | `docker compose logs` | `docker compose up -d --build` | `docker compose restart` |
-| `docker` | 容器名 | `docker logs` | 必须配 `deploy_command` | `docker restart` |
-| `pm2` | 进程名 | `pm2 logs` | `pm2 reload` | `pm2 restart` |
-| `systemd` | 单元名 | `journalctl -u` | `sudo -n systemctl restart` | 同左 |
-| `custom` | — | 必须配 `log_command` | 必须配 `deploy_command` | 必须配 `restart_command` |
+| `compose` | 服务名（可省略） | `docker compose logs` | `docker compose up -d --build` | `docker compose restart web` |
+| `docker` | 容器名 | `docker logs` | 自己的脚本 | `docker restart web` |
+| `pm2` | 进程名 | `pm2 logs` | `npm ci && pm2 reload api --update-env` | `pm2 restart api` |
+| `systemd` | 单元名 | `journalctl -u` | `sudo -n systemctl restart api` | 同左 |
+| `custom` | — | 必须配 `log_command` | 自己的脚本 | 自己的脚本 |
 
-目标服务器没有 bash 时会改用 sh（如 Alpine），没有 `docker compose` 时会改用老版 `docker-compose`，root 登录且没装 sudo 时会直接执行。自定义命令读不到标准输入，需要确认的命令请加 `-y` 之类的参数。
+**部署和重启命令必须自己填，中转站不猜。** 没填 `deploy_command` 就不能部署和回滚，没填 `restart_command` 就不能重启，只能查看。项目有自己的部署脚本时填它，例如 `./deploy.sh`，免得绕过脚本里的检查和分步切换。
 
 日志在文件里的，运行方式选“自定义命令”，日志命令写 `tail -n "$LINES" /var/log/my-app.log`。
 
-任何一项都可以用 `log_command` / `deploy_command` / `restart_command` 覆盖。
+部署、回滚和重启没有二次确认，调用后立即执行。谁能做由后台权限决定。
 
-部署流程：进入 `workdir` → 如果是 git 仓库就 `fetch`，切到目标分支并 **只允许快进**（服务器上有分叉的本地提交会直接失败，不会被覆盖）；目标是标签或提交哈希时 detach 到该版本 → 执行 `deploy_command` 或上表默认命令。项目关联了 GitHub 账号时，令牌只在更新代码这一步通过环境变量提供给 git（仅对 `https://github.com` 远端生效），不落盘，`deploy_command` 读不到。`deploy_command` 里可以用 `$DEPLOY_PROJECT`、`$DEPLOY_ENV`、`$DEPLOY_REF`。
+目标服务器没有 bash 时会改用 sh（如 Alpine），没有 `docker compose` 时会改用老版 `docker-compose`，root 登录且没装 sudo 时会直接执行。自定义命令读不到标准输入，需要确认的命令请加 `-y` 之类的参数。日志命令可以用 `log_command` 覆盖。
 
-### 健康检查与自动回滚
+部署时先更新代码（`git_update`，默认打开）：`fetch` 后切到目标分支，**只允许快进**，服务器上有分叉的本地提交会直接失败，不会被覆盖；目标是标签或提交哈希时 detach 到该版本。目录不是 git 仓库会报错。然后执行 `deploy_command`，里面可以用 `$DEPLOY_PROJECT`、`$DEPLOY_ENV`、`$DEPLOY_REF`。项目关联了 GitHub 账号时，令牌只在更新代码这一步通过环境变量提供给 git（仅对 `https://github.com` 远端生效），不落盘，`deploy_command` 读不到。
 
-命令执行成功不等于服务真的起来了。给部署目标加上检查，部署后中转站会在那台服务器上反复探测，连续两次通过才算成功：
+部署脚本自己会拉代码的，关掉 `git_update`，需要回滚就再填 `rollback_command`：
 
 ```yaml
-health_url: http://127.0.0.1:3000/health   # 需要服务器上有 curl；2xx/3xx 算健康
-# health_command: ./scripts/check.sh       # 或者用命令，退出码 0 算健康
-health_timeout: 60                         # 最多等多少秒，5 到 600，默认 60
-auto_rollback: true                        # 默认关闭
+git_update: false
+deploy_command: ./deploy.sh
+rollback_command: ./deploy.sh --rollback
 ```
 
-`auto_rollback` 打开后，部署命令或健康检查失败时，会把**失败的那台**退回部署前的提交并重新执行部署命令。滚动部署中已经成功的其它服务器不会跟着退，需要的话再用 `rollback`。SSH 中断时不会自动回滚，因为远端命令可能还在跑。回滚只针对代码，**不会撤销数据库迁移**。
+`git_update` 打开时，回滚是检出上一个版本再执行 `deploy_command`。回滚只针对代码，**不会撤销数据库迁移**。
+
+**新项目**：服务器上还没有代码时，填好仓库和一个还不存在的目录，第一次 `deploy` 只拉代码、不启动，这时可以还没填部署命令。准备好 `.env` 等配置、填好部署命令，再部署一次。
+
+**断线**：部署在服务器上独立运行，SSH 断开或中转站重启都不会打断它，重新连上后会接着跟进结果。输出和退出码存在服务器的 `~/.ops-deploy/`。同一个目录上一次还没跑完时，不能再部署。最长等 60 分钟。
+
+**健康检查**：填了 `health_url`（如 `http://127.0.0.1:3000/health`），部署后会从那台服务器上反复访问，60 秒内连续两次返回 2xx/3xx 才算成功。服务器上要有 curl。
 
 ### 部署结果通知
 
@@ -208,7 +213,7 @@ FOFA、Shodan、ZoomEye 这类网络测绘平台会不停扫描全网，按页�
 - 首次连接某台服务器时会记录它的主机指纹，之后指纹变化会拒绝连接；服务器重装后，管理员在网页后台点“重新核对指纹”。
 - 能登录网页后台就等于能控制全部服务器，管理员令牌要像 root 密码一样保管，只在 HTTPS 下使用后台。
 - 文件和数据的增删改在有权限时直接执行，没有二次确认，删除后无法恢复。请先做好数据库备份，按需要勾选。
-- `deploy` 和 `restart` 需要显式 `confirm=true`，但最终是否执行取决于 AI 客户端和使用者；给成员授权 `deploy` 前请想清楚。
+- `deploy`、`rollback`、`restart` 没有二次确认，AI 调用后立即执行；给接入勾选“更新”和“重启”权限前请想清楚。
 - 日志和命令输出返回给 AI 之前，会把常见格式的密码、令牌、私钥、连接串打码。这是按格式匹配的兜底，不保证识别所有写法；数据库里存的部署输出是原文。
 - `run_command` 权限等于把那台服务器的登录用户交给 AI，只在需要时勾选。
 
@@ -234,7 +239,7 @@ src/
   data.ts         数据库语句生成与结果解析
   runtime.ts      各种 runtime 的日志/状态/部署命令生成（含 shell 转义）
   ssh.ts          SSH 连接池、跳板机、主机指纹校验
-  deployments.ts  后台部署任务、健康检查、自动回滚
+  deployments.ts  后台部署任务、断线续跟、健康检查
   notify.ts       部署结果通知
   redact.ts       输出打码
   github.ts       验证 GitHub 令牌

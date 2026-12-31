@@ -29,6 +29,8 @@ let memberToken: string;
 let sshServer: ssh2.Server;
 let httpServer: import('node:http').Server;
 let hookServer: http.Server;
+/** “web”项目的网站，代码里有 broken 就返回 500 */
+let site: http.Server;
 const hooks: any[] = [];
 const clients: Client[] = [];
 
@@ -158,6 +160,8 @@ after(async () => {
   sshServer.close();
   hookServer.close();
   hookServer.closeAllConnections();
+  site?.close();
+  site?.closeAllConnections();
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -207,24 +211,20 @@ test('成员只能读被授权的项目，不能部署，也看不到别的项�
 
   const hidden = await call(c, 'get_logs', { project: 'secret-billing' });
   assert.ok(hidden.isError && !hidden.text.includes('top-secret'));
-  const deploy = await call(c, 'deploy', { project: 'shop-api', confirm: true });
+  const deploy = await call(c, 'deploy', { project: 'shop-api' });
   assert.ok(deploy.isError);
   assert.match(deploy.text, /没有“运行-更新”权限/);
-  const restart = await call(c, 'restart', { project: 'shop-api', confirm: true });
+  const restart = await call(c, 'restart', { project: 'shop-api' });
   assert.ok(restart.isError);
 });
 
-test('部署：先预览，确认后更新代码并执行部署命令', async () => {
+test('部署：更新代码并执行部署命令，返回实际步骤', async () => {
   const c = await connect(adminToken);
   const workdir = path.join(tmp, 'srv', 'shop-api');
   const beforeSha = git(workdir, 'rev-parse', 'HEAD');
 
-  const plan = JSON.parse((await call(c, 'deploy', { project: 'shop-api' })).text);
-  assert.equal(plan.dry_run, true);
-  assert.equal(git(workdir, 'rev-parse', 'HEAD'), beforeSha, '预览不应改动服务器');
-  assert.equal(fs.existsSync(path.join(workdir, 'deployed.txt')), false);
-
-  const started = JSON.parse((await call(c, 'deploy', { project: 'shop-api', confirm: true })).text);
+  const started = JSON.parse((await call(c, 'deploy', { project: 'shop-api' })).text);
+  assert.ok(started.servers[0].steps.some((x: string) => x.startsWith('echo "deployed')));
   const done = JSON.parse((await call(c, 'get_deployment', { id: started.deployment_id, wait_seconds: 30 })).text);
   assert.equal(done.status, 'success', done.output_tail);
   assert.equal(done.results[0].before, beforeSha.slice(0, 12));
@@ -233,7 +233,7 @@ test('部署：先预览，确认后更新代码并执行部署命令', async ()
   assert.equal(fs.readFileSync(path.join(workdir, 'deployed.txt'), 'utf8'), 'deployed shop-api@main\n');
 
   // 回滚到旧提交
-  const back = JSON.parse((await call(c, 'deploy', { project: 'shop-api', ref: beforeSha, confirm: true })).text);
+  const back = JSON.parse((await call(c, 'deploy', { project: 'shop-api', ref: beforeSha })).text);
   const rolled = JSON.parse((await call(c, 'get_deployment', { id: back.deployment_id, wait_seconds: 30 })).text);
   assert.equal(rolled.status, 'success', rolled.output_tail);
   assert.equal(fs.readFileSync(path.join(workdir, 'app.txt'), 'utf8'), 'v1\n');
@@ -246,8 +246,8 @@ test('部署：先预览，确认后更新代码并执行部署命令', async ()
 
 test('部署命令失败会如实报告', async () => {
   const c = await connect(adminToken);
-  ctx.store.upsertTarget({ project: 'secret-billing', server: 'fake-1', workdir: tmp, deploy_command: 'echo about-to-fail; exit 3' });
-  const started = JSON.parse((await call(c, 'deploy', { project: 'secret-billing', confirm: true })).text);
+  ctx.store.upsertTarget({ project: 'secret-billing', server: 'fake-1', workdir: tmp, git_update: false, deploy_command: 'echo about-to-fail; exit 3' });
+  const started = JSON.parse((await call(c, 'deploy', { project: 'secret-billing' })).text);
   const done = JSON.parse((await call(c, 'get_deployment', { id: started.deployment_id, wait_seconds: 30 })).text);
   assert.equal(done.status, 'failed');
   assert.equal(done.results[0].exit_code, 3);
@@ -256,19 +256,17 @@ test('部署命令失败会如实报告', async () => {
 
 test('重启', async () => {
   const c = await connect(adminToken);
-  const dry = JSON.parse((await call(c, 'restart', { project: 'shop-api' })).text);
-  assert.equal(dry.dry_run, true);
-  assert.match((await call(c, 'restart', { project: 'shop-api', confirm: true })).text, /fake-1: 成功/);
+  assert.match((await call(c, 'restart', { project: 'shop-api' })).text, /fake-1: 成功/);
   assert.ok(fs.existsSync(path.join(tmp, 'srv', 'shop-api', 'restarted.txt')));
 });
 
 async function deployAndWait(c: Client, tool: 'deploy' | 'rollback', args: Record<string, unknown>) {
-  const started = await call(c, tool, { ...args, confirm: true });
+  const started = await call(c, tool, args);
   assert.equal(started.isError, false, started.text);
   return JSON.parse((await call(c, 'get_deployment', { id: JSON.parse(started.text).deployment_id, wait_seconds: 40 })).text);
 }
 
-test('健康检查、自动回滚、一步回滚、通知', async () => {
+test('健康检查、一步回滚、通知', async () => {
   const c = await connect(adminToken);
   const origin = path.join(tmp, 'origin.git');
   const seed = path.join(tmp, 'seed');
@@ -282,24 +280,17 @@ test('健康检查、自动回滚、一步回滚、通知', async () => {
     return git(seed, 'rev-parse', 'HEAD');
   };
   ctx.store.upsertProject({ name: 'web', branch: 'main' });
-  // cat 会读光 stdin：检查命令不能吃掉脚本剩下的内容
-  ctx.store.upsertTarget({ project: 'web', server: 'fake-1', workdir, runtime: 'custom', log_command: 'echo "ERROR db password=hunter2x"', deploy_command: 'true', health_command: 'cat; ! grep -q broken app.txt', health_timeout: 5, auto_rollback: true });
+  site = http.createServer((_req, res) => res.writeHead(fs.readFileSync(path.join(workdir, 'app.txt'), 'utf8').includes('broken') ? 500 : 200).end());
+  const sitePort = await new Promise<number>((resolve) => site.listen(0, '127.0.0.1', () => resolve((site.address() as net.AddressInfo).port)));
+  ctx.store.upsertTarget({ project: 'web', server: 'fake-1', workdir, runtime: 'custom', log_command: 'echo "ERROR db password=hunter2x"', deploy_command: '! grep -q broken app.txt', health_url: `http://127.0.0.1:${sitePort}/` });
 
   const v3 = push('v3\n');
   const good = await deployAndWait(c, 'deploy', { project: 'web' });
   assert.equal(good.status, 'success', good.output_tail);
   assert.equal(good.results[0].health, 'passed');
 
-  push('broken\n');
-  const bad = await deployAndWait(c, 'deploy', { project: 'web' });
-  assert.equal(bad.status, 'failed', bad.output_tail);
-  assert.equal(bad.results[0].health, 'failed');
-  assert.equal(bad.results[0].auto_rollback, 'success', bad.output_tail);
   assert.equal(git(workdir, 'rev-parse', 'HEAD'), v3);
 
-  const plan = JSON.parse((await call(c, 'rollback', { project: 'web' })).text);
-  assert.deepEqual([plan.dry_run, plan.plan[0].from, plan.plan[0].to], [true, v3.slice(0, 12), v2.slice(0, 12)]);
-  assert.equal(git(workdir, 'rev-parse', 'HEAD'), v3, '预览不应改动服务器');
   const back = await deployAndWait(c, 'rollback', { project: 'web' });
   assert.equal(back.status, 'success', back.output_tail);
   assert.equal(back.kind, 'rollback');
@@ -307,17 +298,16 @@ test('健康检查、自动回滚、一步回滚、通知', async () => {
   const none = await call(c, 'rollback', { project: 'web' });
   assert.ok(none.isError && /找不到/.test(none.text));
 
-  // 不开 auto_rollback 时停在新版本，只报告失败
-  ctx.store.upsertTarget({ project: 'web', server: 'fake-1', auto_rollback: false });
-  const stay = await deployAndWait(c, 'deploy', { project: 'web' });
-  assert.deepEqual([stay.status, stay.results[0].auto_rollback], ['failed', undefined]);
+  // 失败时停在新版本，如实报告
+  push('broken\n');
+  assert.equal((await deployAndWait(c, 'deploy', { project: 'web' })).status, 'failed');
   assert.equal(fs.readFileSync(path.join(workdir, 'app.txt'), 'utf8'), 'broken\n');
 
   const mine = hooks.filter((h) => h.deployment.project === 'web').map((h) => h.event);
-  assert.deepEqual(mine, ['deploy.success', 'deploy.failed', 'rollback.success', 'deploy.failed']);
+  assert.deepEqual(mine, ['deploy.success', 'rollback.success', 'deploy.failed']);
 
   const member = await connect(memberToken);
-  assert.ok((await call(member, 'rollback', { project: 'web', confirm: true })).isError);
+  assert.ok((await call(member, 'rollback', { project: 'web' })).isError);
 });
 
 test('一键诊断与全局巡检能发现问题，日志里的密钥被打码', async () => {
@@ -558,7 +548,7 @@ test('网页后台：从密钥、服务器到项目都能添加，机密只进�
 
   // 项目和部署位置
   await ok('PUT', '/projects/web-app', { create: true, repo: 'https://github.com/acme/web-app.git', branch: 'main' });
-  const target = { project: 'web-app', server: 'web-new', env: 'prod', runtime: 'custom', workdir: tmp, git_update: true, health_timeout: 60, auto_rollback: false };
+  const target = { project: 'web-app', server: 'web-new', env: 'prod', runtime: 'custom', workdir: tmp, git_update: true };
   assert.equal((await api('PUT', '/targets', { ...target, workdir: 'relative' })).status, 400);
   await ok('PUT', '/targets', { ...target, create: true });
   assert.equal((await api('PUT', '/targets', { ...target, create: true })).status, 400);

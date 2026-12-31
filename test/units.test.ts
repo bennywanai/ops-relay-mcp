@@ -68,9 +68,9 @@ test('巡检输出解析', () => {
 });
 
 test('通知按机器人类型拼消息', () => {
-  const e: DeployEvent = { id: 7, kind: 'deploy', project: 'p', env: 'prod', ref: 'main', user: 'u', status: 'failed', results: [{ server: 's1', status: 'failed', auto_rollback: 'success' }] };
+  const e: DeployEvent = { id: 7, kind: 'deploy', project: 'p', env: 'prod', ref: 'main', user: 'u', status: 'failed', results: [{ server: 's1', status: 'failed' }] };
   const p = (u: string): any => buildPayload(new URL(u), e);
-  assert.match(p('https://open.feishu.cn/open-apis/bot/v2/hook/x').content.text, /部署失败.*[\s\S]*已自动回滚/);
+  assert.match(p('https://open.feishu.cn/open-apis/bot/v2/hook/x').content.text, /部署失败/);
   assert.match(p('https://oapi.dingtalk.com/robot/send?access_token=x').text.content, /部署失败/);
   assert.match(p('https://hooks.slack.com/services/x').text, /部署失败/);
   assert.equal(p('https://api.telegram.org/botX/sendMessage?chat_id=-100').chat_id, '-100');
@@ -86,7 +86,7 @@ test('老版本数据库启动时自动补列，数据不丢', () => {
   fresh.upsertTarget({ project: 'p', server: 's', runtime: 'pm2', service: 'x' });
   fresh.db.close();
   const old = new DatabaseSync(path.join(dir, 'ops.db'));
-  for (const c of ['health_url', 'health_command', 'health_timeout', 'auto_rollback']) old.exec(`ALTER TABLE targets DROP COLUMN ${c}`);
+  for (const c of ['health_url', 'rollback_command']) old.exec(`ALTER TABLE targets DROP COLUMN ${c}`);
   old.exec(`UPDATE targets SET runtime = 'file', log_path = '/var/log/a b.log'`);
   old.exec('ALTER TABLE deployments DROP COLUMN kind');
   old.exec('ALTER TABLE grants DROP COLUMN perms');
@@ -96,7 +96,7 @@ test('老版本数据库启动时自动补列，数据不丢', () => {
   const store = new Store(dir, vault);
   const [t] = store.targetsOfProject(store.projectByName('p')!.id);
   assert.deepEqual([t.runtime, t.log_command], ['custom', `tail -n "$LINES" -- '/var/log/a b.log'`]);
-  assert.deepEqual([t.service, t.health_url, t.health_timeout, t.auto_rollback], ['x', '', 60, 0]);
+  assert.deepEqual([t.service, t.health_url, t.rollback_command], ['x', '', '']);
   // 旧的两档权限换成权限点，不多也不少
   assert.deepEqual(store.grantsOf(1).map((g) => g.permissions), [['view'], ['view', 'deploy', 'restart']]);
   store.db.close();

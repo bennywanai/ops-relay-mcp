@@ -373,17 +373,19 @@ function targetForm(p, t) {
     { key: 'server', label: '服务器', type: 'select', value: t?.server ?? state.servers[0]?.name, options: t ? [t.server] : state.servers.map((s) => s.name) },
     t ? { key: 'env', label: '环境', type: 'select', value: t.env, options: [t.env] } : { key: 'env', label: '环境', value: 'prod' },
     { key: 'runtime', label: '运行方式', type: 'select', value: t?.runtime ?? 'compose', options: RUNTIME_LABELS },
-    { key: 'workdir', label: '项目目录', value: t?.workdir, placeholder: '/srv/my-app' },
+    { key: 'workdir', label: '项目目录', value: t?.workdir, placeholder: '/srv/my-app', hint: '新项目填一个还不存在的目录，第一次部署会先拉代码。' },
     { key: 'service', label: service, value: t?.service, show: (v) => { service.textContent = SERVICE_LABELS[v.runtime] || ''; return v.runtime in SERVICE_LABELS; } },
     { key: 'git_update', label: '部署时先从 GitHub 更新代码', type: 'check', value: t ? t.git_update : true },
-    { key: 'more', label: '显示高级设置（自定义命令、健康检查、自动回滚）', type: 'check', value: !!t && !!(t.log_command || t.deploy_command || t.restart_command || t.health_url || t.health_command || t.auto_rollback) },
-    ...[['deploy_command', '部署命令', '留空用默认命令，例如 npm ci && npm run build && pm2 reload api'], ['restart_command', '重启命令', '留空用默认命令'], ['log_command', '日志命令', '留空用默认命令；日志在文件里就写 tail -n "$LINES" /var/log/my-app.log'], ['health_url', '健康检查地址', 'http://127.0.0.1:3000/health'], ['health_command', '健康检查命令', '没有地址时用，退出码 0 算健康']]
+    { key: 'deploy_command', label: '部署命令', value: t?.deploy_command, placeholder: './deploy.sh 或 docker compose up -d --build', hint: '在项目目录里执行。留空就不能部署和回滚。' },
+    { key: 'restart_command', label: '重启命令', value: t?.restart_command, placeholder: 'docker compose restart web', hint: '留空就不能重启。' },
+    { key: 'rollback_command', label: '回滚命令', value: t?.rollback_command, placeholder: './deploy.sh --rollback', hint: '留空就不能回滚。', show: (v) => !v.git_update },
+    { key: 'health_url', label: '健康检查地址（可不填）', value: t?.health_url, placeholder: 'http://127.0.0.1:3000/health', hint: '部署后从服务器上访问，最多等 60 秒，打不开算部署失败。' },
+    { key: 'more', label: '自定义日志命令', type: 'check', value: !!t && !!(t.log_command) },
+    ...[['log_command', '日志命令', '留空用默认命令；日志在文件里就写 tail -n "$LINES" /var/log/my-app.log']]
       .map(([key, label, placeholder]) => ({ key, label, placeholder, value: t?.[key], show: (v) => v.more })),
-    { key: 'health_timeout', label: '最多等几秒', value: t?.health_timeout ?? 60, show: (v) => v.more },
-    { key: 'auto_rollback', label: '部署失败时自动退回上一个版本', type: 'check', value: t?.auto_rollback, show: (v) => v.more },
   ];
   return el('div', { class: 'rule' }, t && el('b', {}, t.env + ' @ ' + t.server), form(fields, t ? '保存' : '添加部署位置', async (v) => {
-    await api('PUT', '/targets', { ...v, more: undefined, project: p.name, create: !t, health_timeout: Number(v.health_timeout) });
+    await api('PUT', '/targets', { ...v, more: undefined, project: p.name, create: !t });
     opened.delete('target:new:' + p.name);
     await reload();
     toast('已保存');
