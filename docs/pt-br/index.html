@@ -1,0 +1,268 @@
+<!doctype html>
+<!-- 由 site/build.mjs 生成，请勿直接修改 -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiteline: continue programando longe do computador</title>
+<meta name="description" content="Programe na nuvem com uma IA como o Claude e use o Kiteline para fazer deploy nos seus servidores, ver logs e resolver problemas sem ficar na frente do computador.">
+<link rel="canonical" href="https://bennywanai.github.io/ops-relay-mcp/pt-br/">
+<link rel="alternate" hreflang="zh-CN" href="https://bennywanai.github.io/ops-relay-mcp/">
+<link rel="alternate" hreflang="zh-TW" href="https://bennywanai.github.io/ops-relay-mcp/zh-tw/">
+<link rel="alternate" hreflang="en" href="https://bennywanai.github.io/ops-relay-mcp/en/">
+<link rel="alternate" hreflang="ja" href="https://bennywanai.github.io/ops-relay-mcp/ja/">
+<link rel="alternate" hreflang="ko" href="https://bennywanai.github.io/ops-relay-mcp/ko/">
+<link rel="alternate" hreflang="es" href="https://bennywanai.github.io/ops-relay-mcp/es/">
+<link rel="alternate" hreflang="fr" href="https://bennywanai.github.io/ops-relay-mcp/fr/">
+<link rel="alternate" hreflang="de" href="https://bennywanai.github.io/ops-relay-mcp/de/">
+<link rel="alternate" hreflang="pt-BR" href="https://bennywanai.github.io/ops-relay-mcp/pt-br/">
+<link rel="alternate" hreflang="ru" href="https://bennywanai.github.io/ops-relay-mcp/ru/">
+<link rel="alternate" hreflang="vi" href="https://bennywanai.github.io/ops-relay-mcp/vi/">
+<link rel="alternate" hreflang="x-default" href="https://bennywanai.github.io/ops-relay-mcp/en/">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-ui="{&quot;copy&quot;:&quot;Copiar&quot;,&quot;copied&quot;:&quot;Copiado&quot;,&quot;failed&quot;:&quot;Falhou&quot;}">
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="../assets/logo.svg" alt="" width="28" height="28">Kiteline</a>
+    <nav aria-label="Principal">
+      <a class="opt" href="#features">Recursos</a>
+      <a href="#start">Instalar</a>
+      <a class="opt" href="#clients">Conectar</a>
+      <a class="opt" href="#security">Segurança</a>
+      <a class="opt" href="https://github.com/bennywanai/ops-relay-mcp">GitHub</a>
+      <details class="lang">
+        <summary aria-label="Idioma: Português">Português</summary>
+        <ul>
+          <li><a href="../" lang="zh-CN" hreflang="zh-CN" data-suggest="查看简体中文版" data-dismiss="关闭">简体中文</a></li>
+          <li><a href="../zh-tw/" lang="zh-TW" hreflang="zh-TW" data-suggest="查看繁體中文版" data-dismiss="關閉">繁體中文</a></li>
+          <li><a href="../en/" lang="en" hreflang="en" data-suggest="View this page in English" data-dismiss="Dismiss">English</a></li>
+          <li><a href="../ja/" lang="ja" hreflang="ja" data-suggest="日本語版を見る" data-dismiss="閉じる">日本語</a></li>
+          <li><a href="../ko/" lang="ko" hreflang="ko" data-suggest="한국어로 보기" data-dismiss="닫기">한국어</a></li>
+          <li><a href="../es/" lang="es" hreflang="es" data-suggest="Ver esta página en español" data-dismiss="Cerrar">Español</a></li>
+          <li><a href="../fr/" lang="fr" hreflang="fr" data-suggest="Voir cette page en français" data-dismiss="Fermer">Français</a></li>
+          <li><a href="../de/" lang="de" hreflang="de" data-suggest="Diese Seite auf Deutsch ansehen" data-dismiss="Schließen">Deutsch</a></li>
+          <li><a href="../pt-br/" lang="pt-BR" hreflang="pt-BR" data-suggest="Ver esta página em português" data-dismiss="Fechar" aria-current="page">Português</a></li>
+          <li><a href="../ru/" lang="ru" hreflang="ru" data-suggest="Открыть страницу на русском" data-dismiss="Закрыть">Русский</a></li>
+          <li><a href="../vi/" lang="vi" hreflang="vi" data-suggest="Xem trang này bằng tiếng Việt" data-dismiss="Đóng">Tiếng Việt</a></li>
+        </ul>
+      </details>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <div>
+      <h1><span>Continue programando,</span> <span>longe do computador</span></h1>
+      <p class="lead">Programe na nuvem com uma IA como o Claude e deixe que ela use o Kiteline para fazer deploy nos seus servidores, ver logs e encontrar problemas. Basta uma assinatura de IA e um servidor.</p>
+      <div class="cta">
+        <a class="btn primary" href="#start">Começar</a>
+        <a class="btn" href="https://github.com/bennywanai/ops-relay-mcp">Ver o código</a>
+      </div>
+    </div>
+
+    <div class="demo" data-tabs="Conversas de exemplo">
+      <div class="stage">
+        <div class="talk" data-tab="Deploy">
+          <div class="ask">Faça o deploy da versão mais recente do pay-bot</div>
+          <div class="call">Chama <code>deploy</code>, que mostra o plano sem executar nada</div>
+          <div class="out">Versão a41c9e2 → 7f03bd8<br>Servidores: pay-1, depois pay-2</div>
+          <div class="ask">Pode seguir</div>
+          <div class="out">pay-1 <i>concluído</i><br>pay-2 <i>concluído</i></div>
+        </div>
+        <div class="talk" data-tab="Logs">
+          <div class="ask">Que erros o shop-api teve na última meia hora?</div>
+          <div class="call">Chama <code>get_logs</code>: últimos 30 minutos, só ERROR</div>
+          <div class="out">14:02:11 <b>ERROR</b> connect ETIMEDOUT 10.0.1.20:5432<br>14:02:41 <b>ERROR</b> connect ETIMEDOUT 10.0.1.20:5432<br>14:03:11 <b>ERROR</b> connect ETIMEDOUT 10.0.1.20:5432</div>
+          <p>Os três são tempos esgotados ao conectar ao banco de dados 10.0.1.20. Verifique primeiro se ele está no ar.</p>
+        </div>
+        <div class="talk" data-tab="Verificar tudo">
+          <div class="ask">Quais projetos estão com problema agora?</div>
+          <div class="call">Chama <code>find_issues</code> para verificar todos os projetos e servidores</div>
+          <div class="out">shop-api <b>o contêiner reinicia sem parar</b><br>shop-web-1 <b>disco 91% cheio</b></div>
+          <p>Há dois problemas. Veja primeiro os logs do shop-api e depois libere espaço no shop-web-1.</p>
+        </div>
+      </div>
+      <div class="foot">Conversas e dados de exemplo</div>
+    </div>
+  </div>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="head"><h2>Do código pronto direto ao ar</h2><p>Com o código no GitHub, a IA usa o Kiteline para atualizar seus servidores. As chaves SSH ficam no Kiteline, e a IA não pode vê-las.</p></div>
+      <div class="flow">
+        <div class="node"><h3>Ambiente de IA na nuvem</h3><p>Escreva o código e envie ao GitHub, até pelo celular</p></div>
+        <div class="link">HTTPS</div>
+        <div class="node mid"><h3>Kiteline</h3><p>Verifica permissões, criptografa credenciais e registra cada ação</p></div>
+        <div class="link">SSH</div>
+        <div class="node"><h3>Seus servidores</h3><p>Um ou centenas, sem instalar nenhum programa extra</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="head"><h2>Depois do deploy, é só continuar a conversa</h2></div>
+      <div class="feats">
+        <div><h3>Logs de produção</h3><p>Funciona com Docker Compose, Docker, pm2, systemd e arquivos de log. Senhas e tokens em formatos comuns são ocultados automaticamente.</p></div>
+        <div><h3>Diagnóstico em um passo</h3><p>Status, erros, deploys recentes e a comparação com o último commit do GitHub, tudo de uma vez.</p></div>
+        <div><h3>Verificação geral</h3><p>Verifica todos os projetos e servidores e mostra só os que têm problemas.</p></div>
+        <div><h3>Deploy e reversão</h3><p>Você vê o plano primeiro, e nada roda sem a sua confirmação. Se algo der errado, uma frase traz a versão anterior de volta.</p></div>
+        <div><h3>Verificação e reversão automática</h3><p>Confirma que o serviço subiu e, se não, volta ao código anterior. Requer configuração. Migrações de banco de dados não são desfeitas.</p></div>
+        <div><h3>Avisos de deploy</h3><p>Envia os resultados para Slack, Discord, Telegram, Feishu, DingTalk ou WeCom. Requer configuração.</p></div>
+        <div><h3>Credenciais não passam pela IA</h3><p>Chaves SSH e tokens do GitHub são cadastrados só no relay e guardados com criptografia. Na conversa aparecem apenas os nomes.</p></div>
+        <div><h3>Permissões e auditoria</h3><p>Cada pessoa tem um token com acesso de leitura ou deploy por projeto. Toda ação fica registrada.</p></div>
+        <div><h3>Várias contas do GitHub</h3><p>Cada projeto usa a própria conta para ver commits e resultados de CI e baixar o código no deploy.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="start">
+    <div class="wrap split">
+      <div class="head"><h2>Instalação em cinco passos</h2><p>Você precisa de uma máquina com Docker e de um domínio apontado para ela. O certificado HTTPS é emitido automaticamente. Com vários servidores, use um separado. Com apenas um, instale nele mesmo, desde que as portas 80 e 443 estejam livres.</p></div>
+      <ol class="steps">
+        <li>
+          <h3>Baixe o código</h3>
+          <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
+cd ops-relay-mcp
+cp .env.example .env</code></pre>
+          <p>Preencha <code>DOMAIN</code> e <code>PUBLIC_URL</code> no <code>.env</code>.</p>
+        </li>
+        <li>
+          <h3>Gere a chave mestra</h3>
+          <pre><code>docker compose run --rm app opsmcp gen-key</code></pre>
+          <p>Coloque o resultado no <code>.env</code> como <code>MASTER_KEY</code> e guarde uma cópia separada.</p>
+        </li>
+        <li>
+          <h3>Inicie e crie um administrador</h3>
+          <pre><code>docker compose up -d --build
+docker compose exec app opsmcp init</code></pre>
+          <p>O token de administrador aparece só uma vez. Salve-o na hora.</p>
+        </li>
+        <li>
+          <h3>Importe servidores e projetos</h3>
+          <p>Coloque a chave privada e o inventário em <code>./secrets/</code> e execute:</p>
+          <pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre>
+          <details><summary>Ver um inventário de exemplo</summary><pre><code>ssh_keys:
+  - name: main
+    file: /secrets/id_ed25519
+github_accounts:
+  - name: company
+    token_env: GH_TOKEN_COMPANY  # só o nome da variável de ambiente
+servers:
+  - name: shop-web-1
+    host: 10.0.1.11
+    user: deploy
+    ssh_key: main
+    tags: [prod]
+projects:
+  - name: shop-api
+    repo: my-company/shop-api
+    branch: main
+    github_account: company
+    targets:
+      - server: shop-web-1
+        env: prod
+        workdir: /srv/shop-api
+        runtime: compose
+        service: api</code></pre></details>
+        </li>
+        <li>
+          <h3>Convide a equipe</h3>
+          <pre><code>docker compose exec app opsmcp user add alice
+docker compose exec app opsmcp grant alice 'shop-*' deploy</code></pre>
+          <p>Por padrão, os membros não veem nada. Este exemplo permite que alice faça deploy de projetos cujo nome começa com shop-.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="clients">
+    <div class="wrap split">
+      <div class="head"><h2>Conecte seu cliente de IA</h2><p>O endereço MCP é <code>https://seu-dominio/mcp</code></p></div>
+      <div data-tabs="Clientes">
+        <div class="panel" data-tab="Claude Code">
+          <p class="muted">Troque o domínio e o token pelos seus e execute:</p>
+          <pre><code>claude mcp add --transport http ops https://ops.example.com/mcp \
+  --header &quot;Authorization: Bearer ops_SEU_TOKEN&quot;</code></pre>
+        </div>
+        <div class="panel" data-tab="claude.ai">
+          <p>Abra Configurações → Connectors → Adicionar conector personalizado e informe o endereço MCP.</p>
+          <p>O navegador abre uma página de autorização. Cole ali o seu token pessoal. Funciona na web, no celular e no desktop.</p>
+        </div>
+        <div class="panel" data-tab="Outros">
+          <p>Se o cliente aceita cabeçalhos personalizados, adicione <code>Authorization: Bearer ops_SEU_TOKEN</code>.</p>
+          <p>Se ele só aceita OAuth, informe o endereço MCP e a página de autorização abrirá sozinha. Consulte a documentação do seu cliente para os passos exatos.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tools">
+    <div class="wrap split">
+      <div class="head"><h2>Ferramentas para a IA</h2><p>Os membros não veem as ferramentas de administração.</p></div>
+      <div>
+        <details>
+          <summary>Consulta</summary>
+          <dl>
+            <div><dt><code>find_issues</code></dt><dd>Verifica todos os projetos e servidores e mostra só os problemas</dd></div>
+            <div><dt><code>diagnose_project</code></dt><dd>Status, erros e deploys recentes de um projeto</dd></div>
+            <div><dt><code>list_projects</code><code>get_project</code></dt><dd>Busca projetos e mostra repositório, branch e configuração</dd></div>
+            <div><dt><code>list_servers</code></dt><dd>Busca servidores e mostra os projetos que rodam neles</dd></div>
+            <div><dt><code>get_logs</code></dt><dd>Lê logs, filtrados por linhas, palavra-chave e período</dd></div>
+            <div><dt><code>project_status</code></dt><dd>Status de processos ou contêineres e o commit em produção</dd></div>
+            <div><dt><code>server_health</code></dt><dd>Carga, memória, disco e processos que mais consomem</dd></div>
+            <div><dt><code>github_commits</code><code>github_workflow_runs</code></dt><dd>Commits recentes e resultados do GitHub Actions</dd></div>
+          </dl>
+        </details>
+        <details>
+          <summary>Deploy</summary>
+          <dl>
+            <div><dt><code>deploy</code></dt><dd>Atualiza o código e reinicia, após confirmação</dd></div>
+            <div><dt><code>rollback</code></dt><dd>Volta à versão anterior, após confirmação</dd></div>
+            <div><dt><code>restart</code></dt><dd>Só reinicia o serviço, após confirmação</dd></div>
+            <div><dt><code>get_deployment</code><code>list_deployments</code></dt><dd>Progresso, saída e histórico de deploys</dd></div>
+          </dl>
+        </details>
+        <details>
+          <summary>Administração</summary>
+          <dl>
+            <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>Mantém a lista de servidores e projetos na conversa, sem credenciais</dd></div>
+            <div><dt><code>admin_set_grant</code><code>admin_list_users</code></dt><dd>Concede acesso e lista usuários</dd></div>
+            <div><dt><code>admin_list_credentials</code></dt><dd>Mostra os nomes das credenciais guardadas</dd></div>
+            <div><dt><code>admin_audit_log</code></dt><dd>Consulta o log de auditoria</dd></div>
+            <div><dt><code>run_command</code></dt><dd>Executa qualquer comando em um servidor. Desativado por padrão</dd></div>
+          </dl>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section id="security">
+    <div class="wrap split">
+      <div class="head"><h2>Antes de colocar no ar</h2><p>O relay pode entrar por SSH em todos os seus servidores. Proteja-o como a sua máquina mais sensível.</p></div>
+      <ul class="safe">
+        <li><b>Limite quem pode entrar nesta máquina</b>Instale atualizações sem demora. Faça backup do volume de dados e da <code>MASTER_KEY</code>, e guarde-os separados.</li>
+        <li><b>Não use root</b>Crie uma chave SSH só para o relay e um usuário de deploy em cada servidor, apenas com as permissões sudo necessárias.</li>
+        <li><b>Dê acesso mínimo aos tokens do GitHub</b>Use um fine-grained PAT com leitura de Contents e Actions, só nos repositórios necessários.</li>
+        <li><b>Conceda deploy com cuidado</b>Deploy e reinício exigem confirmação, mas a decisão final cabe ao cliente de IA e a quem o usa.</li>
+        <li><b>Mantenha <code>run_command</code> desativado</b>Se ativado, a sessão de IA de um administrador pode executar qualquer comando em todos os servidores.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Kiteline, licença MIT</span>
+    <a href="https://github.com/bennywanai/ops-relay-mcp#readme">Documentação completa (em chinês)</a>
+    <a href="https://github.com/bennywanai/ops-relay-mcp">GitHub</a>
+  </div>
+</footer>
+
+<script src="../assets/site.js"></script>
+</body>
+</html>

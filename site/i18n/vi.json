@@ -1,0 +1,223 @@
+{
+  "title": "{name}: rời máy tính vẫn viết được mã",
+  "description": "Viết mã trên môi trường đám mây của AI như Claude, rồi dùng {name} để triển khai lên máy chủ của bạn, xem log và xử lý sự cố mà không cần ngồi trước máy tính.",
+  "nav": {
+    "label": "Menu chính",
+    "features": "Tính năng",
+    "start": "Cài đặt",
+    "clients": "Kết nối",
+    "security": "Bảo mật",
+    "language": "Ngôn ngữ"
+  },
+  "ui": {
+    "copy": "Sao chép",
+    "copied": "Đã chép",
+    "failed": "Lỗi"
+  },
+  "suggest": {
+    "view": "Xem trang này bằng tiếng Việt",
+    "dismiss": "Đóng"
+  },
+  "h1": [
+    "Rời máy tính,",
+    "vẫn viết được mã"
+  ],
+  "lead": "Viết mã trên môi trường đám mây của AI như Claude, rồi để AI dùng {name} triển khai lên máy chủ của bạn, xem log và tìm lỗi. Chỉ cần gói thuê bao AI và một máy chủ.",
+  "cta": {
+    "start": "Bắt đầu",
+    "source": "Xem mã nguồn"
+  },
+  "demo": {
+    "label": "Hội thoại mẫu",
+    "note": "Hội thoại và dữ liệu chỉ là ví dụ",
+    "logs": {
+      "tab": "Xem log",
+      "ask": "shop-api có lỗi gì trong nửa giờ qua?",
+      "call": "Gọi `get_logs`, 30 phút gần nhất, chỉ lấy ERROR",
+      "answer": "Cả ba đều là lỗi hết thời gian chờ khi kết nối cơ sở dữ liệu 10.0.1.20. Hãy kiểm tra xem nó có đang hoạt động không."
+    },
+    "deploy": {
+      "tab": "Triển khai",
+      "ask": "Triển khai bản mới nhất của pay-bot",
+      "call": "Gọi `deploy`, chỉ trả về kế hoạch, chưa thực hiện",
+      "version": "Phiên bản",
+      "order": "Máy chủ pay-1, sau đó pay-2",
+      "confirm": "Làm đi",
+      "ok": "thành công"
+    },
+    "scan": {
+      "tab": "Kiểm tra",
+      "ask": "Hiện dự án nào đang có vấn đề?",
+      "call": "Gọi `find_issues` để kiểm tra mọi dự án và máy chủ",
+      "restarting": "container liên tục khởi động lại",
+      "disk": "ổ đĩa đã dùng 91%",
+      "answer": "Có hai vấn đề. Hãy xem log của shop-api trước, sau đó dọn ổ đĩa trên shop-web-1."
+    }
+  },
+  "how": {
+    "h": "Viết xong là đưa lên chạy",
+    "p": "Khi mã đã có trên GitHub, AI dùng {name} để cập nhật máy chủ của bạn. Khóa SSH chỉ nằm trong {name}, AI không nhìn thấy.",
+    "client": [
+      "Môi trường AI trên đám mây",
+      "Viết mã và đẩy lên GitHub, kể cả từ điện thoại"
+    ],
+    "relay": "Kiểm tra quyền, mã hóa thông tin đăng nhập và ghi lại mọi thao tác",
+    "server": [
+      "Máy chủ của bạn",
+      "Một hay hàng trăm máy đều được, không cần cài thêm phần mềm"
+    ]
+  },
+  "features": {
+    "h": "Sau khi lên mạng, cứ tiếp tục trò chuyện",
+    "items": [
+      [
+        "Xem log trực tuyến",
+        "Hỗ trợ Docker Compose, Docker, pm2, systemd và tệp log. Mật khẩu và token ở các định dạng phổ biến được tự động ẩn."
+      ],
+      [
+        "Chẩn đoán một bước",
+        "Xem cùng lúc trạng thái, log lỗi, các lần triển khai gần đây và so sánh với commit mới nhất trên GitHub."
+      ],
+      [
+        "Kiểm tra toàn bộ",
+        "Kiểm tra mọi dự án và máy chủ, chỉ liệt kê những nơi có vấn đề."
+      ],
+      [
+        "Triển khai và khôi phục",
+        "Bạn xem kế hoạch trước, và chỉ khi bạn xác nhận thì mới thực hiện. Nếu có sự cố, chỉ cần một câu để quay lại bản trước."
+      ],
+      [
+        "Kiểm tra và tự động khôi phục",
+        "Xác nhận dịch vụ đã thực sự chạy, nếu không thì tự quay về mã trước đó. Cần cấu hình. Không hoàn tác việc di chuyển cơ sở dữ liệu."
+      ],
+      [
+        "Thông báo triển khai",
+        "Gửi kết quả tới Telegram, Slack, Discord, Feishu, DingTalk hoặc WeCom. Cần cấu hình."
+      ],
+      [
+        "Thông tin đăng nhập không qua AI",
+        "Khóa SSH và token GitHub chỉ được nhập trên máy chủ trung chuyển và lưu ở dạng mã hóa. Hội thoại chỉ hiện tên của chúng."
+      ],
+      [
+        "Phân quyền nhóm và nhật ký",
+        "Mỗi người một token, có quyền xem hoặc triển khai theo từng dự án. Mọi thao tác đều được ghi lại."
+      ],
+      [
+        "Nhiều tài khoản GitHub",
+        "Mỗi dự án dùng tài khoản riêng để xem commit, kết quả CI và lấy mã khi triển khai."
+      ]
+    ]
+  },
+  "start": {
+    "h": "Cài đặt trong năm bước",
+    "p": "Bạn cần một máy có Docker và một tên miền trỏ tới máy đó. Chứng chỉ HTTPS được cấp tự động. Nếu có nhiều máy chủ, nên dùng riêng một máy. Nếu chỉ có một, bạn có thể cài ngay trên đó, miễn là cổng 80 và 443 còn trống.",
+    "steps": [
+      [
+        "Tải mã nguồn",
+        "Điền `DOMAIN` và `PUBLIC_URL` trong `.env`."
+      ],
+      [
+        "Tạo khóa chính",
+        "Ghi kết quả vào `.env` ở mục `MASTER_KEY` và sao lưu riêng."
+      ],
+      [
+        "Khởi động và tạo quản trị viên",
+        "Token quản trị chỉ hiện một lần. Hãy lưu lại ngay."
+      ],
+      [
+        "Nhập máy chủ và dự án",
+        "Đặt khóa riêng và tệp danh sách vào `./secrets/`, rồi chạy:"
+      ],
+      [
+        "Mời thành viên",
+        "Mặc định thành viên không thấy gì. Ví dụ này cho phép alice triển khai các dự án có tên bắt đầu bằng shop-."
+      ]
+    ],
+    "example": "Xem danh sách mẫu",
+    "comment": "chỉ ghi tên biến môi trường"
+  },
+  "clients": {
+    "h": "Kết nối ứng dụng AI",
+    "p": "Địa chỉ MCP là `https://ten-mien-cua-ban/mcp`",
+    "label": "Ứng dụng",
+    "token": "ops_YOUR_TOKEN",
+    "code": "Thay tên miền và token bằng của bạn, rồi chạy:",
+    "claude": [
+      "Mở Cài đặt → Connectors → Thêm trình kết nối tùy chỉnh và nhập địa chỉ MCP.",
+      "Trình duyệt sẽ mở trang cấp quyền. Dán token cá nhân của bạn vào đó. Dùng được trên web, điện thoại và máy tính."
+    ],
+    "otherTab": "Khác",
+    "other": [
+      "Nếu ứng dụng cho phép tùy chỉnh header, hãy thêm `Authorization: Bearer ops_YOUR_TOKEN`.",
+      "Nếu chỉ hỗ trợ OAuth, hãy nhập địa chỉ MCP và trang cấp quyền sẽ tự mở. Xem tài liệu của từng ứng dụng để biết cách làm cụ thể."
+    ]
+  },
+  "tools": {
+    "h": "Công cụ dành cho AI",
+    "p": "Thành viên không thấy các công cụ quản trị.",
+    "groups": [
+      {
+        "h": "Tra cứu",
+        "items": [
+          "Kiểm tra mọi dự án và máy chủ, chỉ liệt kê vấn đề",
+          "Trạng thái, lỗi và các lần triển khai gần đây của một dự án",
+          "Tìm dự án, xem kho mã, nhánh và cấu hình triển khai",
+          "Tìm máy chủ và xem các dự án đang chạy trên đó",
+          "Đọc log, lọc theo số dòng, từ khóa và thời gian",
+          "Trạng thái tiến trình hoặc container và commit hiện tại",
+          "Tải, bộ nhớ, ổ đĩa và các tiến trình tốn tài nguyên nhất",
+          "Commit gần đây và kết quả GitHub Actions"
+        ]
+      },
+      {
+        "h": "Triển khai",
+        "items": [
+          "Cập nhật mã và khởi động lại, sau khi xác nhận",
+          "Quay lại bản trước, sau khi xác nhận",
+          "Chỉ khởi động lại dịch vụ, sau khi xác nhận",
+          "Tiến độ, kết quả và lịch sử triển khai"
+        ]
+      },
+      {
+        "h": "Quản trị",
+        "items": [
+          "Quản lý danh sách máy chủ và dự án trong hội thoại, không gồm thông tin đăng nhập",
+          "Cấp quyền và xem người dùng",
+          "Xem tên các thông tin đăng nhập đã lưu",
+          "Xem nhật ký thao tác",
+          "Chạy lệnh bất kỳ trên một máy chủ. Mặc định tắt"
+        ]
+      }
+    ]
+  },
+  "security": {
+    "h": "Kiểm tra trước khi đưa vào sử dụng",
+    "p": "Máy chủ trung chuyển có thể đăng nhập SSH vào mọi máy chủ của bạn. Hãy bảo vệ nó như máy quan trọng nhất.",
+    "items": [
+      [
+        "Giới hạn người được đăng nhập máy này",
+        "Cập nhật bản vá kịp thời. Sao lưu cả ổ dữ liệu và `MASTER_KEY`, và cất ở hai nơi khác nhau."
+      ],
+      [
+        "Không dùng root",
+        "Tạo khóa SSH riêng cho máy chủ trung chuyển và một người dùng triển khai trên từng máy chủ, chỉ với quyền sudo cần thiết."
+      ],
+      [
+        "Cấp quyền tối thiểu cho token GitHub",
+        "Dùng fine-grained PAT chỉ có quyền đọc Contents và Actions, cho đúng những kho mã cần thiết."
+      ],
+      [
+        "Cẩn thận khi cấp quyền triển khai",
+        "Triển khai và khởi động lại cần xác nhận, nhưng quyết định cuối cùng thuộc về ứng dụng AI và người dùng."
+      ],
+      [
+        "Luôn tắt `run_command`",
+        "Khi bật, phiên AI của quản trị viên có thể chạy bất kỳ lệnh nào trên mọi máy chủ."
+      ]
+    ]
+  },
+  "footer": {
+    "license": "{name}, giấy phép MIT",
+    "docs": "Tài liệu đầy đủ (tiếng Trung)"
+  }
+}

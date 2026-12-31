@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { loadConfig } from '../src/config.js';
 import { Vault } from '../src/crypto.js';
 import { previousCommit } from '../src/deployments.js';
 import { buildSql } from '../src/data.js';
@@ -112,4 +113,11 @@ test('数据语句：拒绝系统表、跨库、空条件和会丢精度的数�
   assert.throws(() => select('sqlite', 'sqlite_master'));
   assert.throws(() => buildSql('sqlite', { kind: 'delete', table: 't', where: [], maxRows: 1 }), /必须带 where/);
   assert.throws(() => buildSql('sqlite', { kind: 'insert', table: 't', rows: [{ id: 2 ** 60 }] }), /丢精度/);
+});
+
+test('PUBLIC_URL 可以带随机路径，格式不对会报错；默认只监听本机', () => {
+  const load = (PUBLIC_URL: string) => loadConfig({ MASTER_KEY: 'x'.repeat(16), PUBLIC_URL });
+  assert.equal(load('https://a.example.com/3f9c/').publicUrl, 'https://a.example.com/3f9c');
+  assert.equal(load('https://a.example.com').host, '127.0.0.1');
+  for (const bad of ['a.example.com', 'https://a.example.com/换成随机路径', 'https://a.example.com/x?y=1']) assert.throws(() => load(bad), /PUBLIC_URL/);
 });

@@ -38,8 +38,11 @@ const tags = (s: string): string[] => JSON.parse(s);
 /** 在目标服务器上执行一次数据操作。后台的“测试连接”也用它。 */
 export async function runData(ssh: SshPool, target: Target, server: Server, req: DataRequest, clean: (s: string) => string): Promise<Record<string, any>[]> {
   const exec = async (r: DataRequest) => {
-    const out = await ssh.exec(server, dataScript(target, r), { timeoutSec: 45, maxChars: 1_000_000 });
-    if (out.timedOut || out.code === null) throw new Error(r.kind === 'select' || r.kind === 'count' || r.kind === 'schema' ? '查询超时' : '执行超时或连接中断，不确定有没有生效，请先查询确认再重试');
+    const write = !['select', 'count', 'schema'].includes(r.kind);
+    const out = await ssh.exec(server, dataScript(target, r), { timeoutSec: 45, maxChars: 1_000_000 }).catch((e: Error) => {
+      throw write && e.message.includes('连接中断') ? new Error(`${e.message}。不确定有没有生效，请先查询确认再重试`) : e;
+    });
+    if (out.timedOut || out.code === null) throw new Error(write ? '执行超时，不确定有没有生效，请先查询确认再重试' : '查询超时');
     if (out.code !== 0) throw new Error(`数据库报错: ${clean(explainDbError(out.output))}`);
     if (out.truncated) throw new Error('返回的数据太大，请减少 columns 或 limit');
     return parseRows(target.db_engine || 'sqlite', out.output);
@@ -448,7 +451,7 @@ export function buildMcpServer(ctx: Ctx, user: User): McpServer {
     async ({ server: name }) => {
       const s = getServer(name);
       const r = await ssh.exec(s, HEALTH_SCRIPT, { timeoutSec: 30, maxChars: 12_000 });
-      return text(clean(r.output.trim()));
+      return text([clean(r.output.trim()), ssh.kexInfo(s.id)].filter(Boolean).join('\n\n'));
     },
   );
 

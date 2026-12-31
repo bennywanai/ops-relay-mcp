@@ -1,0 +1,223 @@
+{
+  "title": "{name}: keep coding away from your computer",
+  "description": "Write code in the cloud with AI such as Claude, then use {name} to deploy to your own servers, read logs and fix problems without sitting at your computer.",
+  "nav": {
+    "label": "Main",
+    "features": "Features",
+    "start": "Setup",
+    "clients": "Connect",
+    "security": "Security",
+    "language": "Language"
+  },
+  "ui": {
+    "copy": "Copy",
+    "copied": "Copied",
+    "failed": "Failed"
+  },
+  "suggest": {
+    "view": "View this page in English",
+    "dismiss": "Dismiss"
+  },
+  "h1": [
+    "Keep coding,",
+    "away from your computer"
+  ],
+  "lead": "Write code in the cloud with AI such as Claude, then let it use {name} to deploy to your own servers, read logs and track down problems. All you need is an AI subscription and a server.",
+  "cta": {
+    "start": "Get started",
+    "source": "View source"
+  },
+  "demo": {
+    "label": "Example conversations",
+    "note": "Example conversations and data",
+    "logs": {
+      "tab": "Logs",
+      "ask": "What errors has shop-api had in the last half hour?",
+      "call": "Calls `get_logs` for the last 30 minutes, filtered by ERROR",
+      "answer": "All three are timeouts connecting to the database at 10.0.1.20. Check that it is online first."
+    },
+    "deploy": {
+      "tab": "Deploy",
+      "ask": "Deploy the latest pay-bot",
+      "call": "Calls `deploy`, which returns a plan and changes nothing",
+      "version": "Version",
+      "order": "Servers: pay-1, then pay-2",
+      "confirm": "Go ahead",
+      "ok": "succeeded"
+    },
+    "scan": {
+      "tab": "Check all",
+      "ask": "Which projects have problems right now?",
+      "call": "Calls `find_issues` to check every project and server",
+      "restarting": "container keeps restarting",
+      "disk": "disk 91% full",
+      "answer": "Two problems found. Look at the shop-api logs first, then free up disk space on shop-web-1."
+    }
+  },
+  "how": {
+    "h": "From finished code to live",
+    "p": "Once the code is on GitHub, the AI uses {name} to update your servers. SSH keys stay inside {name}, where the AI cannot see them.",
+    "client": [
+      "AI cloud environment",
+      "Write code and push to GitHub, even from your phone"
+    ],
+    "relay": "Checks permissions, encrypts credentials and records every action",
+    "server": [
+      "Your servers",
+      "One or hundreds, with no extra software to install"
+    ]
+  },
+  "features": {
+    "h": "After launch, just keep talking",
+    "items": [
+      [
+        "Production logs",
+        "Works with Docker Compose, Docker, pm2, systemd and log files. Passwords and tokens in common formats are hidden automatically."
+      ],
+      [
+        "One-step diagnosis",
+        "Get status, error logs, recent deployments and a comparison with the latest GitHub commit in one go."
+      ],
+      [
+        "Check everything",
+        "Scan all projects and servers and list only the ones with problems."
+      ],
+      [
+        "Deploy and roll back",
+        "See the plan first. Nothing runs until you confirm. If something breaks, go back to the previous version with one request."
+      ],
+      [
+        "Health checks and auto rollback",
+        "Confirm the service really started, and return to the previous code if it did not. Requires setup. Database migrations are not undone."
+      ],
+      [
+        "Deployment notifications",
+        "Send results to Slack, Discord, Telegram, Feishu, DingTalk or WeCom. Requires setup."
+      ],
+      [
+        "Credentials stay away from AI",
+        "SSH keys and GitHub tokens are entered only on the relay itself and stored encrypted. Conversations show only their names."
+      ],
+      [
+        "Team permissions and audit log",
+        "Each person has a token with read or deploy access per project. Every action is recorded."
+      ],
+      [
+        "Multiple GitHub accounts",
+        "Each project uses its own account to show commits and CI results and to pull code when deploying."
+      ]
+    ]
+  },
+  "start": {
+    "h": "Set up in five steps",
+    "p": "You need a machine with Docker and a domain that points to it. The HTTPS certificate is issued automatically. With several servers, use a separate one. With only one, install it there, as long as ports 80 and 443 are free.",
+    "steps": [
+      [
+        "Download the code",
+        "Fill in `DOMAIN` and `PUBLIC_URL` in `.env`."
+      ],
+      [
+        "Generate the master key",
+        "Put the output in `.env` as `MASTER_KEY`, and keep a separate backup."
+      ],
+      [
+        "Start it and create an admin",
+        "The admin token is shown only once, so save it right away."
+      ],
+      [
+        "Import servers and projects",
+        "Put your private key and inventory file in `./secrets/`, then run:"
+      ],
+      [
+        "Invite your team",
+        "Members see nothing by default. This example lets alice deploy projects whose names start with shop-."
+      ]
+    ],
+    "example": "See an example inventory",
+    "comment": "name of the environment variable only"
+  },
+  "clients": {
+    "h": "Connect your AI client",
+    "p": "The MCP address is `https://your-domain/mcp`",
+    "label": "Clients",
+    "token": "ops_YOUR_TOKEN",
+    "code": "Replace the domain and token with your own, then run:",
+    "claude": [
+      "Go to Settings → Connectors → Add custom connector and enter the MCP address.",
+      "Your browser opens an authorization page. Paste your personal token there. This works on web, mobile and desktop."
+    ],
+    "otherTab": "Other clients",
+    "other": [
+      "If the client supports custom headers, add `Authorization: Bearer ops_YOUR_TOKEN`.",
+      "If it supports only OAuth, enter the MCP address and the authorization page opens automatically. See your client's documentation for the exact steps."
+    ]
+  },
+  "tools": {
+    "h": "Tools the AI can use",
+    "p": "Members cannot see the admin tools.",
+    "groups": [
+      {
+        "h": "Look up",
+        "items": [
+          "Check all projects and servers and list only problems",
+          "Status, errors and recent deployments of one project",
+          "Search projects and see their repository, branch and deployment settings",
+          "Search servers and see which projects run on them",
+          "Read logs, filtered by number of lines, keyword and time",
+          "Process or container status and the deployed commit",
+          "Load, memory, disk and the busiest processes",
+          "Recent commits and GitHub Actions results"
+        ]
+      },
+      {
+        "h": "Deploy",
+        "items": [
+          "Update the code and restart, after you confirm",
+          "Return to the previous version, after you confirm",
+          "Restart the service only, after you confirm",
+          "Deployment progress, output and history"
+        ]
+      },
+      {
+        "h": "Admin",
+        "items": [
+          "Maintain the list of servers and projects in conversation, without credentials",
+          "Grant access and list users",
+          "See the names of stored credentials",
+          "Read the audit log",
+          "Run any command on a chosen server. Off by default"
+        ]
+      }
+    ]
+  },
+  "security": {
+    "h": "Before you go live",
+    "p": "The relay can log in to all your servers over SSH. Protect it as your most sensitive machine.",
+    "items": [
+      [
+        "Limit who can log in to this machine",
+        "Install updates promptly. Back up both the data volume and `MASTER_KEY`, and store them separately."
+      ],
+      [
+        "Do not use root",
+        "Create a separate SSH key for the relay and a dedicated deploy user on each server, with only the sudo rights it needs."
+      ],
+      [
+        "Give GitHub tokens minimal access",
+        "Use a fine-grained PAT with read-only access to Contents and Actions, only for the repositories you need."
+      ],
+      [
+        "Grant deploy access carefully",
+        "Deploying and restarting require confirmation, but the AI client and its user have the final say."
+      ],
+      [
+        "Keep `run_command` off",
+        "When it is on, an admin's AI session can run any command on every server."
+      ]
+    ]
+  },
+  "footer": {
+    "license": "{name}, MIT License",
+    "docs": "Full documentation (Chinese)"
+  }
+}

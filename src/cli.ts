@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parse as parseYaml } from 'yaml';
 import { loadConfig } from './config.js';
@@ -14,6 +15,7 @@ import { Store, type Role } from './store.js';
 const HELP = `opsmcp —— 运维中转站管理命令（在部署中转站的那台机器上运行）
 
   gen-key                                   生成一个随机 MASTER_KEY
+  gen-path                                  生成一段随机入口路径，接在 PUBLIC_URL 的域名后面
   admin-url                                 显示网页后台的地址（路径是保密的，不要公开）
   init [--name admin]                       创建第一个管理员并输出令牌
 
@@ -70,6 +72,7 @@ async function main() {
   const [cmd, sub, ...rest] = pos;
   if (!cmd || opt.help) return console.log(HELP);
   if (cmd === 'gen-key') return console.log(randomBytes(32).toString('base64url'));
+  if (cmd === 'gen-path') return console.log(randomBytes(16).toString('hex'));
 
   const config = loadConfig();
   const store = new Store(config.dataDir, new Vault(config.masterKey));
@@ -214,7 +217,8 @@ export function importInventory(store: Store, file: string) {
   console.log('导入完成:', n);
 }
 
-if (process.argv[1] && /cli\.(ts|js)$/.test(process.argv[1])) {
+// 解析真实路径：npm link / npm i -g 装的 opsmcp 是个符号链接
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((e) => {
     console.error(e instanceof Error ? e.message : e);
     process.exit(1);

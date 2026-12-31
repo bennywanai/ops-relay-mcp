@@ -204,8 +204,6 @@ export class Store {
       if (!exists) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
     }
     this.run(`UPDATE grants SET perms = CASE level WHEN 'deploy' THEN 'view,deploy,restart' ELSE 'view' END WHERE perms = ''`);
-    // 进程重启后，上次没跑完的部署不可能再继续
-    this.run(`UPDATE deployments SET status='interrupted', finished_at=? WHERE status='running'`, now());
   }
 
   private get<T = Row>(sql: string, ...params: any[]): T | undefined {
@@ -619,6 +617,10 @@ export class Store {
       'UPDATE deployments SET status = COALESCE(?, status), results = ?, output = ?, finished_at = COALESCE(?, finished_at) WHERE id = ?',
       patch.status ?? null, JSON.stringify(patch.results), patch.output, patch.finished ? now() : null, id,
     );
+  }
+  /** 只在服务启动时调用：进程重启后，上次没跑完的部署不可能再继续。CLI 也会打开数据库，不能放在构造函数里。 */
+  interruptRunningDeployments() {
+    this.run(`UPDATE deployments SET status='interrupted', finished_at=? WHERE status='running'`, now());
   }
   deploymentById(id: number) {
     return this.get<Deployment>('SELECT * FROM deployments WHERE id = ?', id);
