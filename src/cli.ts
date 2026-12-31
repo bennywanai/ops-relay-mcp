@@ -14,6 +14,7 @@ import { Store, type Level, type Role } from './store.js';
 const HELP = `opsmcp —— 运维中转站管理命令（在部署中转站的那台机器上运行）
 
   gen-key                                   生成一个随机 MASTER_KEY
+  gen-path                                  生成一段随机入口路径，接在 PUBLIC_URL 的域名后面
   init [--name admin]                       创建第一个管理员并输出令牌
 
   user add <name> [--role admin|member]     新建用户并输出令牌
@@ -67,6 +68,7 @@ async function main() {
   const [cmd, sub, ...rest] = pos;
   if (!cmd || opt.help) return console.log(HELP);
   if (cmd === 'gen-key') return console.log(randomBytes(32).toString('base64url'));
+  if (cmd === 'gen-path') return console.log(randomBytes(16).toString('hex'));
 
   const config = loadConfig();
   const store = new Store(config.dataDir, new Vault(config.masterKey));

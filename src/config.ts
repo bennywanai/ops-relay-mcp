@@ -3,7 +3,7 @@ import path from 'node:path';
 export interface Config {
   port: number;
   host: string;
-  /** 对外可访问的根地址，例如 https://ops.example.com（OAuth 元数据要用） */
+  /** 对外地址（OAuth 元数据要用）。带上一段随机路径后，不知道这段路径的人访问任何地址都只会得到空的 404 */
   publicUrl: string;
   dataDir: string;
   masterKey: string;
@@ -15,6 +15,8 @@ export interface Config {
   notifyOn: 'all' | 'failure';
   /** 是否给日志和命令输出里的密钥打码 */
   redactOutput: boolean;
+  /** SSH 只接受抗量子的密钥交换，服务器不支持就拒绝连接 */
+  sshRequirePq?: boolean;
 }
 
 function parseTrustProxy(v: string | undefined): string | number | boolean {
@@ -36,10 +38,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (notifyWebhookUrl && !/^https?:$/.test(URL.parse(notifyWebhookUrl)?.protocol ?? '')) throw new Error('NOTIFY_WEBHOOK_URL 不是有效的 http(s) 地址');
   const notifyOn = env.NOTIFY_ON || 'all';
   if (notifyOn !== 'all' && notifyOn !== 'failure') throw new Error('NOTIFY_ON 只能是 all 或 failure');
+  const publicUrl = (env.PUBLIC_URL || `http://localhost:${port}`).replace(/\/+$/, '');
+  if (!/^https?:\/\/[^/?#]+(\/[\w-]+)*$/.test(publicUrl)) throw new Error('PUBLIC_URL 格式不对。应类似 https://example.com/随机路径，路径只能用字母、数字、- 和 _');
   return {
     port,
-    host: env.HOST ?? '0.0.0.0',
-    publicUrl: (env.PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/+$/, ''),
+    // 默认只监听本机，避免服务绕过反向代理直接暴露在公网；Docker 镜像里设为 0.0.0.0
+    host: env.HOST || '127.0.0.1',
+    publicUrl,
     dataDir: path.resolve(env.DATA_DIR ?? './data'),
     masterKey,
     allowRunCommand: env.ALLOW_RUN_COMMAND === 'true',
@@ -47,5 +52,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     notifyWebhookUrl,
     notifyOn,
     redactOutput: env.REDACT_OUTPUT !== 'false',
+    sshRequirePq: env.SSH_REQUIRE_PQ === 'true',
   };
 }

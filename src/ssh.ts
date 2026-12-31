@@ -1,3 +1,4 @@
+import * as crypto from 'node:crypto';
 import { createHash } from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
 import { Client, type ConnectConfig } from 'ssh2';
@@ -50,13 +51,27 @@ fi
 const launcher = (timeoutSec: number) =>
   `exec sh -c 's=$(command -v bash || echo sh); for k in "-k 5" ""; do timeout $k 5 true >/dev/null 2>&1 && exec timeout $k ${timeoutSec} "$s" -s; done; exec "$s" -s'`;
 
+/** 抗量子的 SSH 密钥交换（ML-KEM-768 + X25519 混合）。Node 支持时 ssh2 默认优先用它，服务器要 OpenSSH 9.9 以上。 */
+const PQ_KEX = 'mlkem768x25519-sha256';
+export const PQ_SUPPORTED = 'encapsulate' in crypto;
+
 export class SshPool {
+  /** 每台服务器最近一次连接协商到的密钥交换算法 */
+  private kex = new Map<number, string>();
   private idle = new Map<string, { conn: Conn; timer: NodeJS.Timeout; drop: () => void }[]>();
 
   constructor(
     private readonly store: Store,
-    private readonly idleMs = 60_000,
-  ) {}
+    private readonly opts: { idleMs?: number; requirePq?: boolean } = {},
+  ) {
+    if (opts.requirePq && !PQ_SUPPORTED) throw new Error(`SSH_REQUIRE_PQ=true 需要 Node 24.7 以上，当前是 ${process.version}`);
+  }
+
+  /** 说明与这台服务器的 SSH 加密是否抗量子；还没连过则返回 undefined */
+  kexInfo(serverId: number): string | undefined {
+    const kex = this.kex.get(serverId);
+    return kex && `SSH 密钥交换: ${kex}（${kex === PQ_KEX ? '抗量子' : `不抗量子，需要${PQ_SUPPORTED ? '服务器升级到 OpenSSH 9.9 以上' : '中转站改用 Node 24.7 以上'}`}）`;
+  }
 
   /**
    * 在服务器上执行一段脚本（有 bash 用 bash，否则 sh）。脚本走 stdin 传输，不会出现在远端进程参数里。
@@ -168,7 +183,7 @@ export class SshPool {
       timer: setTimeout(() => {
         remove();
         this.close(conn);
-      }, this.idleMs),
+      }, this.opts.idleMs ?? 60_000),
       // 空闲期间连接断了就直接丢弃，跳板机的连接也要一起关，否则会一直留着
       drop: () => {
         clearTimeout(entry.timer);
@@ -196,6 +211,7 @@ export class SshPool {
       readyTimeout: 20_000,
       keepaliveInterval: 20_000,
     };
+    if (this.opts.requirePq) cfg.algorithms = { kex: [PQ_KEX as any] };
     if (server.ssh_key_id !== null) {
       const key = this.store.sshKeyMaterial(server.ssh_key_id);
       if (key) {
@@ -243,6 +259,7 @@ export class SshPool {
     client.on('error', () => {});
     client.on('keyboard-interactive', (_name, _instructions, _lang, prompts, answer) => answer(prompts.map(() => cfg.password ?? '')));
     return new Promise<Conn>((resolve, reject) => {
+      client.once('handshake', (n) => this.kex.set(server.id, n.kex));
       client.once('ready', () => {
         client.removeListener('error', onError);
         resolve({ client, parent, broken: false });
@@ -254,7 +271,7 @@ export class SshPool {
           new Error(
             fingerprintMismatch
               ? `服务器 ${server.name} 的主机指纹变了（现在是 ${fingerprintMismatch}）。如果是重装了系统，请管理员用 admin_upsert_server 的 reset_host_key 重置；否则可能存在中间人攻击。`
-              : `SSH 连接 ${server.name} (${server.username}@${server.host}:${server.port}) 失败: ${e.message}`,
+              : `SSH 连接 ${server.name} (${server.username}@${server.host}:${server.port}) 失败: ${e.message}${this.opts.requirePq && /key exchange/i.test(e.message) ? '（已设置 SSH_REQUIRE_PQ=true，服务器需要 OpenSSH 9.9 以上）' : ''}`,
           ),
         );
       };

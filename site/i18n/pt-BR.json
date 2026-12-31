@@ -1,0 +1,223 @@
+{
+  "title": "{name}: continue programando longe do computador",
+  "description": "Programe na nuvem com uma IA como o Claude e use o {name} para fazer deploy nos seus servidores, ver logs e resolver problemas sem ficar na frente do computador.",
+  "nav": {
+    "label": "Principal",
+    "features": "Recursos",
+    "start": "Instalar",
+    "clients": "Conectar",
+    "security": "Segurança",
+    "language": "Idioma"
+  },
+  "ui": {
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "failed": "Falhou"
+  },
+  "suggest": {
+    "view": "Ver esta página em português",
+    "dismiss": "Fechar"
+  },
+  "h1": [
+    "Continue programando,",
+    "longe do computador"
+  ],
+  "lead": "Programe na nuvem com uma IA como o Claude e deixe que ela use o {name} para fazer deploy nos seus servidores, ver logs e encontrar problemas. Basta uma assinatura de IA e um servidor.",
+  "cta": {
+    "start": "Começar",
+    "source": "Ver o código"
+  },
+  "demo": {
+    "label": "Conversas de exemplo",
+    "note": "Conversas e dados de exemplo",
+    "logs": {
+      "tab": "Logs",
+      "ask": "Que erros o shop-api teve na última meia hora?",
+      "call": "Chama `get_logs`: últimos 30 minutos, só ERROR",
+      "answer": "Os três são tempos esgotados ao conectar ao banco de dados 10.0.1.20. Verifique primeiro se ele está no ar."
+    },
+    "deploy": {
+      "tab": "Deploy",
+      "ask": "Faça o deploy da versão mais recente do pay-bot",
+      "call": "Chama `deploy`, que mostra o plano sem executar nada",
+      "version": "Versão",
+      "order": "Servidores: pay-1, depois pay-2",
+      "confirm": "Pode seguir",
+      "ok": "concluído"
+    },
+    "scan": {
+      "tab": "Verificar tudo",
+      "ask": "Quais projetos estão com problema agora?",
+      "call": "Chama `find_issues` para verificar todos os projetos e servidores",
+      "restarting": "o contêiner reinicia sem parar",
+      "disk": "disco 91% cheio",
+      "answer": "Há dois problemas. Veja primeiro os logs do shop-api e depois libere espaço no shop-web-1."
+    }
+  },
+  "how": {
+    "h": "Do código pronto direto ao ar",
+    "p": "Com o código no GitHub, a IA usa o {name} para atualizar seus servidores. As chaves SSH ficam no {name}, e a IA não pode vê-las.",
+    "client": [
+      "Ambiente de IA na nuvem",
+      "Escreva o código e envie ao GitHub, até pelo celular"
+    ],
+    "relay": "Verifica permissões, criptografa credenciais e registra cada ação",
+    "server": [
+      "Seus servidores",
+      "Um ou centenas, sem instalar nenhum programa extra"
+    ]
+  },
+  "features": {
+    "h": "Depois do deploy, é só continuar a conversa",
+    "items": [
+      [
+        "Logs de produção",
+        "Funciona com Docker Compose, Docker, pm2, systemd e arquivos de log. Senhas e tokens em formatos comuns são ocultados automaticamente."
+      ],
+      [
+        "Diagnóstico em um passo",
+        "Status, erros, deploys recentes e a comparação com o último commit do GitHub, tudo de uma vez."
+      ],
+      [
+        "Verificação geral",
+        "Verifica todos os projetos e servidores e mostra só os que têm problemas."
+      ],
+      [
+        "Deploy e reversão",
+        "Você vê o plano primeiro, e nada roda sem a sua confirmação. Se algo der errado, uma frase traz a versão anterior de volta."
+      ],
+      [
+        "Verificação e reversão automática",
+        "Confirma que o serviço subiu e, se não, volta ao código anterior. Requer configuração. Migrações de banco de dados não são desfeitas."
+      ],
+      [
+        "Avisos de deploy",
+        "Envia os resultados para Slack, Discord, Telegram, Feishu, DingTalk ou WeCom. Requer configuração."
+      ],
+      [
+        "Credenciais não passam pela IA",
+        "Chaves SSH e tokens do GitHub são cadastrados só no relay e guardados com criptografia. Na conversa aparecem apenas os nomes."
+      ],
+      [
+        "Permissões e auditoria",
+        "Cada pessoa tem um token com acesso de leitura ou deploy por projeto. Toda ação fica registrada."
+      ],
+      [
+        "Várias contas do GitHub",
+        "Cada projeto usa a própria conta para ver commits e resultados de CI e baixar o código no deploy."
+      ]
+    ]
+  },
+  "start": {
+    "h": "Instalação em cinco passos",
+    "p": "Você precisa de uma máquina com Docker e de um domínio apontado para ela. O certificado HTTPS é emitido automaticamente. Com vários servidores, use um separado. Com apenas um, instale nele mesmo, desde que as portas 80 e 443 estejam livres.",
+    "steps": [
+      [
+        "Baixe o código",
+        "Preencha `DOMAIN` e `PUBLIC_URL` no `.env`."
+      ],
+      [
+        "Gere a chave mestra",
+        "Coloque o resultado no `.env` como `MASTER_KEY` e guarde uma cópia separada."
+      ],
+      [
+        "Inicie e crie um administrador",
+        "O token de administrador aparece só uma vez. Salve-o na hora."
+      ],
+      [
+        "Importe servidores e projetos",
+        "Coloque a chave privada e o inventário em `./secrets/` e execute:"
+      ],
+      [
+        "Convide a equipe",
+        "Por padrão, os membros não veem nada. Este exemplo permite que alice faça deploy de projetos cujo nome começa com shop-."
+      ]
+    ],
+    "example": "Ver um inventário de exemplo",
+    "comment": "só o nome da variável de ambiente"
+  },
+  "clients": {
+    "h": "Conecte seu cliente de IA",
+    "p": "O endereço MCP é `https://seu-dominio/mcp`",
+    "label": "Clientes",
+    "token": "ops_SEU_TOKEN",
+    "code": "Troque o domínio e o token pelos seus e execute:",
+    "claude": [
+      "Abra Configurações → Connectors → Adicionar conector personalizado e informe o endereço MCP.",
+      "O navegador abre uma página de autorização. Cole ali o seu token pessoal. Funciona na web, no celular e no desktop."
+    ],
+    "otherTab": "Outros",
+    "other": [
+      "Se o cliente aceita cabeçalhos personalizados, adicione `Authorization: Bearer ops_SEU_TOKEN`.",
+      "Se ele só aceita OAuth, informe o endereço MCP e a página de autorização abrirá sozinha. Consulte a documentação do seu cliente para os passos exatos."
+    ]
+  },
+  "tools": {
+    "h": "Ferramentas para a IA",
+    "p": "Os membros não veem as ferramentas de administração.",
+    "groups": [
+      {
+        "h": "Consulta",
+        "items": [
+          "Verifica todos os projetos e servidores e mostra só os problemas",
+          "Status, erros e deploys recentes de um projeto",
+          "Busca projetos e mostra repositório, branch e configuração",
+          "Busca servidores e mostra os projetos que rodam neles",
+          "Lê logs, filtrados por linhas, palavra-chave e período",
+          "Status de processos ou contêineres e o commit em produção",
+          "Carga, memória, disco e processos que mais consomem",
+          "Commits recentes e resultados do GitHub Actions"
+        ]
+      },
+      {
+        "h": "Deploy",
+        "items": [
+          "Atualiza o código e reinicia, após confirmação",
+          "Volta à versão anterior, após confirmação",
+          "Só reinicia o serviço, após confirmação",
+          "Progresso, saída e histórico de deploys"
+        ]
+      },
+      {
+        "h": "Administração",
+        "items": [
+          "Mantém a lista de servidores e projetos na conversa, sem credenciais",
+          "Concede acesso e lista usuários",
+          "Mostra os nomes das credenciais guardadas",
+          "Consulta o log de auditoria",
+          "Executa qualquer comando em um servidor. Desativado por padrão"
+        ]
+      }
+    ]
+  },
+  "security": {
+    "h": "Antes de colocar no ar",
+    "p": "O relay pode entrar por SSH em todos os seus servidores. Proteja-o como a sua máquina mais sensível.",
+    "items": [
+      [
+        "Limite quem pode entrar nesta máquina",
+        "Instale atualizações sem demora. Faça backup do volume de dados e da `MASTER_KEY`, e guarde-os separados."
+      ],
+      [
+        "Não use root",
+        "Crie uma chave SSH só para o relay e um usuário de deploy em cada servidor, apenas com as permissões sudo necessárias."
+      ],
+      [
+        "Dê acesso mínimo aos tokens do GitHub",
+        "Use um fine-grained PAT com leitura de Contents e Actions, só nos repositórios necessários."
+      ],
+      [
+        "Conceda deploy com cuidado",
+        "Deploy e reinício exigem confirmação, mas a decisão final cabe ao cliente de IA e a quem o usa."
+      ],
+      [
+        "Mantenha `run_command` desativado",
+        "Se ativado, a sessão de IA de um administrador pode executar qualquer comando em todos os servidores."
+      ]
+    ]
+  },
+  "footer": {
+    "license": "{name}, licença MIT",
+    "docs": "Documentação completa (em chinês)"
+  }
+}

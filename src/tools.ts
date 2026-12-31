@@ -411,7 +411,7 @@ export function buildMcpServer(ctx: Ctx, user: User): McpServer {
     async ({ server: name }) => {
       const s = getServer(name);
       const r = await ssh.exec(s, HEALTH_SCRIPT, { timeoutSec: 30, maxChars: 12_000 });
-      return text(clean(r.output.trim()));
+      return text([clean(r.output.trim()), ssh.kexInfo(s.id)].filter(Boolean).join('\n\n'));
     },
   );
 
