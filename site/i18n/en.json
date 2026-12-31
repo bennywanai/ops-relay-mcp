@@ -104,7 +104,7 @@
       ],
       [
         "Credentials stay away from AI",
-        "SSH keys and GitHub tokens are entered only on the relay itself and stored encrypted. Conversations show only their names."
+        "SSH keys and GitHub tokens are entered only in the web panel or on the relay itself, and stored encrypted. Conversations show only their names."
       ],
       [
         "Hard to find by scanning",
@@ -137,16 +137,17 @@
         "This shows the admin token and the address of the web panel. The token is shown only once, so save it right away."
       ],
       [
-        "Import servers and projects",
-        "Put your private key and inventory file in `./secrets/`, then run:"
+        "Add servers and projects",
+        "Log in to the web panel, generate an SSH key and run the command it gives you on your server. Then add the server, the project and where it is deployed."
       ],
       [
         "Set the AI's permissions",
-        "Log in at this address with the admin token, create an access entry and tick its permissions. Then give its token to your AI client. Never give the admin token to an AI."
+        "In the panel, create an access entry and tick its permissions. Then give its token to your AI client. Never give the admin token to an AI."
       ]
     ],
-    "example": "See an example inventory",
-    "comment": "name of the environment variable only"
+    "example": "Many servers? Import them from a file",
+    "comment": "name of the environment variable only",
+    "importNote": "Put your private key and inventory file in `./secrets/`, then run:"
   },
   "clients": {
     "h": "Connect your AI client",
@@ -214,7 +215,7 @@
   },
   "security": {
     "h": "Before you go live",
-    "p": "The relay can log in to all your servers over SSH. Protect it as your most sensitive machine.",
+    "p": "The relay can log in to all your servers over SSH. Protect this machine and the admin token as your most sensitive assets.",
     "items": [
       [
         "Limit who can log in to this machine",

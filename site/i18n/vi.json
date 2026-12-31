@@ -104,7 +104,7 @@
       ],
       [
         "Thông tin đăng nhập không qua AI",
-        "Khóa SSH và token GitHub chỉ được nhập trên máy chủ trung chuyển và lưu ở dạng mã hóa. Hội thoại chỉ hiện tên của chúng."
+        "Khóa SSH và token GitHub chỉ được nhập trên trang quản trị hoặc ngay trên máy chủ trung chuyển, và lưu ở dạng mã hóa. Hội thoại chỉ hiện tên của chúng."
       ],
       [
         "Khó bị quét ra",
@@ -137,16 +137,17 @@
         "Token quản trị và địa chỉ trang quản trị sẽ hiện ra. Token chỉ hiện một lần. Hãy lưu lại ngay."
       ],
       [
-        "Nhập máy chủ và dự án",
-        "Đặt khóa riêng và tệp danh sách vào `./secrets/`, rồi chạy:"
+        "Thêm máy chủ và dự án",
+        "Đăng nhập trang quản trị, tạo khóa SSH rồi chạy lệnh được hiển thị trên máy chủ của bạn. Sau đó lần lượt thêm máy chủ, dự án và nơi triển khai."
       ],
       [
         "Đặt quyền cho AI",
-        "Đăng nhập địa chỉ này bằng token quản trị, tạo một kết nối và chọn quyền, rồi nhập token của kết nối đó vào ứng dụng AI. Không bao giờ đưa token quản trị cho AI."
+        "Trên trang quản trị, tạo một kết nối và chọn quyền, rồi nhập token của kết nối đó vào ứng dụng AI. Không bao giờ đưa token quản trị cho AI."
       ]
     ],
-    "example": "Xem danh sách mẫu",
-    "comment": "chỉ ghi tên biến môi trường"
+    "example": "Có nhiều máy chủ? Nhập từ tệp",
+    "comment": "chỉ ghi tên biến môi trường",
+    "importNote": "Đặt khóa riêng và tệp danh sách vào `./secrets/`, rồi chạy:"
   },
   "clients": {
     "h": "Kết nối ứng dụng AI",
@@ -214,7 +215,7 @@
   },
   "security": {
     "h": "Kiểm tra trước khi đưa vào sử dụng",
-    "p": "Máy chủ trung chuyển có thể đăng nhập SSH vào mọi máy chủ của bạn. Hãy bảo vệ nó như máy quan trọng nhất.",
+    "p": "Máy chủ trung chuyển có thể đăng nhập SSH vào mọi máy chủ của bạn. Hãy bảo vệ máy này và token quản trị như tài sản quan trọng nhất.",
     "items": [
       [
         "Giới hạn người được đăng nhập máy này",

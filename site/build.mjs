@@ -50,9 +50,8 @@ const CODE = [
   `git clone ${repo}.git\ncd ops-relay-mcp\ncp .env.example .env`,
   'docker compose run --rm --no-deps app opsmcp gen-key\ndocker compose run --rm --no-deps app opsmcp gen-path',
   'docker compose up -d --build\ndocker compose exec app opsmcp init',
-  'docker compose exec app opsmcp import /secrets/inventory.yaml',
-  'docker compose exec app opsmcp admin-url',
 ];
+const IMPORT = 'docker compose exec app opsmcp import /secrets/inventory.yaml';
 const inventory = (comment) => `ssh_keys:
   - name: main
     file: /secrets/id_ed25519
@@ -184,9 +183,11 @@ ${each(t.features.items, ([h, p]) => `        <div><h3>${esc(h)}</h3><p>${md(p)}
       <ol class="steps">
 ${each(t.start.steps, ([h, p], i) => {
   const text = `<p>${md(p)}</p>`;
-  const body = i === 3
-    ? `${text}\n          ${pre(CODE[i])}\n          <details><summary>${esc(t.start.example)}</summary>${pre(inventory(t.start.comment))}</details>`
-    : `${pre(CODE[i])}\n          ${text}`;
+  const body = [
+    CODE[i] && pre(CODE[i]),
+    text,
+    i === 3 && `<details><summary>${esc(t.start.example)}</summary><p>${md(t.start.importNote)}</p>${pre(IMPORT)}${pre(inventory(t.start.comment))}</details>`,
+  ].filter(Boolean).join('\n          ');
   return `        <li>\n          <h3>${esc(h)}</h3>\n          ${body}\n        </li>`;
 })}
       </ol>

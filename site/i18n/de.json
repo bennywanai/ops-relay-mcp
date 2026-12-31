@@ -104,7 +104,7 @@
       ],
       [
         "Zugangsdaten bleiben der KI verborgen",
-        "SSH-Schlüssel und GitHub-Tokens werden nur auf dem Relay eingegeben und verschlüsselt gespeichert. Im Gespräch erscheinen nur ihre Namen."
+        "SSH-Schlüssel und GitHub-Tokens werden nur im Web-Panel oder direkt auf dem Relay eingegeben und verschlüsselt gespeichert. Im Gespräch erscheinen nur ihre Namen."
       ],
       [
         "Durch Scans schwer zu finden",
@@ -137,16 +137,17 @@
         "Sie sehen das Admin-Token und die Adresse des Web-Panels. Das Token wird nur einmal angezeigt. Speichern Sie es sofort."
       ],
       [
-        "Server und Projekte importieren",
-        "Legen Sie den privaten Schlüssel und das Inventar in `./secrets/` ab und führen Sie aus:"
+        "Server und Projekte hinzufügen",
+        "Melden Sie sich im Web-Panel an, erzeugen Sie einen SSH-Schlüssel und führen Sie den angezeigten Befehl auf Ihrem Server aus. Fügen Sie dann Server, Projekt und Deploy-Ort hinzu."
       ],
       [
         "Rechte der KI festlegen",
-        "Melden Sie sich unter dieser Adresse mit dem Admin-Token an, legen Sie einen Zugang an und haken Sie seine Rechte an. Tragen Sie dessen Token im KI-Client ein. Geben Sie das Admin-Token nie an eine KI."
+        "Legen Sie im Panel einen Zugang an und haken Sie seine Rechte an. Tragen Sie dessen Token im KI-Client ein. Geben Sie das Admin-Token nie an eine KI."
       ]
     ],
-    "example": "Beispielinventar ansehen",
-    "comment": "nur der Name der Umgebungsvariable"
+    "example": "Viele Server? Aus einer Datei importieren",
+    "comment": "nur der Name der Umgebungsvariable",
+    "importNote": "Legen Sie den privaten Schlüssel und das Inventar in `./secrets/` ab und führen Sie aus:"
   },
   "clients": {
     "h": "KI-Client verbinden",
@@ -214,7 +215,7 @@
   },
   "security": {
     "h": "Vor dem Start prüfen",
-    "p": "Das Relay kann sich per SSH auf allen Ihren Servern anmelden. Schützen Sie es wie Ihren sensibelsten Rechner.",
+    "p": "Das Relay kann sich per SSH auf allen Ihren Servern anmelden. Schützen Sie diesen Rechner und das Admin-Token besonders sorgfältig.",
     "items": [
       [
         "Zugang zu diesem Rechner begrenzen",

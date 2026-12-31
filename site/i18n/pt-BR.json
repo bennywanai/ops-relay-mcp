@@ -104,7 +104,7 @@
       ],
       [
         "Credenciais não passam pela IA",
-        "Chaves SSH e tokens do GitHub são cadastrados só no relay e guardados com criptografia. Na conversa aparecem apenas os nomes."
+        "Chaves SSH e tokens do GitHub são cadastrados só no painel web ou no próprio relay, e guardados com criptografia. Na conversa aparecem apenas os nomes."
       ],
       [
         "Difícil de achar por varredura",
@@ -137,16 +137,17 @@
         "Aparecem o token de administrador e o endereço do painel web. O token é mostrado só uma vez. Salve-o na hora."
       ],
       [
-        "Importe servidores e projetos",
-        "Coloque a chave privada e o inventário em `./secrets/` e execute:"
+        "Adicione servidores e projetos",
+        "Entre no painel web, gere uma chave SSH e execute no seu servidor o comando exibido. Depois adicione o servidor, o projeto e o local do deploy."
       ],
       [
         "Defina as permissões da IA",
-        "Entre nesse endereço com o token de administrador, crie um acesso e marque as permissões. Depois coloque o token dele no cliente de IA. Nunca entregue o token de administrador a uma IA."
+        "No painel, crie um acesso e marque as permissões. Depois coloque o token dele no cliente de IA. Nunca entregue o token de administrador a uma IA."
       ]
     ],
-    "example": "Ver um inventário de exemplo",
-    "comment": "só o nome da variável de ambiente"
+    "example": "Muitos servidores? Importe de um arquivo",
+    "comment": "só o nome da variável de ambiente",
+    "importNote": "Coloque a chave privada e o inventário em `./secrets/` e execute:"
   },
   "clients": {
     "h": "Conecte seu cliente de IA",
@@ -214,7 +215,7 @@
   },
   "security": {
     "h": "Antes de colocar no ar",
-    "p": "O relay pode entrar por SSH em todos os seus servidores. Proteja-o como a sua máquina mais sensível.",
+    "p": "O relay pode entrar por SSH em todos os seus servidores. Proteja esta máquina e o token de administrador como o que você tem de mais sensível.",
     "items": [
       [
         "Limite quem pode entrar nesta máquina",

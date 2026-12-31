@@ -115,7 +115,7 @@
         <div><h3>Avisos de despliegue</h3><p>Envía los resultados a Slack, Discord, Telegram, Feishu, DingTalk o WeCom. Requiere configuración.</p></div>
         <div><h3>Leer y escribir archivos y datos</h3><p>Consulta, añade, cambia y borra archivos del proyecto y datos en PostgreSQL, MySQL y SQLite, dentro de lo que permitas.</p></div>
         <div><h3>Permisos desde un panel web</h3><p>Da un token a cada IA o compañero y marca qué puede hacer en cada proyecto. Los cambios se aplican al momento y todo queda registrado.</p></div>
-        <div><h3>Las credenciales no pasan por la IA</h3><p>Las claves SSH y los tokens de GitHub se introducen solo en el relé y se guardan cifrados. En la conversación solo aparecen sus nombres.</p></div>
+        <div><h3>Las credenciales no pasan por la IA</h3><p>Las claves SSH y los tokens de GitHub se introducen solo en el panel web o en el propio relé, y se guardan cifrados. En la conversación solo aparecen sus nombres.</p></div>
         <div><h3>Difícil de encontrar con escaneos</h3><p>La entrada está en una ruta aleatoria. Cualquier otra dirección devuelve un 404 vacío que no revela qué servicio es.</p></div>
         <div><h3>Cifrado poscuántico</h3><p>Las conexiones HTTPS y SSH dan prioridad al intercambio de claves poscuántico. En SSH, el servidor necesita OpenSSH 9.9 o posterior. Si el otro lado no lo admite, se usa el cifrado habitual.</p></div>
         <div><h3>Varias cuentas de GitHub</h3><p>Cada proyecto usa su propia cuenta para ver commits y resultados de CI y para descargar el código al desplegar.</p></div>
@@ -147,10 +147,9 @@ docker compose exec app opsmcp init</code></pre>
           <p>Verás el token de administrador y la dirección del panel web. El token se muestra una sola vez. Guárdalo enseguida.</p>
         </li>
         <li>
-          <h3>Importa servidores y proyectos</h3>
-          <p>Pon la clave privada y el inventario en <code>./secrets/</code> y ejecuta:</p>
-          <pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre>
-          <details><summary>Ver un inventario de ejemplo</summary><pre><code>ssh_keys:
+          <h3>Añade servidores y proyectos</h3>
+          <p>Entra en el panel web, genera una clave SSH y ejecuta en tu servidor el comando que te muestra. Después añade el servidor, el proyecto y dónde se despliega.</p>
+          <details><summary>¿Muchos servidores? Impórtalos desde un archivo</summary><p>Pon la clave privada y el inventario en <code>./secrets/</code> y ejecuta:</p><pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre><pre><code>ssh_keys:
   - name: main
     file: /secrets/id_ed25519
 github_accounts:
@@ -176,8 +175,7 @@ projects:
         </li>
         <li>
           <h3>Configura los permisos de la IA</h3>
-          <pre><code>docker compose exec app opsmcp admin-url</code></pre>
-          <p>Entra en esta dirección con el token de administrador, crea un acceso y marca sus permisos. Después pon su token en el cliente de IA. Nunca des a una IA el token de administrador.</p>
+          <p>En el panel, crea un acceso y marca sus permisos. Después pon su token en el cliente de IA. Nunca des a una IA el token de administrador.</p>
         </li>
       </ol>
     </div>
@@ -256,7 +254,7 @@ projects:
 
   <section id="security">
     <div class="wrap split">
-      <div class="head"><h2>Antes de ponerlo en marcha</h2><p>El relé puede entrar por SSH en todos tus servidores. Protégelo como tu máquina más sensible.</p></div>
+      <div class="head"><h2>Antes de ponerlo en marcha</h2><p>El relé puede entrar por SSH en todos tus servidores. Protege esta máquina y el token de administrador como lo más sensible que tienes.</p></div>
       <ul class="safe">
         <li><b>Limita quién puede entrar en esta máquina</b>Instala las actualizaciones pronto. Haz copias del volumen de datos y de <code>MASTER_KEY</code>, y guárdalas por separado.</li>
         <li><b>No uses root</b>Crea una clave SSH exclusiva para el relé y un usuario de despliegue en cada servidor, solo con los permisos sudo necesarios.</li>

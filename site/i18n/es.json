@@ -104,7 +104,7 @@
       ],
       [
         "Las credenciales no pasan por la IA",
-        "Las claves SSH y los tokens de GitHub se introducen solo en el relé y se guardan cifrados. En la conversación solo aparecen sus nombres."
+        "Las claves SSH y los tokens de GitHub se introducen solo en el panel web o en el propio relé, y se guardan cifrados. En la conversación solo aparecen sus nombres."
       ],
       [
         "Difícil de encontrar con escaneos",
@@ -137,16 +137,17 @@
         "Verás el token de administrador y la dirección del panel web. El token se muestra una sola vez. Guárdalo enseguida."
       ],
       [
-        "Importa servidores y proyectos",
-        "Pon la clave privada y el inventario en `./secrets/` y ejecuta:"
+        "Añade servidores y proyectos",
+        "Entra en el panel web, genera una clave SSH y ejecuta en tu servidor el comando que te muestra. Después añade el servidor, el proyecto y dónde se despliega."
       ],
       [
         "Configura los permisos de la IA",
-        "Entra en esta dirección con el token de administrador, crea un acceso y marca sus permisos. Después pon su token en el cliente de IA. Nunca des a una IA el token de administrador."
+        "En el panel, crea un acceso y marca sus permisos. Después pon su token en el cliente de IA. Nunca des a una IA el token de administrador."
       ]
     ],
-    "example": "Ver un inventario de ejemplo",
-    "comment": "solo el nombre de la variable de entorno"
+    "example": "¿Muchos servidores? Impórtalos desde un archivo",
+    "comment": "solo el nombre de la variable de entorno",
+    "importNote": "Pon la clave privada y el inventario en `./secrets/` y ejecuta:"
   },
   "clients": {
     "h": "Conecta tu cliente de IA",
@@ -214,7 +215,7 @@
   },
   "security": {
     "h": "Antes de ponerlo en marcha",
-    "p": "El relé puede entrar por SSH en todos tus servidores. Protégelo como tu máquina más sensible.",
+    "p": "El relé puede entrar por SSH en todos tus servidores. Protege esta máquina y el token de administrador como lo más sensible que tienes.",
     "items": [
       [
         "Limita quién puede entrar en esta máquina",
