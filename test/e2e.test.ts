@@ -14,7 +14,8 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { discoverAuthorizationServerMetadata, discoverOAuthProtectedResourceMetadata, exchangeAuthorization, registerClient, startAuthorization } from '@modelcontextprotocol/sdk/client/auth.js';
 import ssh2 from 'ssh2';
 import { createApp, createContext } from '../src/app.js';
-import { PQ_SUPPORTED, SshPool } from '../src/ssh.js';
+import { PRESETS } from '../src/permissions.js';
+import { PQ_SUPPORTED } from '../src/ssh.js';
 import type { Ctx } from '../src/tools.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'opsmcp-test-'));
@@ -119,11 +120,8 @@ before(async () => {
     dataDir: path.join(tmp, 'data'),
     masterKey: 'test-master-key-0123456789',
     adminPath: '/test-admin-path',
-    allowRunCommand: true,
     trustProxy: false,
     notifyWebhookUrl: hookUrl,
-    notifyOn: 'all',
-    redactOutput: true,
   });
   const { store } = ctx;
   const admin = store.createUser('admin', 'admin');
@@ -140,8 +138,8 @@ before(async () => {
     server: 'fake-1',
     env: 'prod',
     workdir,
-    runtime: 'file',
-    log_path: logFile,
+    runtime: 'custom',
+    log_command: `tail -n "$LINES" -- ${logFile}`,
     deploy_command: 'echo "deployed $DEPLOY_PROJECT@$DEPLOY_REF" > deployed.txt',
     restart_command: 'echo restarted > restarted.txt',
   });
@@ -171,12 +169,11 @@ test('没有令牌会被拒绝，并告诉客户端去哪里走 OAuth', async ()
   assert.equal(bad.status, 401);
 });
 
-test('管理员能看到管理工具，成员看不到', async () => {
-  const adminTools = (await (await connect(adminToken)).listTools()).tools.map((t) => t.name);
-  const memberTools = (await (await connect(memberToken)).listTools()).tools.map((t) => t.name);
-  assert.ok(adminTools.includes('admin_upsert_server') && adminTools.includes('run_command'));
-  assert.ok(memberTools.includes('get_logs') && memberTools.includes('deploy'));
-  assert.ok(!memberTools.some((t) => t.startsWith('admin_') || t === 'run_command'));
+test('工具数量保持精简，管理员和成员看到的一样', async () => {
+  const names = async (t: string) => (await (await connect(t)).listTools()).tools.map((x) => x.name);
+  const tools = await names(adminToken);
+  assert.equal(tools.length, 18, tools.join(' '));
+  assert.deepEqual(await names(memberToken), tools);
 });
 
 test('通过 SSH 取日志，并能在服务器端 grep', async () => {
@@ -241,9 +238,9 @@ test('部署：先预览，确认后更新代码并执行部署命令', async ()
   assert.equal(rolled.status, 'success', rolled.output_tail);
   assert.equal(fs.readFileSync(path.join(workdir, 'app.txt'), 'utf8'), 'v1\n');
 
-  const history = JSON.parse((await call(c, 'list_deployments', { project: 'shop-api' })).text);
+  const history = JSON.parse((await call(c, 'get_deployment', { project: 'shop-api' })).text);
   assert.equal(history.length, 2);
-  const status = await call(c, 'project_status', { project: 'shop-api' });
+  const status = await call(c, 'diagnose', { project: 'shop-api' });
   assert.match(status.text, /当前代码\n[0-9a-f]{7,} v1/);
 });
 
@@ -257,13 +254,12 @@ test('部署命令失败会如实报告', async () => {
   assert.match(done.output_tail, /about-to-fail/);
 });
 
-test('重启与 run_command', async () => {
+test('重启', async () => {
   const c = await connect(adminToken);
   const dry = JSON.parse((await call(c, 'restart', { project: 'shop-api' })).text);
   assert.equal(dry.dry_run, true);
   assert.match((await call(c, 'restart', { project: 'shop-api', confirm: true })).text, /fake-1: 成功/);
   assert.ok(fs.existsSync(path.join(tmp, 'srv', 'shop-api', 'restarted.txt')));
-  assert.match((await call(c, 'run_command', { server: 'fake-1', command: 'echo hi-$((1+2))' })).text, /exit 0\nhi-3/);
 });
 
 async function deployAndWait(c: Client, tool: 'deploy' | 'rollback', args: Record<string, unknown>) {
@@ -326,7 +322,7 @@ test('健康检查、自动回滚、一步回滚、通知', async () => {
 
 test('一键诊断与全局巡检能发现问题，日志里的密钥被打码', async () => {
   const c = await connect(adminToken);
-  const d = await call(c, 'diagnose_project', { project: 'web' });
+  const d = await call(c, 'diagnose', { project: 'web' });
   assert.equal(d.isError, false, d.text);
   assert.match(d.text, /\[critical\] fake-1: 健康检查没有通过/);
   assert.match(d.text, /最近一次部署 #\d+ 的状态是 failed/);
@@ -337,28 +333,13 @@ test('一键诊断与全局巡检能发现问题，日志里的密钥被打码',
   const target = { project: 'web', server: 'fake-1' };
   ctx.store.upsertTarget({ ...target, env: 'url-ok', runtime: 'custom', health_url: `${baseUrl}/healthz` });
   ctx.store.upsertTarget({ ...target, env: 'url-bad', runtime: 'custom', health_url: `${baseUrl}/missing` });
-  const r = JSON.parse((await call(c, 'find_issues', { query: 'web' })).text);
+  const r = JSON.parse((await call(c, 'diagnose', { query: 'web' })).text);
   const health = r.issues.filter((i: any) => /健康检查没有通过/.test(i.message)).map((i: any) => i.env);
   assert.deepEqual(health.sort(), ['prod', 'url-bad'], JSON.stringify(r));
   assert.deepEqual(r.checked, { projects: 1, servers: 1 });
 
   const member = await connect(memberToken);
-  assert.ok(!(await call(member, 'find_issues')).text.includes('"web"'));
-  assert.deepEqual((await c.listPrompts()).prompts.map((p) => p.name).sort(), ['estate_check', 'safe_deploy', 'troubleshoot']);
-});
-
-test('管理员可以通过对话维护清单，并留下审计记录', async () => {
-  const c = await connect(adminToken);
-  assert.equal((await call(c, 'admin_upsert_server', { name: 'web-9', host: '10.0.0.9', ssh_key: 'main', tags: ['hk'] })).isError, false);
-  assert.equal((await call(c, 'admin_upsert_project', { name: 'blog', repo: 'https://github.com/acme/blog.git' })).isError, false);
-  assert.equal((await call(c, 'admin_upsert_target', { project: 'blog', server: 'web-9', runtime: 'pm2', service: 'blog' })).isError, false);
-  const p = JSON.parse((await call(c, 'get_project', { project: 'blog' })).text);
-  assert.equal(p.repo, 'acme/blog');
-  assert.equal(p.targets[0].runtime, 'pm2');
-  const servers = JSON.parse((await call(c, 'list_servers', { tag: 'hk' })).text);
-  assert.deepEqual(servers.items.map((s: any) => s.name), ['web-9']);
-  const audit = JSON.parse((await call(c, 'admin_audit_log', { tool: 'admin_upsert_project' })).text);
-  assert.equal(audit[0].user_name, 'admin');
+  assert.ok(!(await call(member, 'diagnose')).text.includes('"web"'));
 });
 
 // ---------- 权限、文件、数据、网页后台 ----------
@@ -369,6 +350,23 @@ async function connectWith(name: string, project: string, permissions: string[])
   ctx.store.setGrant(u.id, project, permissions);
   return connect(ctx.store.issueToken(u.id, 'pat'));
 }
+
+test('执行命令：要单独授权，在项目目录里执行', async () => {
+  const args = { project: 'shop-api', command: 'pwd; echo "hi-$((1+2)) password=hunter2x"; exit 4' };
+  // “全部”不包含执行命令
+  const all = await connectWith('all-perms', 'shop-api', PRESETS.all);
+  assert.match((await call(all, 'run_command', args)).text, /没有“命令-/);
+  const r = await call(await connectWith('shell', 'shop-api', ['run_command']), 'run_command', args);
+  assert.match(r.text, /exit 4/);
+  assert.ok(r.text.includes(`${path.join('srv', 'shop-api')}\nhi-3 password=***`), r.text);
+  assert.ok(!JSON.stringify(ctx.store.listAudit({ tool: 'run_command', limit: 5 })).includes('hunter2x'));
+  assert.ok((await call(await connectWith('shell-2', 'shop-api', ['run_command']), 'run_command', { ...args, project: 'web' })).isError);
+});
+
+test('诊断服务器：只能看自己有权限的项目所在的服务器', async () => {
+  assert.equal((await call(await connect(memberToken), 'diagnose', { server: 'fake-1' })).isError, false);
+  assert.ok((await call(await connectWith('nobody', 'nothing', ['view']), 'diagnose', { server: 'fake-1' })).isError);
+});
 
 test('文件：四种权限互相独立，读写改删都生效', async () => {
   const dir = path.join(tmp, 'srv', 'files');
@@ -560,14 +558,14 @@ test('网页后台：从密钥、服务器到项目都能添加，机密只进�
 
   // 项目和部署位置
   await ok('PUT', '/projects/web-app', { create: true, repo: 'https://github.com/acme/web-app.git', branch: 'main' });
-  const target = { project: 'web-app', server: 'web-new', env: 'prod', runtime: 'custom', workdir: tmp, status_command: 'echo up-and-running', git_update: true, health_timeout: 60, auto_rollback: false };
+  const target = { project: 'web-app', server: 'web-new', env: 'prod', runtime: 'custom', workdir: tmp, git_update: true, health_timeout: 60, auto_rollback: false };
   assert.equal((await api('PUT', '/targets', { ...target, workdir: 'relative' })).status, 400);
   await ok('PUT', '/targets', { ...target, create: true });
   assert.equal((await api('PUT', '/targets', { ...target, create: true })).status, 400);
   const state = await ok('GET', '/state');
   const p = state.projects.find((x: any) => x.name === 'web-app');
   assert.deepEqual([p.repo, p.targets[0].server], ['acme/web-app', 'web-new']);
-  assert.match((await ok('POST', `/targets/${p.targets[0].id}/check`)).output, /up-and-running/);
+  assert.match((await ok('POST', `/targets/${p.targets[0].id}/check`)).output, /服务状态/);
   assert.match(state.sshKeys.find((k: any) => k.name === 'made').publicKey, /^ssh-ed25519 /);
   assert.equal(state.sshKeys.find((k: any) => k.name === 'pasted').publicKey, pasted.public.split(' ').slice(0, 2).join(' '));
 
@@ -589,7 +587,7 @@ test('主机指纹变化时拒绝连接', async () => {
   const s = ctx.store.serverByName('fake-1')!;
   ctx.ssh.closeAll();
   ctx.store.setServerFingerprint(s.id, 'SHA256:somethingelse');
-  const r = await call(c, 'server_health', { server: 'fake-1' });
+  const r = await call(c, 'diagnose', { server: 'fake-1' });
   assert.ok(r.isError);
   assert.match(r.text, /主机指纹变了/);
   ctx.store.setServerFingerprint(s.id, s.host_fingerprint!);
@@ -644,31 +642,16 @@ test('随机入口路径：路径外只有空 404，路径内 OAuth 全流程可
     const client = new Client({ name: 'test', version: '0' });
     await client.connect(new StreamableHTTPClientTransport(new URL(mcp), { requestInit: { headers: { Authorization: `Bearer ${tokens.access_token}` } } }));
     clients.push(client);
-    assert.equal(JSON.parse((await call(client, 'whoami')).text).user, 'admin');
+    assert.equal((await call(client, 'list_projects')).isError, false);
   } finally {
     server.close();
     server.closeAllConnections();
   }
 });
 
-test('SSH 抗量子：显示协商结果；强制模式不会降级', async () => {
-  const { text } = await call(await connect(adminToken), 'server_health', { server: 'fake-1' });
+test('SSH 抗量子：显示协商结果', async () => {
+  const { text } = await call(await connect(adminToken), 'diagnose', { server: 'fake-1' });
   assert.match(text, PQ_SUPPORTED ? /mlkem768x25519-sha256（抗量子）/ : /curve25519-sha256.*（不抗量子/);
-  if (!PQ_SUPPORTED) {
-    assert.throws(() => new SshPool(ctx.store, { requirePq: true }), /Node 24/);
-    return;
-  }
-  const strict = new SshPool(ctx.store, { requirePq: true });
-  const old = new ssh2.Server({ hostKeys: [ssh2.utils.generateKeyPairSync('ed25519').private], algorithms: { kex: ['curve25519-sha256'] } }, (c) => c.on('error', () => {}));
-  await new Promise<void>((r) => old.listen(0, '127.0.0.1', () => r()));
-  try {
-    assert.equal((await strict.exec(ctx.store.serverByName('fake-1')!, 'echo hi')).code, 0);
-    ctx.store.upsertServer({ name: 'old-ssh', host: '127.0.0.1', port: (old.address() as net.AddressInfo).port, username: 'x', sshKey: 'main' });
-    await assert.rejects(strict.exec(ctx.store.serverByName('old-ssh')!, 'echo hi'), /SSH_REQUIRE_PQ/);
-  } finally {
-    strict.closeAll();
-    old.close();
-  }
 });
 
 test('OAuth：动态注册 → 授权页输入个人令牌 → 换取 access token → 调用 MCP', async () => {
@@ -710,7 +693,7 @@ test('OAuth：动态注册 → 授权页输入个人令牌 → 换取 access tok
   assert.notEqual((await exchange(verifier)).status, 200, '授权码只能用一次');
 
   const c = await connect(tokens.access_token);
-  assert.equal(JSON.parse((await call(c, 'whoami')).text).user, 'alice');
+  assert.equal(JSON.parse((await call(c, 'list_projects')).text).items[0].name, 'shop-api');
 
   const refreshed = await (
     await fetch(meta.token_endpoint, {

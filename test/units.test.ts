@@ -87,6 +87,7 @@ test('老版本数据库启动时自动补列，数据不丢', () => {
   fresh.db.close();
   const old = new DatabaseSync(path.join(dir, 'ops.db'));
   for (const c of ['health_url', 'health_command', 'health_timeout', 'auto_rollback']) old.exec(`ALTER TABLE targets DROP COLUMN ${c}`);
+  old.exec(`UPDATE targets SET runtime = 'file', log_path = '/var/log/a b.log'`);
   old.exec('ALTER TABLE deployments DROP COLUMN kind');
   old.exec('ALTER TABLE grants DROP COLUMN perms');
   old.exec(`INSERT INTO users (id, name, role, created_at) VALUES (1, 'u', 'member', '')`);
@@ -94,11 +95,26 @@ test('老版本数据库启动时自动补列，数据不丢', () => {
   old.close();
   const store = new Store(dir, vault);
   const [t] = store.targetsOfProject(store.projectByName('p')!.id);
+  assert.deepEqual([t.runtime, t.log_command], ['custom', `tail -n "$LINES" -- '/var/log/a b.log'`]);
   assert.deepEqual([t.service, t.health_url, t.health_timeout, t.auto_rollback], ['x', '', 60, 0]);
   // 旧的两档权限换成权限点，不多也不少
   assert.deepEqual(store.grantsOf(1).map((g) => g.permissions), [['view'], ['view', 'deploy', 'restart']]);
   store.db.close();
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('旧记录会清理，但保留回滚要用的部署历史', () => {
+  const store = new Store(':memory:', new Vault('test-master-key-0123456789'));
+  store.audit('u', 'old', {}, true, null, 1);
+  store.db.exec(`UPDATE audit_log SET ts = '2020-01-01T00:00:00.000Z'`);
+  store.audit('u', 'new', {}, true, null, 1);
+  const ids = [1, 2].map(() => store.createDeployment('p', 'prod', '', 'u', 'deploy'));
+  for (const id of ids) store.saveDeployment(id, { status: 'success', results: [{ server: 's' }], output: 'log', finished: true });
+  store.db.exec(`UPDATE deployments SET finished_at = '2020-01-01T00:00:00.000Z' WHERE id = ${ids[0]}`);
+  store.pruneHistory();
+  assert.deepEqual(store.listAudit({ limit: 9 }).map((a) => a.tool), ['new']);
+  assert.deepEqual(ids.map((id) => [store.deploymentById(id)!.output, store.deploymentById(id)!.results]), [['', '[{"server":"s"}]'], ['log', '[{"server":"s"}]']]);
+  store.db.close();
 });
 
 test('文件路径不能跳出项目目录，也不能碰 .git', () => {

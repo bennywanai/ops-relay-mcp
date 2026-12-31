@@ -18,7 +18,7 @@
 ```
 
 - **目标服务器零安装**：中转站用 SSH 连过去执行命令，支持跳板机。
-- **凭据不经过 AI**：SSH 私钥和 GitHub 令牌只能在网页后台或中转站本机的命令行录入，AES‑256‑GCM 加密后存库；对话里只出现它们的名字。
+- **凭据不经过 AI**：SSH 私钥和 GitHub 令牌只能在网页后台录入，AES‑256‑GCM 加密后存库；对话里只出现它们的名字。
 - **在网页后台配好权限，AI 直接操作**：每个 AI 或每个人一个令牌，按项目勾选运行（查看、更新、重启）、文件（增删改查）、数据（增删改查）；改完立即生效，所有调用写审计日志。
 - **两种接入方式**：能带请求头的客户端直接用 Bearer 令牌；只支持 OAuth 的客户端（claude.ai 网页/手机等）走内置的 OAuth 2.1 登录页。
 
@@ -26,22 +26,16 @@
 
 | 工具 | 作用 |
 | --- | --- |
-| `list_projects` / `get_project` / `list_servers` | 按关键字、标签搜索清单 |
-| `get_logs` | 取日志，自动适配 compose / docker / pm2 / journald / 日志文件；支持服务器端 `grep`、`since` |
-| `diagnose_project` | 出问题先用它：一次拿到自动发现的问题、运行状态、报错日志、最近部署、与 GitHub 最新提交和 CI 的对比 |
-| `find_issues` | 全局巡检：并行检查所有项目和服务器，只列出有问题的（连不上、服务没跑、健康检查不过、磁盘/内存快满、上次部署失败） |
-| `project_status` / `server_health` | 进程/容器状态、当前部署的提交；主机负载、内存、磁盘 |
-| `github_commits` / `github_workflow_runs` | 用项目关联的 GitHub 账号查提交和 CI |
+| `list_projects` | 按关键字、标签搜索项目，返回仓库、权限和部署配置 |
+| `get_logs` | 取日志，自动适配 compose / docker / pm2 / journald，其它的用自定义命令；支持服务器端 `grep`、`since` |
+| `diagnose` | 出问题先用它。传项目：状态、当前提交、报错日志、最近部署；传服务器：负载、内存、磁盘、进程、容器；都不传：检查全部，只列出有问题的 |
 | `deploy` | 先返回执行计划，`confirm=true` 才执行；后台运行、多台滚动、失败即停；可配健康检查和失败自动回滚 |
 | `rollback` | 按部署历史退回上一个版本，同样先看计划再 `confirm=true`；连续回滚会一步步往前退 |
-| `get_deployment` / `list_deployments` | 部署进度、输出、历史（含前后提交） |
+| `get_deployment` | 部署进度、输出、历史（含前后提交） |
 | `restart` | 重启服务，同样需要 `confirm=true` |
 | `list_files` / `read_file` / `write_file` / `edit_file` / `delete_file` | 项目目录里文件的增删改查，单个文件最大 256 KB |
 | `data_schema` / `query_data` / `insert_data` / `update_data` / `delete_data` | 项目数据库的增删改查，支持 PostgreSQL、MySQL / MariaDB、SQLite |
-| `run_command` | 管理员在任意服务器执行任意命令；默认关闭，`ALLOW_RUN_COMMAND=true` 才出现 |
-| `admin_*` | 管理员维护服务器/项目/部署目标、授权、查看审计日志 |
-
-支持 MCP prompts 的客户端还会多出三个现成流程：`troubleshoot`（排查故障）、`safe_deploy`（稳妥部署）、`estate_check`（全局巡检）。
+| `run_command` | 在项目目录里执行任意命令，要单独授权 |
 
 ## 部署
 
@@ -54,13 +48,13 @@ cp .env.example .env
 编辑 `.env`：填 `DOMAIN`，并生成主密钥填到 `MASTER_KEY`：
 
 ```bash
-docker compose run --rm --no-deps app opsmcp gen-key
+openssl rand -hex 32
 ```
 
 再生成一段随机入口路径，接在 `PUBLIC_URL` 的域名后面，例如 `https://blue.example.com/3f9c…`：
 
 ```bash
-docker compose run --rm --no-deps app opsmcp gen-path
+openssl rand -hex 16
 ```
 
 ```bash
@@ -81,23 +75,11 @@ docker compose exec app opsmcp init
 
 1. **服务器 → SSH 密钥**：生成一把新密钥，把页面给出的命令放到目标服务器上执行。也可以粘贴已有的私钥。
 2. **服务器 → 添加服务器**：保存后页面会显示主机指纹，和服务器控制台里看到的核对一致，再点信任。没有核对就使用的话，第一次连接时会自动记住当时的指纹。
-3. **项目 → GitHub 账号**：私有仓库，或者要看提交和 CI 时才需要。
+3. **项目 → GitHub 账号**：服务器要从私有仓库拉代码时才需要。
 4. **项目 → 添加项目**，再给它添加部署位置（哪台服务器、哪个目录、怎么运行），点“检查运行状态”确认填对了。
 5. **接入与权限**：给 AI 勾选这个项目的权限。
 
 私钥、口令、密码和 GitHub 令牌加密保存，之后不会再显示，也不会写进操作记录。
-
-### 用命令行批量导入
-
-服务器很多时，可以写一份清单一次导入。把私钥文件和清单放到 `./secrets/`（已只读挂载到容器的 `/secrets`），照着 [inventory.example.yaml](inventory.example.yaml) 写一份，然后：
-
-```bash
-docker compose exec app opsmcp import /secrets/inventory.yaml
-```
-
-清单按名字新增或更新，可以反复执行。GitHub 令牌通过 `.env` 里的环境变量传入（清单里只写变量名）。导入完成后私钥文件可以从 `./secrets/` 删掉。
-
-服务器、项目、部署目标这些不含机密的信息，管理员也可以在对话里让 AI 用 `admin_upsert_*` 工具维护。
 
 ### 部署目标怎么配
 
@@ -107,12 +89,13 @@ docker compose exec app opsmcp import /secrets/inventory.yaml
 | `docker` | 容器名 | `docker logs` | 必须配 `deploy_command` | `docker restart` |
 | `pm2` | 进程名 | `pm2 logs` | `pm2 reload` | `pm2 restart` |
 | `systemd` | 单元名 | `journalctl -u` | `sudo -n systemctl restart` | 同左 |
-| `file` | — | `tail` `log_path` | 必须配 `deploy_command` | 必须配 `restart_command` |
 | `custom` | — | 必须配 `log_command` | 必须配 `deploy_command` | 必须配 `restart_command` |
 
 目标服务器没有 bash 时会改用 sh（如 Alpine），没有 `docker compose` 时会改用老版 `docker-compose`，root 登录且没装 sudo 时会直接执行。自定义命令读不到标准输入，需要确认的命令请加 `-y` 之类的参数。
 
-任何一项都可以用 `log_command` / `deploy_command` / `restart_command` / `status_command` 覆盖。
+日志在文件里的，运行方式选“自定义命令”，日志命令写 `tail -n "$LINES" /var/log/my-app.log`。
+
+任何一项都可以用 `log_command` / `deploy_command` / `restart_command` 覆盖。
 
 部署流程：进入 `workdir` → 如果是 git 仓库就 `fetch`，切到目标分支并 **只允许快进**（服务器上有分叉的本地提交会直接失败，不会被覆盖）；目标是标签或提交哈希时 detach 到该版本 → 执行 `deploy_command` 或上表默认命令。项目关联了 GitHub 账号时，令牌只在更新代码这一步通过环境变量提供给 git（仅对 `https://github.com` 远端生效），不落盘，`deploy_command` 读不到。`deploy_command` 里可以用 `$DEPLOY_PROJECT`、`$DEPLOY_ENV`、`$DEPLOY_REF`。
 
@@ -131,7 +114,7 @@ auto_rollback: true                        # 默认关闭
 
 ### 部署结果通知
 
-在 `.env` 里填 `NOTIFY_WEBHOOK_URL`，部署和回滚结束后会发一条消息。飞书、钉钉、企业微信、Slack、Discord、Telegram 按域名自动识别格式，其它地址会收到 JSON。Telegram 的写法是 `https://api.telegram.org/bot<令牌>/sendMessage?chat_id=<会话ID>`；钉钉机器人的安全设置请选“自定义关键词”，填 `部署` 和 `回滚`。只想收失败消息就设 `NOTIFY_ON=failure`。
+在 `.env` 里填 `NOTIFY_WEBHOOK_URL`，部署和回滚结束后会发一条消息。飞书、钉钉、企业微信、Slack、Discord、Telegram 按域名自动识别格式，其它地址会收到 JSON。Telegram 的写法是 `https://api.telegram.org/bot<令牌>/sendMessage?chat_id=<会话ID>`；钉钉机器人的安全设置请选“自定义关键词”，填 `部署` 和 `回滚`。
 
 ## 网页后台
 
@@ -141,10 +124,10 @@ auto_rollback: true                        # 默认关闭
 docker compose exec app opsmcp admin-url
 ```
 
-后台没有固定路径，默认路径由 `MASTER_KEY` 派生，外人猜不到；也可以用 `ADMIN_PATH` 自己指定。没登录时只显示一个不带产品名的登录页。
+后台的路径由 `MASTER_KEY` 派生，外人猜不到。没登录时只显示一个不带产品名的登录页。
 
 1. 在“接入与权限”里给 AI 新建一个接入，勾选权限并保存，把令牌填到 AI 客户端。**不要把管理员令牌交给 AI**，管理员不受权限限制。
-2. 需要读写数据库的项目，在“数据库连接”里填一条打开数据库客户端的命令。
+2. 需要读写数据库的项目，在“项目”里那个部署位置的“数据库”中填一条打开数据库客户端的命令。
 3. “操作记录”里能看到每个接入做过什么。
 
 | 分组 | 权限点 |
@@ -152,20 +135,13 @@ docker compose exec app opsmcp admin-url
 | 运行 | `view` 查看日志和状态、`deploy` 部署和回滚、`restart` 重启 |
 | 文件 | `file_read` 查、`file_create` 增、`file_update` 改、`file_delete` 删 |
 | 数据 | `data_read` 查、`data_create` 增、`data_update` 改、`data_delete` 删 |
+| 命令 | `run_command` 执行任意命令 |
+
+`run_command` 让 AI 能做 SSH 登录用户能做的任何事，用 root 登录就等于交出整台服务器。它不包含在任何快捷组合里，要单独勾选。
 
 新接入默认什么都看不到。同一个项目被多条授权匹配时，权限取并集。从旧版本升级时，`read` 变成 `view`，`deploy` 变成 `view,deploy,restart`，不会多出文件和数据权限。
 
-命令行也能做同样的事：
-
-```bash
-docker compose exec app opsmcp user add alice
-```
-
-```bash
-docker compose exec app opsmcp grant alice 'shop-*' view,deploy,data_read
-```
-
-`opsmcp user disable alice` 会让他的全部令牌（包括 OAuth 登录产生的）立即失效；吊销某个令牌时，用它登录得到的会话也一起失效。完整命令见 `opsmcp --help`。
+停用一个接入，它的全部令牌（包括 OAuth 登录产生的）立即失效；吊销某个令牌时，用它登录得到的会话也一起失效。操作记录保留 180 天，部署输出保留 90 天。
 
 ### 文件操作的范围
 
@@ -219,22 +195,22 @@ FOFA、Shodan、ZoomEye 这类网络测绘平台会不停扫描全网，按页�
 | 链路 | 怎么做 | 对方不支持时 |
 | --- | --- | --- |
 | AI 客户端 → 中转站（HTTPS） | Caddy 2.10 以上默认启用 `X25519MLKEM768` | 自动退回 X25519，照常加密但不抗量子 |
-| 中转站 → 服务器（SSH） | 优先用 `mlkem768x25519-sha256`，服务器需要 OpenSSH 9.9 以上 | 同上；设 `SSH_REQUIRE_PQ=true` 则拒绝连接 |
+| 中转站 → 服务器（SSH） | 优先用 `mlkem768x25519-sha256`，服务器需要 OpenSSH 9.9 以上 | 同上 |
 | 数据库里的凭据 | AES‑256‑GCM，本来就被认为能抵御量子攻击 | — |
 
-`server_health` 会显示与那台服务器的 SSH 是否抗量子。证书和 SSH 主机密钥的**签名**还是传统算法，目前主流客户端和 OpenSSH 都还不支持抗量子签名；它们只有在量子计算机真正出现之后才可能被伪造，已经录下的流量不受影响。
+用 `diagnose` 查看服务器时会显示与那台服务器的 SSH 是否抗量子。证书和 SSH 主机密钥的**签名**还是传统算法，目前主流客户端和 OpenSSH 都还不支持抗量子签名；它们只有在量子计算机真正出现之后才可能被伪造，已经录下的流量不受影响。
 
 ## 安全须知
 
 - 这台机器握有全部服务器的 SSH 权限，请当作最高敏感等级对待：限制登录人员、及时打补丁、备份 `ops-data` 卷和 `MASTER_KEY`（两者要分开存放）。
 - 建议给中转站单独生成一把 SSH 密钥，在目标服务器上用专门的部署用户，只给必要的 sudo（如 `systemctl restart 某服务`），不要直接用 root。
-- GitHub 令牌建议用 fine‑grained PAT，只授予需要的仓库的 Contents 只读和 Actions 只读。
+- GitHub 令牌建议用 fine‑grained PAT，只授予需要的仓库的 Contents 只读。
 - 首次连接某台服务器时会记录它的主机指纹，之后指纹变化会拒绝连接；服务器重装后，管理员在网页后台点“重新核对指纹”。
 - 能登录网页后台就等于能控制全部服务器，管理员令牌要像 root 密码一样保管，只在 HTTPS 下使用后台。
 - 文件和数据的增删改在有权限时直接执行，没有二次确认，删除后无法恢复。请先做好数据库备份，按需要勾选。
 - `deploy` 和 `restart` 需要显式 `confirm=true`，但最终是否执行取决于 AI 客户端和使用者；给成员授权 `deploy` 前请想清楚。
-- 日志和命令输出返回给 AI 之前，会把常见格式的密码、令牌、私钥、连接串打码（`REDACT_OUTPUT=false` 可关闭）。这是按格式匹配的兜底，不保证识别所有写法；数据库里存的部署输出是原文。
-- `run_command` 等于把所有服务器的 shell 交给管理员的 AI 会话，默认关闭。
+- 日志和命令输出返回给 AI 之前，会把常见格式的密码、令牌、私钥、连接串打码。这是按格式匹配的兜底，不保证识别所有写法；数据库里存的部署输出是原文。
+- `run_command` 权限等于把那台服务器的登录用户交给 AI，只在需要时勾选。
 
 ## 开发
 
@@ -261,8 +237,7 @@ src/
   deployments.ts  后台部署任务、健康检查、自动回滚
   notify.ts       部署结果通知
   redact.ts       输出打码
-  prompts.ts      MCP prompts
-  github.ts       GitHub API
+  github.ts       验证 GitHub 令牌
   oauth.ts        内置 OAuth 2.1 授权服务器
   store.ts        SQLite 存储（清单、用户、令牌、审计）
   crypto.ts       凭据加密、令牌哈希

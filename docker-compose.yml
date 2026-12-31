@@ -8,8 +8,6 @@ services:
       TRUST_PROXY: "1"
     volumes:
       - ops-data:/data
-      # 导入时用到的 SSH 私钥和 inventory.yaml 放这里，只读挂载
-      - ./secrets:/secrets:ro
 
   # 自动申请 HTTPS 证书。claude.ai 等网页端客户端要求 MCP 地址必须是 HTTPS
   caddy:

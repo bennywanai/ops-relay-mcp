@@ -50,10 +50,6 @@ export function logScript(t: Target, opts: { lines: number; sinceSec?: number; g
       case 'systemd':
         base = `journalctl -u ${needService(t)} -n ${fetch} --no-pager -o short-iso${since ? ` --since ${sh(`${since} seconds ago`)}` : ''}`;
         break;
-      case 'file':
-        if (!t.log_path) throw new Error('runtime=file 的部署目标必须配置 log_path');
-        base = `tail -n ${fetch} -- ${sh(t.log_path)}`;
-        break;
       default:
         throw new Error('runtime=custom 的部署目标必须配置 log_command');
     }
@@ -66,26 +62,23 @@ export function logScript(t: Target, opts: { lines: number; sinceSec?: number; g
 
 export function statusScript(t: Target): string {
   let svc: string;
-  if (t.status_command) svc = t.status_command;
-  else {
-    switch (t.runtime) {
-      case 'compose':
-        svc = `docker compose ps${t.service ? ' ' + sh(t.service) : ''}`;
-        break;
-      case 'docker':
-        svc = `docker ps -a --filter ${sh(`name=^/${t.service}$`)} --format 'table {{.Names}}\\t{{.Status}}\\t{{.Image}}'`;
-        break;
-      case 'pm2':
-        svc = `pm2 describe ${needService(t)} | sed -n 1,30p`;
-        break;
-      case 'systemd':
-        svc = `systemctl status ${needService(t)} --no-pager -n 0`;
-        break;
-      default:
-        svc = `echo "(未配置 status_command)"`;
-    }
+  switch (t.runtime) {
+    case 'compose':
+      svc = `docker compose ps${t.service ? ' ' + sh(t.service) : ''}`;
+      break;
+    case 'docker':
+      svc = `docker ps -a --filter ${sh(`name=^/${t.service}$`)} --format 'table {{.Names}}\\t{{.Status}}\\t{{.Image}}'`;
+      break;
+    case 'pm2':
+      svc = `pm2 describe ${needService(t)} | sed -n 1,30p`;
+      break;
+    case 'systemd':
+      svc = `systemctl status ${needService(t)} --no-pager -n 0`;
+      break;
+    default:
+      svc = `echo "(自定义运行方式，看不到服务状态；可以配置健康检查地址)"`;
   }
-  return `${cd(t, t.runtime === 'compose' && !t.status_command)}echo "## 服务状态"
+  return `${cd(t, t.runtime === 'compose')}echo "## 服务状态"
 { ${svc}
 } 2>&1
 if [ -e .git ]; then
@@ -110,6 +103,9 @@ function defaultRestart(t: Target): string {
       throw new Error(`runtime=${t.runtime} 的部署目标必须配置 restart_command`);
   }
 }
+
+/** 在项目目录里执行一段任意命令。 */
+export const commandScript = (t: Target, command: string) => `${cd(t, false)}${command}`;
 
 export function restartCommand(t: Target): string {
   return t.restart_command || defaultRestart(t);

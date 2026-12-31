@@ -3,10 +3,11 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { hashToken, newToken, Vault } from './crypto.js';
 import { DB_ENGINES, type DbEngine } from './data.js';
+import { sh } from './runtime.js';
 import { normalizePermissions, type Permission } from './permissions.js';
 
 export type Role = 'admin' | 'member';
-export const RUNTIMES = ['compose', 'docker', 'pm2', 'systemd', 'file', 'custom'] as const;
+export const RUNTIMES = ['compose', 'docker', 'pm2', 'systemd', 'custom'] as const;
 export type Runtime = (typeof RUNTIMES)[number];
 
 export interface User {
@@ -51,11 +52,9 @@ export interface Target {
   workdir: string;
   runtime: Runtime;
   service: string;
-  log_path: string;
   log_command: string;
   deploy_command: string;
   restart_command: string;
-  status_command: string;
   git_update: number;
   /** 部署后从目标服务器上请求这个地址，2xx/3xx 算健康 */
   health_url: string;
@@ -204,6 +203,10 @@ export class Store {
       if (!exists) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
     }
     this.run(`UPDATE grants SET perms = CASE level WHEN 'deploy' THEN 'view,deploy,restart' ELSE 'view' END WHERE perms = ''`);
+    // “只有日志文件”已经并入自定义运行方式
+    for (const t of this.all(`SELECT id, log_path FROM targets WHERE runtime = 'file'`)) {
+      this.run(`UPDATE targets SET runtime = 'custom', log_command = CASE log_command WHEN '' THEN ? ELSE log_command END WHERE id = ?`, t.log_path ? `tail -n "$LINES" -- ${sh(t.log_path)}` : '', t.id);
+    }
   }
 
   private get<T = Row>(sql: string, ...params: any[]): T | undefined {
@@ -290,9 +293,6 @@ export class Store {
       `INSERT INTO grants (user_id, pattern, level, perms) VALUES (?,?,'read',?) ON CONFLICT(user_id, pattern) DO UPDATE SET level = 'read', perms = excluded.perms`,
       userId, pattern, perms,
     );
-  }
-  removeGrant(userId: number, pattern: string) {
-    return this.run('DELETE FROM grants WHERE user_id = ? AND pattern = ?', userId, pattern).changes > 0;
   }
   /** 用一组新授权整体替换旧的；任何一条不合法就全部不生效。 */
   replaceGrants(userId: number, grants: { pattern: string; permissions: string[] }[]) {
@@ -525,11 +525,9 @@ export class Store {
     workdir?: string;
     runtime?: Runtime;
     service?: string;
-    log_path?: string;
     log_command?: string;
     deploy_command?: string;
     restart_command?: string;
-    status_command?: string;
     git_update?: boolean;
     health_url?: string;
     health_command?: string;
@@ -556,11 +554,9 @@ export class Store {
       input.workdir ?? existing?.workdir ?? '',
       runtime,
       input.service ?? existing?.service ?? '',
-      input.log_path ?? existing?.log_path ?? '',
       input.log_command ?? existing?.log_command ?? '',
       input.deploy_command ?? existing?.deploy_command ?? '',
       input.restart_command ?? existing?.restart_command ?? '',
-      input.status_command ?? existing?.status_command ?? '',
       input.git_update === undefined ? (existing?.git_update ?? 1) : input.git_update ? 1 : 0,
       input.health_url ?? existing?.health_url ?? '',
       input.health_command ?? existing?.health_command ?? '',
@@ -571,12 +567,12 @@ export class Store {
     ];
     if (existing) {
       this.run(
-        'UPDATE targets SET workdir=?, runtime=?, service=?, log_path=?, log_command=?, deploy_command=?, restart_command=?, status_command=?, git_update=?, health_url=?, health_command=?, health_timeout=?, auto_rollback=?, db_engine=?, db_command=? WHERE id=?',
+        'UPDATE targets SET workdir=?, runtime=?, service=?, log_command=?, deploy_command=?, restart_command=?, git_update=?, health_url=?, health_command=?, health_timeout=?, auto_rollback=?, db_engine=?, db_command=? WHERE id=?',
         ...vals, existing.id,
       );
     } else {
       this.run(
-        'INSERT INTO targets (workdir, runtime, service, log_path, log_command, deploy_command, restart_command, status_command, git_update, health_url, health_command, health_timeout, auto_rollback, db_engine, db_command, project_id, server_id, env) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO targets (workdir, runtime, service, log_command, deploy_command, restart_command, git_update, health_url, health_command, health_timeout, auto_rollback, db_engine, db_command, project_id, server_id, env) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
         ...vals, project.id, server.id, env,
       );
     }
@@ -600,22 +596,8 @@ export class Store {
       serverId,
     );
   }
-  /** 一次取出所有 (项目名, 服务器 id)，用于按权限过滤服务器列表。 */
-  projectServerPairs() {
-    return this.all<{ project_name: string; server_id: number; env: string }>(
-      'SELECT p.name AS project_name, t.server_id, t.env FROM targets t JOIN projects p ON p.id = t.project_id',
-    );
-  }
   deleteTargetById(id: number) {
     return this.run('DELETE FROM targets WHERE id = ?', id).changes > 0;
-  }
-  deleteTarget(project: string, server: string, env: string) {
-    return (
-      this.run(
-        'DELETE FROM targets WHERE env = ? AND project_id = (SELECT id FROM projects WHERE name = ?) AND server_id = (SELECT id FROM servers WHERE name = ?)',
-        env, project, server,
-      ).changes > 0
-    );
   }
 
   // ---------- 部署记录 ----------
@@ -674,6 +656,13 @@ export class Store {
     return this.all(`SELECT * FROM audit_log ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC LIMIT ?`, ...params, opts.limit);
   }
 
+  /** 操作记录留半年；部署记录要用来回滚，所以只清掉三个月前的输出。 */
+  pruneHistory() {
+    const before = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    this.run('DELETE FROM audit_log WHERE ts < ?', before(180));
+    this.run(`UPDATE deployments SET output = '' WHERE output != '' AND finished_at < ?`, before(90));
+  }
+
   // ---------- OAuth 客户端 ----------
 
   getOAuthClient(clientId: string): any | undefined {
@@ -682,10 +671,5 @@ export class Store {
   }
   saveOAuthClient(clientId: string, data: unknown) {
     this.run('INSERT OR REPLACE INTO oauth_clients (client_id, data, created_at) VALUES (?,?,?)', clientId, JSON.stringify(data), now());
-  }
-
-  counts() {
-    const n = (t: string) => this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`)!.n;
-    return { projects: n('projects'), servers: n('servers'), targets: n('targets'), github_accounts: n('github_accounts'), ssh_keys: n('ssh_keys'), users: n('users') };
   }
 }

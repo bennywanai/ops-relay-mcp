@@ -33,7 +33,7 @@ const projectBody = z.object({ create, description: optional, repo: optional, br
 const targetBody = z.object({
   create, project: z.string(), server: z.string().min(1, '请选择服务器'), env: name, runtime: z.enum(RUNTIMES),
   workdir: optional.refine((s) => !s || s.startsWith('/'), '项目目录要写完整路径，以 / 开头'),
-  service: optional, log_path: optional, log_command: optional, deploy_command: optional, restart_command: optional, status_command: optional,
+  service: optional, log_command: optional, deploy_command: optional, restart_command: optional,
   git_update: z.boolean(), health_url: optional, health_command: optional, health_timeout: z.number('等待时间要填数字').int().min(5).max(600), auto_rollback: z.boolean(),
 });
 
@@ -149,7 +149,7 @@ export function adminRouter(ctx: Ctx): Router {
       const m = store.sshKeyMaterial(id)!;
       return publicKeyOf(m.privateKey, m.passphrase);
     } catch {
-      return null; // 命令行可以存入这里不认识的格式，不影响其它内容显示
+      return null; // 以前用命令行可以存入这里不认识的格式，不影响其它内容显示
     }
   };
 
@@ -167,7 +167,6 @@ export function adminRouter(ctx: Ctx): Router {
       })),
       me: res.locals.admin.name,
       mcpUrl: `${config.publicUrl}/mcp`,
-      runCommand: config.allowRunCommand,
       users: store.listUsers().map((u) => ({
         id: u.id,
         name: u.name,

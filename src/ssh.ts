@@ -62,10 +62,8 @@ export class SshPool {
 
   constructor(
     private readonly store: Store,
-    private readonly opts: { idleMs?: number; requirePq?: boolean } = {},
-  ) {
-    if (opts.requirePq && !PQ_SUPPORTED) throw new Error(`SSH_REQUIRE_PQ=true 需要 Node 24.7 以上，当前是 ${process.version}`);
-  }
+    private readonly opts: { idleMs?: number } = {},
+  ) {}
 
   /** 说明与这台服务器的 SSH 加密是否抗量子；还没连过则返回 undefined */
   kexInfo(serverId: number): string | undefined {
@@ -223,7 +221,6 @@ export class SshPool {
       readyTimeout: 20_000,
       keepaliveInterval: 20_000,
     };
-    if (this.opts.requirePq) cfg.algorithms = { kex: [PQ_KEX as any] };
     if (server.ssh_key_id !== null) {
       const key = this.store.sshKeyMaterial(server.ssh_key_id);
       if (key) {
@@ -286,8 +283,8 @@ export class SshPool {
         reject(
           new Error(
             fingerprintMismatch
-              ? `服务器 ${server.name} 的主机指纹变了（现在是 ${fingerprintMismatch}）。如果是重装了系统，请管理员在网页后台重新核对指纹，或用 admin_upsert_server 的 reset_host_key 重置；否则可能存在中间人攻击。`
-              : `SSH 连接 ${server.name} (${server.username}@${server.host}:${server.port}) 失败: ${e.message}${this.opts.requirePq && /key exchange/i.test(e.message) ? '（已设置 SSH_REQUIRE_PQ=true，服务器需要 OpenSSH 9.9 以上）' : ''}`,
+              ? `服务器 ${server.name} 的主机指纹变了（现在是 ${fingerprintMismatch}）。如果是重装了系统，请管理员在网页后台重新核对指纹；否则可能存在中间人攻击。`
+              : `SSH 连接 ${server.name} (${server.username}@${server.host}:${server.port}) 失败: ${e.message}`,
           ),
         );
       };

@@ -126,7 +126,7 @@ test('opsmcp 经符号链接（npm i -g）能运行；端口被占用时报错�
   const node = (file: string, env = {}) => spawnSync(process.execPath, ['--import', 'tsx', file], { cwd: root, encoding: 'utf8', timeout: 20_000, env: { ...process.env, MASTER_KEY, DATA_DIR: path.join(tmp, 'data2'), ...env } });
   const link = path.join(tmp, 'opsmcp');
   fs.symlinkSync(path.join(root, 'src/cli.ts'), link);
-  assert.match(node(link).stdout, /gen-key/);
+  assert.match(node(link).stdout, /admin-url/);
 
   const busy = net.createServer().listen(0, '127.0.0.1');
   await new Promise((r) => busy.once('listening', r));

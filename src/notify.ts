@@ -46,11 +46,10 @@ export function buildPayload(url: URL, e: DeployEvent): unknown {
 export type Notifier = (e: DeployEvent) => Promise<void>;
 
 /** 通知失败只记日志，不影响部署结果。webhook 地址里带密钥，所以报错时不打印地址。 */
-export function createNotifier(webhookUrl: string | undefined, on: 'all' | 'failure'): Notifier {
+export function createNotifier(webhookUrl: string | undefined): Notifier {
   if (!webhookUrl) return async () => {};
   const url = new URL(webhookUrl);
   return async (e) => {
-    if (on === 'failure' && e.status === 'success') return;
     try {
       const res = await fetch(url, {
         method: 'POST',
