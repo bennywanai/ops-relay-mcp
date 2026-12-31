@@ -2,6 +2,7 @@ import express, { type Express } from 'express';
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
 import { getOAuthProtectedResourceMetadataUrl, mcpAuthRouter } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { adminRouter } from './admin.js';
 import type { Config } from './config.js';
 import { Vault } from './crypto.js';
 import { DeploymentRunner } from './deployments.js';
@@ -26,6 +27,8 @@ export function createApp(ctx: Ctx): Express {
   app.get('/healthz', (_req, res) => {
     res.json({ ok: true });
   });
+
+  app.use(config.adminPath, adminRouter(ctx));
 
   const provider = new OpsOAuthProvider(store);
   const mcpUrl = new URL(`${config.publicUrl}/mcp`);

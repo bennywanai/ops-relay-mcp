@@ -116,6 +116,7 @@ before(async () => {
     publicUrl: baseUrl,
     dataDir: path.join(tmp, 'data'),
     masterKey: 'test-master-key-0123456789',
+    adminPath: '/test-admin-path',
     allowRunCommand: true,
     trustProxy: false,
     notifyWebhookUrl: hookUrl,
@@ -127,7 +128,7 @@ before(async () => {
   adminToken = store.issueToken(admin.id, 'pat');
   const member = store.createUser('alice', 'member');
   memberToken = store.issueToken(member.id, 'pat');
-  store.setGrant(member.id, 'shop-*', 'read');
+  store.setGrant(member.id, 'shop-*', ['view']);
 
   store.upsertSshKey('main', userKey.private);
   store.upsertServer({ name: 'fake-1', host: '127.0.0.1', port: sshPort, username: 'deploy', sshKey: 'main', tags: ['prod'] });
@@ -209,7 +210,7 @@ test('成员只能读被授权的项目，不能部署，也看不到别的项�
   assert.ok(hidden.isError && !hidden.text.includes('top-secret'));
   const deploy = await call(c, 'deploy', { project: 'shop-api', confirm: true });
   assert.ok(deploy.isError);
-  assert.match(deploy.text, /只读权限/);
+  assert.match(deploy.text, /没有“运行-更新”权限/);
   const restart = await call(c, 'restart', { project: 'shop-api', confirm: true });
   assert.ok(restart.isError);
 });
@@ -356,6 +357,162 @@ test('管理员可以通过对话维护清单，并留下审计记录', async ()
   assert.deepEqual(servers.items.map((s: any) => s.name), ['web-9']);
   const audit = JSON.parse((await call(c, 'admin_audit_log', { tool: 'admin_upsert_project' })).text);
   assert.equal(audit[0].user_name, 'admin');
+});
+
+// ---------- 权限、文件、数据、网页后台 ----------
+
+/** 新建一个只有指定权限的身份并连上 */
+async function connectWith(name: string, project: string, permissions: string[]) {
+  const u = ctx.store.createUser(name, 'member');
+  ctx.store.setGrant(u.id, project, permissions);
+  return connect(ctx.store.issueToken(u.id, 'pat'));
+}
+
+test('文件：四种权限互相独立，读写改删都生效', async () => {
+  const dir = path.join(tmp, 'srv', 'files');
+  fs.mkdirSync(path.join(dir, '.git'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'app.env'), `NAME=old\nDB_PASSWORD=hunter2x\n`, { mode: 0o640 });
+  fs.writeFileSync(path.join(tmp, 'outside.txt'), 'outside');
+  fs.symlinkSync(tmp, path.join(dir, 'escape'));
+  fs.symlinkSync(path.join(tmp, 'outside.txt'), path.join(dir, 'link.txt'));
+  fs.symlinkSync(path.join(dir, '.git'), path.join(dir, 'g'));
+  ctx.store.upsertProject({ name: 'files' });
+  ctx.store.upsertTarget({ project: 'files', server: 'fake-1', workdir: dir, runtime: 'custom', log_command: 'true' });
+  const args = { project: 'files' };
+
+  const calls: Record<string, [string, Record<string, unknown>]> = {
+    file_read: ['read_file', { path: 'app.env' }],
+    file_create: ['write_file', { path: 'new/deep/it\'s $x.txt', content: '你好 $HOME `id`\n', mode: 'create' }],
+    file_update: ['edit_file', { path: 'app.env', old_text: 'NAME=old', new_text: 'NAME=$& new' }],
+    file_delete: ['delete_file', { path: 'new/deep/it\'s $x.txt' }],
+  };
+  // 只有对应权限的能做；有另外三种权限的不能做
+  for (const [perm, [tool, a]] of Object.entries(calls)) {
+    const others = await connectWith(`no-${perm}`, 'files', Object.keys(calls).filter((p) => p !== perm));
+    const denied = await call(others, tool, { ...args, ...a });
+    assert.ok(denied.isError && /没有“文件-/.test(denied.text), `${tool}: ${denied.text}`);
+    const only = await connectWith(`only-${perm}`, 'files', [perm]);
+    const ok = await call(only, tool, { ...args, ...a });
+    assert.equal(ok.isError, false, ok.text);
+    if (perm === 'file_read') assert.equal(ok.text, 'NAME=old\nDB_PASSWORD=***\n');
+    if (perm === 'file_create') assert.equal(fs.readFileSync(path.join(dir, 'new/deep/it\'s $x.txt'), 'utf8'), '你好 $HOME `id`\n');
+  }
+  assert.equal(fs.readFileSync(path.join(dir, 'app.env'), 'utf8'), 'NAME=$& new\nDB_PASSWORD=hunter2x\n');
+  assert.equal(fs.statSync(path.join(dir, 'app.env')).mode & 0o777, 0o640);
+  assert.equal(fs.existsSync(path.join(dir, 'new/deep/it\'s $x.txt')), false);
+
+  const c = await connect(adminToken);
+  const listed = await call(c, 'list_files', args);
+  assert.ok(/app\.env/.test(listed.text) && !/ \.git\/$/m.test(listed.text), listed.text);
+  // 打码后的内容整体写回会丢密钥，要拒绝
+  const masked = await call(c, 'write_file', { ...args, path: 'app.env', content: 'DB_PASSWORD=***\n', mode: 'overwrite' });
+  assert.ok(masked.isError && /edit_file/.test(masked.text));
+  assert.ok((await call(c, 'write_file', { ...args, path: 'app.env', content: 'x', mode: 'create' })).isError, '新建不能覆盖');
+  // 符号链接不能带出项目目录
+  for (const p of ['escape/outside.txt', 'link.txt', 'g/x']) {
+    for (const [tool, extra] of [['read_file', {}], ['delete_file', {}], ['write_file', { content: 'x', mode: 'create' }], ['write_file', { content: 'x', mode: 'overwrite' }]] as const)
+      assert.ok((await call(c, tool, { ...args, path: p, ...extra })).isError, `${tool} ${p}`);
+  }
+  assert.ok((await call(c, 'write_file', { ...args, path: 'escape/made/x', content: 'x', mode: 'create' })).isError);
+  assert.deepEqual([fs.readFileSync(path.join(tmp, 'outside.txt'), 'utf8'), fs.existsSync(path.join(tmp, 'made'))], ['outside', false]);
+  // 文件内容不进审计日志
+  assert.ok(!JSON.stringify(ctx.store.listAudit({ tool: 'write_file', limit: 50 })).includes('你好'));
+});
+
+/** 每种数据库跑同一套；PostgreSQL 和 MySQL 需要用环境变量给出连接命令和建表用的空库。 */
+const DATABASES: [engine: 'sqlite' | 'postgres' | 'mysql', command: string | undefined, setup: (sql: string) => void][] = [
+  ['sqlite', 'sqlite3 data.db', (sql) => execFileSync('sqlite3', [path.join(tmp, 'data.db')], { input: sql })],
+  ['postgres', process.env.TEST_POSTGRES, (sql) => execFileSync('bash', ['-c', process.env.TEST_POSTGRES!], { input: sql })],
+  ['mysql', process.env.TEST_MYSQL, (sql) => execFileSync('bash', ['-c', process.env.TEST_MYSQL!], { input: sql })],
+];
+for (const [engine, command, setup] of DATABASES) {
+  test(`数据：${engine} 增删改查`, { skip: command ? false : `没有设置 TEST_${engine.toUpperCase()}` }, async () => {
+    setup('DROP TABLE IF EXISTS items; CREATE TABLE items (id BIGINT PRIMARY KEY, name VARCHAR(200), qty INT);');
+    const project = `db-${engine}`;
+    ctx.store.upsertProject({ name: project });
+    ctx.store.upsertTarget({ project, server: 'fake-1', workdir: tmp, runtime: 'custom', log_command: 'true', db_engine: engine, db_command: command });
+    const args = { project, table: 'items' };
+    const nasty = `x'; DROP TABLE items; -- \\' \\! "q" \`b\` <a>&amp;\n.quit\n\\q\n::end 你好😀`;
+    const big = '9007199254740993';
+
+    const calls: [string, string, Record<string, unknown>, RegExp][] = [
+      ['data_create', 'insert_data', { rows: [{ id: big, name: nasty, qty: 1 }, { id: 2, name: null, qty: 2 }, { id: 3, name: 'c', qty: 3 }] }, /"inserted": 3/],
+      ['data_update', 'update_data', { set: { qty: 9 }, where: [{ column: 'name', op: '=', value: nasty }] }, /"updated": 1/],
+      ['data_read', 'query_data', { where: [{ column: 'name', op: 'is_null' }] }, /"returned": 1/],
+      ['data_delete', 'delete_data', { where: [{ column: 'id', op: 'in', value: [3, 4] }] }, /"deleted": 1/],
+    ];
+    for (const [perm, tool, a, expected] of calls) {
+      const others = await connectWith(`${engine}-no-${perm}`, project, calls.map((x) => x[0]).filter((p) => p !== perm));
+      const denied = await call(others, tool, { ...args, ...a });
+      assert.ok(denied.isError && /没有“数据-/.test(denied.text), `${tool}: ${denied.text}`);
+      const ok = await call(await connectWith(`${engine}-only-${perm}`, project, [perm]), tool, { ...args, ...a });
+      assert.ok(!ok.isError && expected.test(ok.text), `${tool}: ${ok.text}`);
+    }
+
+    const c = await connect(adminToken);
+    const { rows } = JSON.parse((await call(c, 'query_data', { ...args, order_by: [{ column: 'id', desc: true }] })).text);
+    assert.deepEqual(rows.map((r: any) => [String(r.id), r.name, Number(r.qty)]), [[big, nasty, 9], ['2', null, 2]]);
+    assert.equal(JSON.parse((await call(c, 'query_data', { ...args, where: [{ column: 'id', op: '=', value: 99 }] })).text).returned, 0);
+    assert.equal(JSON.parse((await call(c, 'query_data', { ...args, count_only: true })).text).count, 2);
+    assert.match((await call(c, 'data_schema', { project })).text, /items[\s\S]*qty int/i);
+
+    // 超过 max_rows 的改动整体撤销
+    const all = [{ column: 'id', op: '>', value: 0 }];
+    for (const [tool, extra] of [['update_data', { set: { qty: 0 } }], ['delete_data', {}]] as const) {
+      const r = await call(c, tool, { ...args, ...extra, where: all, max_rows: 1 });
+      assert.ok(r.isError && /max_rows/.test(r.text), r.text);
+    }
+    assert.equal(JSON.parse((await call(c, 'query_data', { ...args, where: [{ column: 'qty', op: '>', value: 0 }], count_only: true })).text).count, 2);
+    // 一行失败，整批不生效
+    assert.ok((await call(c, 'insert_data', { ...args, rows: [{ id: 50 }, { id: 2 }] })).isError);
+    assert.equal(JSON.parse((await call(c, 'query_data', { ...args, count_only: true })).text).count, 2);
+    assert.ok((await call(c, 'query_data', { ...args, table: 'missing' })).isError);
+  });
+}
+
+test('网页后台：登录、改权限立即生效、吊销令牌连带断开 OAuth 会话', async () => {
+  const base = `${baseUrl}/test-admin-path`;
+  const anonymous = await fetch(base);
+  const loginHtml = await anonymous.text();
+  assert.ok(!/mcp|ops|运维|<script/i.test(loginHtml), '没登录时不暴露产品特征');
+  assert.equal((await fetch(`${base}/api/state`)).status, 401);
+
+  const login = (token: string) => fetch(`${base}/login`, { method: 'POST', redirect: 'manual', body: new URLSearchParams({ token }) });
+  const member = ctx.store.createUser('web-member', 'member');
+  assert.equal((await login(ctx.store.issueToken(member.id, 'pat'))).status, 401, '成员不能登录后台');
+  const ok = await login(adminToken);
+  assert.equal(ok.status, 303);
+  assert.match(ok.headers.get('set-cookie')!, /HttpOnly.*SameSite=Strict/);
+  const cookie = ok.headers.get('set-cookie')!.split(';')[0];
+
+  const api = async (method: string, p: string, body?: unknown, headers: Record<string, string> = { 'x-requested-with': 'fetch' }) => {
+    const res = await fetch(`${base}/api${p}`, { method, headers: { cookie, 'content-type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: res.status, data: (await res.json()) as any };
+  };
+  assert.equal((await api('POST', '/users', { name: 'csrf' }, {})).status, 403, '跨站请求被挡住');
+  // 后台会话只能用在后台，不能当 MCP 令牌
+  assert.equal((await fetch(`${baseUrl}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${cookie.slice(4)}` } })).status, 401);
+
+  const { data: created } = await api('POST', '/users', { name: 'cloud-ai' });
+  const c = await connect(created.token);
+  assert.equal(JSON.parse((await call(c, 'list_projects')).text).total, 0, '新建的接入默认没有权限');
+  const grant = (permissions: string[]) => api('PUT', `/users/${created.id}/grants`, { grants: [{ pattern: 'shop-*', permissions }] });
+  assert.equal((await grant(['view', 'nope'])).status, 400);
+  assert.equal((await grant(['restart'])).status, 200);
+  assert.equal((await call(c, 'restart', { project: 'shop-api' })).isError, false);
+  assert.ok((await call(c, 'deploy', { project: 'shop-api' })).isError);
+  await grant(['view']);
+  assert.ok((await call(c, 'restart', { project: 'shop-api' })).isError, '收回权限立即生效');
+
+  const patId = ctx.store.listTokens(created.id)[0].id;
+  const derived = ctx.store.issueToken(created.id, 'oauth_refresh', { parentId: patId, ttlSec: 60 });
+  assert.equal((await api('DELETE', `/tokens/${patId}`)).status, 200);
+  assert.equal(ctx.store.verifyToken(created.token, ['pat']), undefined);
+  assert.equal(ctx.store.verifyToken(derived, ['oauth_refresh']), undefined);
+
+  assert.ok(!JSON.stringify((await api('GET', '/audit')).data).includes(created.token));
+  assert.equal((await api('POST', '/logout')).status, 200);
+  assert.equal((await api('GET', '/state')).status, 401);
 });
 
 test('主机指纹变化时拒绝连接', async () => {

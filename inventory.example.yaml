@@ -56,6 +56,8 @@ projects:
         service: api                   # 可省略 = compose 里的全部服务
         health_url: http://127.0.0.1:3000/health   # 部署后检查，不通过算失败
         auto_rollback: true            # 失败时自动退回部署前的提交
+        db_engine: postgres            # postgres / mysql / sqlite；可省略，也能在网页后台填
+        db_command: docker compose exec -T db psql -U app app   # 在 workdir 里执行，不要写密码
       - server: shop-web-2
         env: prod
         workdir: /srv/shop-api

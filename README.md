@@ -15,7 +15,7 @@
 
 - **目标服务器零安装**：中转站用 SSH 连过去执行命令，支持跳板机。
 - **凭据不经过 AI**：SSH 私钥和 GitHub 令牌只能在中转站本机用 CLI 录入，AES‑256‑GCM 加密后存库；对话里只出现它们的名字。
-- **多人多权限**：每人一个令牌；成员按项目通配符授权 `read`（看日志/状态）或 `deploy`（还能部署/重启）；所有调用写审计日志。
+- **在网页后台配好权限，AI 直接操作**：每个 AI 或每个人一个令牌，按项目勾选运行（查看、更新、重启）、文件（增删改查）、数据（增删改查）；改完立即生效，所有调用写审计日志。
 - **两种接入方式**：能带请求头的客户端直接用 Bearer 令牌；只支持 OAuth 的客户端（claude.ai 网页/手机等）走内置的 OAuth 2.1 登录页。
 
 ## 工具一览
@@ -32,6 +32,8 @@
 | `rollback` | 按部署历史退回上一个版本，同样先看计划再 `confirm=true`；连续回滚会一步步往前退 |
 | `get_deployment` / `list_deployments` | 部署进度、输出、历史（含前后提交） |
 | `restart` | 重启服务，同样需要 `confirm=true` |
+| `list_files` / `read_file` / `write_file` / `edit_file` / `delete_file` | 项目目录里文件的增删改查，单个文件最大 256 KB |
+| `data_schema` / `query_data` / `insert_data` / `update_data` / `delete_data` | 项目数据库的增删改查，支持 PostgreSQL、MySQL / MariaDB、SQLite |
 | `run_command` | 管理员在任意服务器执行任意命令；默认关闭，`ALLOW_RUN_COMMAND=true` 才出现 |
 | `admin_*` | 管理员维护服务器/项目/部署目标、授权、查看审计日志 |
 
@@ -55,7 +57,7 @@ docker compose run --rm app opsmcp gen-key
 docker compose up -d --build
 ```
 
-创建管理员，拿到令牌（只显示一次）：
+创建管理员，拿到令牌（只显示一次）和网页后台的地址：
 
 ```bash
 docker compose exec app opsmcp init
@@ -117,21 +119,57 @@ auto_rollback: true                        # 默认关闭
 
 在 `.env` 里填 `NOTIFY_WEBHOOK_URL`，部署和回滚结束后会发一条消息。飞书、钉钉、企业微信、Slack、Discord、Telegram 按域名自动识别格式，其它地址会收到 JSON。Telegram 的写法是 `https://api.telegram.org/bot<令牌>/sendMessage?chat_id=<会话ID>`；钉钉机器人的安全设置请选“自定义关键词”，填 `部署` 和 `回滚`。只想收失败消息就设 `NOTIFY_ON=failure`。
 
-## 团队成员
+## 网页后台：接入与权限
+
+查看后台地址，用管理员令牌登录：
+
+```bash
+docker compose exec app opsmcp admin-url
+```
+
+后台没有固定路径，默认路径由 `MASTER_KEY` 派生，外人猜不到；也可以用 `ADMIN_PATH` 自己指定。没登录时只显示一个不带产品名的登录页。
+
+1. 在“接入与权限”里给 AI 新建一个接入，勾选权限并保存，把令牌填到 AI 客户端。**不要把管理员令牌交给 AI**，管理员不受权限限制。
+2. 需要读写数据库的项目，在“数据库连接”里填一条打开数据库客户端的命令。
+3. “操作记录”里能看到每个接入做过什么。
+
+| 分组 | 权限点 |
+| --- | --- |
+| 运行 | `view` 查看日志和状态、`deploy` 部署和回滚、`restart` 重启 |
+| 文件 | `file_read` 查、`file_create` 增、`file_update` 改、`file_delete` 删 |
+| 数据 | `data_read` 查、`data_create` 增、`data_update` 改、`data_delete` 删 |
+
+新接入默认什么都看不到。同一个项目被多条授权匹配时，权限取并集。从旧版本升级时，`read` 变成 `view`，`deploy` 变成 `view,deploy,restart`，不会多出文件和数据权限。
+
+命令行也能做同样的事：
 
 ```bash
 docker compose exec app opsmcp user add alice
 ```
 
 ```bash
-docker compose exec app opsmcp grant alice 'shop-*' deploy
+docker compose exec app opsmcp grant alice 'shop-*' view,deploy,data_read
 ```
 
-```bash
-docker compose exec app opsmcp grant alice '*' read
-```
+`opsmcp user disable alice` 会让他的全部令牌（包括 OAuth 登录产生的）立即失效；吊销某个令牌时，用它登录得到的会话也一起失效。完整命令见 `opsmcp --help`。
 
-成员默认什么都看不到；只能看到被授权项目以及这些项目所在的服务器。`opsmcp user disable alice` 会让他的全部令牌（包括 OAuth 登录产生的）立即失效。完整命令见 `opsmcp --help`。
+### 文件操作的范围
+
+只能碰部署目标的 `workdir` 里面的文件，`.git` 和指向目录外的符号链接都会被拒绝。代码改动请提交到 GitHub 再 `deploy`；直接改服务器上被 git 跟踪的文件，会让下次部署冲突。
+
+能改文件就等于能改变这个程序的行为，包括下次部署时执行什么，所以文件的“增”和“改”只给信得过的接入。
+
+### 数据库怎么接
+
+中转站在服务器的 `workdir` 里执行 `db_command`，把语句从 stdin 交给数据库客户端，数据库不需要对外开放端口，密码也留在服务器上。最后一条命令必须是数据库客户端：
+
+| 数据库 | `db_command` 例子 |
+| --- | --- |
+| PostgreSQL | `docker compose exec -T db psql -U app app` 或 `set -a; . ./.env; psql "$DATABASE_URL"` |
+| MySQL / MariaDB | `docker compose exec -T db sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" app "$@"' --` |
+| SQLite | `sqlite3 data/app.db`（3.33 以上） |
+
+工具只接受表名、条件这样的结构化参数，不接受 SQL 原文，所以“只能查”的接入没有办法改数据，代价是不能联表。修改和删除必须带条件，影响行数超过 `max_rows`（默认 100）时不会生效；MySQL 的 MyISAM 表不支持事务，中途出错无法撤销。系统表一律不能访问。数据库账号本身也建议只给需要的权限。
 
 ## 连接客户端
 
@@ -153,6 +191,7 @@ claude mcp add --transport http ops https://ops.example.com/mcp --header "Author
 - 建议给中转站单独生成一把 SSH 密钥，在目标服务器上用专门的部署用户，只给必要的 sudo（如 `systemctl restart 某服务`），不要直接用 root。
 - GitHub 令牌建议用 fine‑grained PAT，只授予需要的仓库的 Contents 只读和 Actions 只读。
 - 首次连接某台服务器时会记录它的主机指纹，之后指纹变化会拒绝连接；服务器重装后由管理员用 `admin_upsert_server` 的 `reset_host_key` 重置。
+- 文件和数据的增删改在有权限时直接执行，没有二次确认，删除后无法恢复。请先做好数据库备份，按需要勾选。
 - `deploy` 和 `restart` 需要显式 `confirm=true`，但最终是否执行取决于 AI 客户端和使用者；给成员授权 `deploy` 前请想清楚。
 - 日志和命令输出返回给 AI 之前，会把常见格式的密码、令牌、私钥、连接串打码（`REDACT_OUTPUT=false` 可关闭）。这是按格式匹配的兜底，不保证识别所有写法；数据库里存的部署输出是原文。
 - `run_command` 等于把所有服务器的 shell 交给管理员的 AI 会话，默认关闭。
@@ -163,12 +202,18 @@ claude mcp add --transport http ops https://ops.example.com/mcp --header "Author
 npm test
 ```
 
+PostgreSQL 和 MySQL 的测试需要用环境变量给出连接一个空库的命令，例如 `TEST_POSTGRES='psql app' TEST_MYSQL='mysql app' npm test`，不设置就跳过；SQLite 的测试需要本机有 `sqlite3`。
+
 测试会在本机起一个假的 SSH 服务器和 HTTP 服务，走真实的 MCP 客户端把取日志、权限、部署/回滚、OAuth 全流程跑一遍。
 
 ```
 src/
   app.ts          HTTP 入口：OAuth 路由、Bearer 校验、/mcp
   tools.ts        全部 MCP 工具与权限检查
+  permissions.ts  权限点定义
+  admin.ts        网页后台的接口；页面在 admin-page.ts
+  files.ts        项目文件操作的脚本
+  data.ts         数据库语句生成与结果解析
   runtime.ts      各种 runtime 的日志/状态/部署命令生成（含 shell 转义）
   ssh.ts          SSH 连接池、跳板机、主机指纹校验
   deployments.ts  后台部署任务、健康检查、自动回滚
