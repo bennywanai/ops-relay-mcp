@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -28,7 +29,7 @@ let minimal: FakeSsh;
 function minimalBin(extra: Record<string, string>): string {
   const bin = path.join(tmp, 'bin');
   fs.mkdirSync(bin);
-  for (const c of ['sh', 'id', 'cat', 'date', 'sleep', 'tail', 'env']) fs.symlinkSync(execFileSync('which', [c], { encoding: 'utf8' }).trim(), path.join(bin, c));
+  for (const c of ['sh', 'id', 'cat', 'date', 'sleep', 'tail', 'env', 'curl']) fs.symlinkSync(execFileSync('which', [c], { encoding: 'utf8' }).trim(), path.join(bin, c));
   for (const [name, body] of Object.entries(extra)) fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
   return bin;
 }
@@ -49,14 +50,20 @@ after(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-const target = (t: Partial<Target>) => ({ workdir: '', runtime: 'custom', service: '', env: 'prod', health_url: '', health_command: '', health_timeout: 5, log_command: '', deploy_command: '', ...t }) as Target;
+const target = (t: Partial<Target>) => ({ workdir: '', runtime: 'custom', service: '', env: 'prod', health_url: '', log_command: '', deploy_command: '', rollback_command: '', ...t }) as Target;
 
 test('没有 bash、timeout 的系统也能执行，且支持 keyboard-interactive 密码', async () => {
   // 登录 shell 是 sh，PATH 里没有 bash；[ -z "$BASH_VERSION" ] 确认确实走了 sh
   const r = await pool.exec(server('minimal'), '[ -z "$BASH_VERSION" ] && echo sh-ok');
   assert.deepEqual([r.code, r.output], [0, 'sh-ok\n']);
-  const h = await pool.exec(server('minimal'), healthCheckScript(target({ health_command: 'true' })));
-  assert.equal(h.code, 0, h.output);
+  const site = http.createServer((q, res) => res.writeHead(q.url === '/ok' ? 200 : 500).end()).listen(0, '127.0.0.1');
+  await new Promise((r) => site.once('listening', r));
+  const health = (page: string) => pool.exec(server('minimal'), healthCheckScript(target({ health_url: `http://127.0.0.1:${(site.address() as net.AddressInfo).port}/${page}` }), 3));
+  assert.match((await health('ok')).output, /健康检查通过/);
+  const bad = await health('bad');
+  assert.equal(bad.code, 1);
+  assert.match(bad.output, /没有通过.*500/);
+  site.close();
 });
 
 test('只有老版 docker-compose 时自动改用它，并去掉它不支持的 --since', async () => {
@@ -78,7 +85,7 @@ test('GitHub 令牌只给 git 更新用，deploy_command 读不到；git 更新�
   assert.equal(r.code, 0, r.output);
   assert.match(r.output, /git token=tok123/);
   assert.match(r.output, /deploy token=none none/);
-  const failed = await pool.exec(server('minimal'), script.replace(/^ {2}git fetch --prune origin$/m, '  false'));
+  const failed = await pool.exec(server('minimal'), script.replace(/^git fetch --prune origin$/m, 'false'));
   assert.notEqual(failed.code, 0);
   assert.ok(!failed.output.includes('deploy token'));
 });
@@ -116,8 +123,6 @@ test('命令行工具打开数据库，不会把进行中的部署标成中断',
   const id = a.createDeployment('p', 'prod', '', 'u', 'deploy');
   const b = new Store(dir, new Vault(MASTER_KEY));
   assert.equal(a.deploymentById(id)!.status, 'running');
-  b.interruptRunningDeployments();
-  assert.equal(a.deploymentById(id)!.status, 'interrupted');
   a.db.close();
   b.db.close();
 });
@@ -126,7 +131,7 @@ test('opsmcp 经符号链接（npm i -g）能运行；端口被占用时报错�
   const node = (file: string, env = {}) => spawnSync(process.execPath, ['--import', 'tsx', file], { cwd: root, encoding: 'utf8', timeout: 20_000, env: { ...process.env, MASTER_KEY, DATA_DIR: path.join(tmp, 'data2'), ...env } });
   const link = path.join(tmp, 'opsmcp');
   fs.symlinkSync(path.join(root, 'src/cli.ts'), link);
-  assert.match(node(link).stdout, /gen-key/);
+  assert.match(node(link).stdout, /admin-url/);
 
   const busy = net.createServer().listen(0, '127.0.0.1');
   await new Promise((r) => busy.once('listening', r));

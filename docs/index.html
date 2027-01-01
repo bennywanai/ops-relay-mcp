@@ -68,9 +68,8 @@
       <div class="stage">
         <div class="talk" data-tab="部署">
           <div class="ask">把 pay-bot 部署到最新</div>
-          <div class="call">调用 <code>deploy</code>，先返回计划，不执行</div>
+          <div class="call">调用 <code>deploy_project</code>，更新代码并执行部署命令</div>
           <div class="out">版本 a41c9e2 → 7f03bd8<br>服务器 pay-1，然后 pay-2</div>
-          <div class="ask">确认</div>
           <div class="out">pay-1 <i>成功</i><br>pay-2 <i>成功</i></div>
         </div>
         <div class="talk" data-tab="查日志">
@@ -81,7 +80,7 @@
         </div>
         <div class="talk" data-tab="巡检">
           <div class="ask">现在哪些项目有问题？</div>
-          <div class="call">调用 <code>find_issues</code>，检查所有项目和服务器</div>
+          <div class="call">调用 <code>diagnose</code>，检查所有项目和服务器</div>
           <div class="out">shop-api <b>容器反复重启</b><br>shop-web-1 <b>磁盘已用 91%</b></div>
           <p>发现两处问题。建议先看 shop-api 的日志，再清理 shop-web-1 的磁盘。</p>
         </div>
@@ -108,70 +107,35 @@
       <div class="head"><h2>上线之后，也交给对话</h2></div>
       <div class="feats">
         <div><h3>查看线上日志</h3><p>支持 Docker Compose、Docker、pm2、systemd 和日志文件。常见格式的密码和令牌会自动隐藏。</p></div>
-        <div><h3>一键诊断</h3><p>一次拿到运行状态、报错日志、最近部署，以及和 GitHub 最新提交的对比。</p></div>
+        <div><h3>一键诊断</h3><p>一次拿到运行状态、当前版本、报错日志和最近部署。</p></div>
         <div><h3>全局巡检</h3><p>检查所有项目和服务器，只列出有问题的。</p></div>
-        <div><h3>部署与回滚</h3><p>先看计划，确认后才执行。出了问题，一句话退回上一版。</p></div>
-        <div><h3>健康检查与自动回滚</h3><p>部署后确认服务真的起来了，不行就自动退回之前的代码。需要配置，不会撤销数据库迁移。</p></div>
+        <div><h3>部署与回滚</h3><p>填好部署命令，AI 就能更新项目；没填就只能查看。出了问题，一句话退回上一版。</p></div>
+        <div><h3>健康检查</h3><p>部署后确认服务真的起来了，起不来就算失败并停止后面的服务器。需要配置。</p></div>
         <div><h3>部署通知</h3><p>结果发到飞书、钉钉、企业微信、Slack、Discord 或 Telegram。需要配置。</p></div>
         <div><h3>读写文件和数据库</h3><p>在授权范围内查看、新增、修改和删除项目文件，以及 PostgreSQL、MySQL、SQLite 里的数据。</p></div>
         <div><h3>网页后台配权限</h3><p>给每个 AI 或同事一个令牌，按项目勾选能做什么，改完立即生效。所有操作都有记录。</p></div>
         <div><h3>凭据不经过 AI</h3><p>SSH 私钥和 GitHub 令牌只在网页后台或中转站本机录入，加密保存，对话里只出现名字。</p></div>
         <div><h3>不易被扫描发现</h3><p>入口藏在一段随机路径下，其他地址只返回空白 404，看不出这是什么服务。</p></div>
         <div><h3>抗量子加密</h3><p>HTTPS 和 SSH 连接优先使用抗量子的密钥交换，其中 SSH 需要服务器装有 OpenSSH 9.9 以上。对方不支持时，自动改用常规加密。</p></div>
-        <div><h3>多个 GitHub 账号</h3><p>每个项目使用自己的账号，查看提交和 CI 结果，部署时拉取代码。</p></div>
+        <div><h3>多个 GitHub 账号</h3><p>每个项目使用自己的账号拉取代码。</p></div>
       </div>
     </div>
   </section>
 
   <section id="start">
     <div class="wrap split">
-      <div class="head"><h2>五步完成部署</h2><p>准备一台装有 Docker 的机器，并把域名解析到它，HTTPS 证书会自动申请。服务器多，建议单独用一台；只有一台，也可以直接装在上面，只要 80 和 443 端口没被占用。</p></div>
+      <div class="head"><h2>三步完成部署</h2><p>准备一台装有 Docker 的机器，并把域名解析到它。服务器多，建议单独用一台；只有一台，也可以直接装在上面，已经有网站也没关系。</p></div>
       <ol class="steps">
         <li>
-          <h3>下载代码</h3>
-          <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
-cd ops-relay-mcp
-cp .env.example .env</code></pre>
-          <p>在 <code>.env</code> 里填写 <code>DOMAIN</code>。域名会公开登记，请用看不出用途的名字。</p>
-        </li>
-        <li>
-          <h3>生成主密钥和入口路径</h3>
-          <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
-docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
-          <p>第一行的输出填到 <code>.env</code> 的 <code>MASTER_KEY</code>，并单独备份。再把 <code>PUBLIC_URL</code> 写成 <code>https://你的域名/第二行的输出</code>。</p>
-        </li>
-        <li>
-          <h3>启动并创建管理员</h3>
-          <pre><code>docker compose up -d --build
-docker compose exec app opsmcp init</code></pre>
-          <p>会显示管理员令牌和网页后台的地址。令牌只显示一次，请立即保存。</p>
+          <h3>下载并安装</h3>
+          <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git relay
+cd relay
+./install.sh</code></pre>
+          <p>按提示填写域名，其余自动完成。域名会公开登记，请用看不出用途的名字。结束时会显示管理员令牌和网页后台的地址，令牌只显示一次，请立即保存。</p>
         </li>
         <li>
           <h3>添加服务器和项目</h3>
-          <p>登录网页后台，生成一把 SSH 密钥，把页面给出的命令放到你的服务器上执行。然后依次添加服务器、项目和部署位置。</p>
-          <details><summary>服务器很多？用清单批量导入</summary><p>把私钥和清单文件放进 <code>./secrets/</code>，然后运行：</p><pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre><pre><code>ssh_keys:
-  - name: main
-    file: /secrets/id_ed25519
-github_accounts:
-  - name: company
-    token_env: GH_TOKEN_COMPANY  # 只写环境变量名
-servers:
-  - name: shop-web-1
-    host: 10.0.1.11
-    user: deploy
-    ssh_key: main
-    tags: [prod]
-projects:
-  - name: shop-api
-    repo: my-company/shop-api
-    branch: main
-    github_account: company
-    targets:
-      - server: shop-web-1
-        env: prod
-        workdir: /srv/shop-api
-        runtime: compose
-        service: api</code></pre></details>
+          <p>登录网页后台，添加服务器，再点“查找项目”，勾选已有的项目。要让 AI 部署，就填上你平时用的部署命令。</p>
         </li>
         <li>
           <h3>给 AI 配权限</h3>
@@ -205,28 +169,24 @@ projects:
 
   <section id="tools">
     <div class="wrap split">
-      <div class="head"><h2>AI 可以使用的工具</h2><p>成员看不到管理员工具。</p></div>
+      <div class="head"><h2>AI 可以使用的工具</h2></div>
       <div>
         <details>
           <summary>查询</summary>
           <dl>
-            <div><dt><code>find_issues</code></dt><dd>巡检所有项目和服务器，只列出有问题的</dd></div>
-            <div><dt><code>diagnose_project</code></dt><dd>一次查清一个项目的状态、报错和最近部署</dd></div>
-            <div><dt><code>list_projects</code><code>get_project</code></dt><dd>搜索项目，查看仓库、分支和部署配置</dd></div>
-            <div><dt><code>list_servers</code></dt><dd>搜索服务器，查看上面部署了哪些项目</dd></div>
+            <div><dt><code>list_projects</code></dt><dd>搜索项目，查看仓库、分支和部署配置</dd></div>
             <div><dt><code>get_logs</code></dt><dd>读取日志，可按行数、关键字和时间筛选</dd></div>
-            <div><dt><code>project_status</code></dt><dd>进程或容器状态，以及当前部署的提交</dd></div>
-            <div><dt><code>server_health</code></dt><dd>负载、内存、磁盘和占用最高的进程</dd></div>
-            <div><dt><code>github_commits</code><code>github_workflow_runs</code></dt><dd>最近的提交和 GitHub Actions 结果</dd></div>
+            <div><dt><code>diagnose</code></dt><dd>检查一个项目、一台服务器或全部，找出问题</dd></div>
           </dl>
         </details>
         <details>
           <summary>部署</summary>
           <dl>
-            <div><dt><code>deploy</code></dt><dd>更新代码并重新启动，确认后才执行</dd></div>
-            <div><dt><code>rollback</code></dt><dd>退回上一版，确认后才执行</dd></div>
-            <div><dt><code>restart</code></dt><dd>只重启服务，确认后才执行</dd></div>
-            <div><dt><code>get_deployment</code><code>list_deployments</code></dt><dd>部署进度、输出和历史</dd></div>
+            <div><dt><code>deploy_project</code></dt><dd>更新代码并执行部署命令</dd></div>
+            <div><dt><code>rollback_project</code></dt><dd>退回上一版</dd></div>
+            <div><dt><code>restart_project</code></dt><dd>执行重启命令</dd></div>
+            <div><dt><code>get_deployment</code></dt><dd>部署进度、输出和历史</dd></div>
+            <div><dt><code>run_command</code></dt><dd>在项目目录里执行任意命令，要单独授权</dd></div>
           </dl>
         </details>
         <details>
@@ -236,16 +196,6 @@ projects:
             <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>新建、修改和删除文件</dd></div>
             <div><dt><code>data_schema</code><code>query_data</code></dt><dd>查看表结构，按条件查询单张表</dd></div>
             <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>新增、修改和删除数据</dd></div>
-          </dl>
-        </details>
-        <details>
-          <summary>管理员</summary>
-          <dl>
-            <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>在对话里维护服务器和项目清单，不含凭据</dd></div>
-            <div><dt><code>admin_set_grant</code><code>admin_list_users</code></dt><dd>授权和查看用户</dd></div>
-            <div><dt><code>admin_list_credentials</code></dt><dd>查看已录入凭据的名字</dd></div>
-            <div><dt><code>admin_audit_log</code></dt><dd>查看审计日志</dd></div>
-            <div><dt><code>run_command</code></dt><dd>在指定服务器执行任意命令，默认关闭</dd></div>
           </dl>
         </details>
       </div>
@@ -258,9 +208,9 @@ projects:
       <ul class="safe">
         <li><b>限制谁能登录这台机器</b>及时打补丁。数据卷和 <code>MASTER_KEY</code> 都要备份，并分开存放。</li>
         <li><b>不要直接用 root</b>给中转站单独生成 SSH 密钥，在服务器上使用专门的部署用户，只给必要的 sudo 权限。</li>
-        <li><b>GitHub 令牌只给最小权限</b>建议使用 fine-grained PAT，只开放所需仓库的 Contents 和 Actions 只读权限。</li>
-        <li><b>按需要勾选权限</b>部署和重启会先确认。文件和数据的增删改会直接执行，删除后无法恢复，请先备份数据库。</li>
-        <li><b>保持 <code>run_command</code> 关闭</b>开启后，管理员的 AI 会话可以在所有服务器上执行任意命令。</li>
+        <li><b>GitHub 令牌只给最小权限</b>建议使用 fine-grained PAT，只开放所需仓库的 Contents 只读权限。</li>
+        <li><b>按需要勾选权限</b>部署、重启和文件、数据的增删改都会直接执行，不再确认。删除后无法恢复，请先备份数据库。</li>
+        <li><b>谨慎开放 <code>run_command</code></b>开启后，AI 可以用中转站登录服务器的身份执行任意命令，不限于这个项目。</li>
       </ul>
     </div>
   </section>

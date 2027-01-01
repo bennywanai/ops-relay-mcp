@@ -68,9 +68,8 @@
       <div class="stage">
         <div class="talk" data-tab="Deploy">
           <div class="ask">Deploy the latest pay-bot</div>
-          <div class="call">Calls <code>deploy</code>, which returns a plan and changes nothing</div>
+          <div class="call">Calls <code>deploy_project</code> to update the code and run the deploy command</div>
           <div class="out">Version a41c9e2 → 7f03bd8<br>Servers: pay-1, then pay-2</div>
-          <div class="ask">Go ahead</div>
           <div class="out">pay-1 <i>succeeded</i><br>pay-2 <i>succeeded</i></div>
         </div>
         <div class="talk" data-tab="Logs">
@@ -81,7 +80,7 @@
         </div>
         <div class="talk" data-tab="Check all">
           <div class="ask">Which projects have problems right now?</div>
-          <div class="call">Calls <code>find_issues</code> to check every project and server</div>
+          <div class="call">Calls <code>diagnose</code> to check every project and server</div>
           <div class="out">shop-api <b>container keeps restarting</b><br>shop-web-1 <b>disk 91% full</b></div>
           <p>Two problems found. Look at the shop-api logs first, then free up disk space on shop-web-1.</p>
         </div>
@@ -108,70 +107,35 @@
       <div class="head"><h2>After launch, just keep talking</h2></div>
       <div class="feats">
         <div><h3>Production logs</h3><p>Works with Docker Compose, Docker, pm2, systemd and log files. Passwords and tokens in common formats are hidden automatically.</p></div>
-        <div><h3>One-step diagnosis</h3><p>Get status, error logs, recent deployments and a comparison with the latest GitHub commit in one go.</p></div>
+        <div><h3>One-step diagnosis</h3><p>Get status, the current version, error logs and recent deployments in one go.</p></div>
         <div><h3>Check everything</h3><p>Scan all projects and servers and list only the ones with problems.</p></div>
-        <div><h3>Deploy and roll back</h3><p>See the plan first. Nothing runs until you confirm. If something breaks, go back to the previous version with one request.</p></div>
-        <div><h3>Health checks and auto rollback</h3><p>Confirm the service really started, and return to the previous code if it did not. Requires setup. Database migrations are not undone.</p></div>
+        <div><h3>Deploy and roll back</h3><p>Fill in a deploy command and the AI can update the project. Leave it empty and it can only look. If something breaks, go back to the previous version with one request.</p></div>
+        <div><h3>Health checks</h3><p>Confirm the service really started. If it did not, the deployment fails and the remaining servers are left alone. Requires setup.</p></div>
         <div><h3>Deployment notifications</h3><p>Send results to Slack, Discord, Telegram, Feishu, DingTalk or WeCom. Requires setup.</p></div>
         <div><h3>Read and write files and data</h3><p>View, add, change and delete project files and data in PostgreSQL, MySQL and SQLite, within the access you allow.</p></div>
         <div><h3>Permissions in a web panel</h3><p>Give each AI or teammate a token and tick what it may do in each project. Changes apply at once, and every action is recorded.</p></div>
         <div><h3>Credentials stay away from AI</h3><p>SSH keys and GitHub tokens are entered only in the web panel or on the relay itself, and stored encrypted. Conversations show only their names.</p></div>
         <div><h3>Hard to find by scanning</h3><p>The entrance sits under a random path. Every other address returns a blank 404 that does not reveal what is running.</p></div>
         <div><h3>Post-quantum encryption</h3><p>HTTPS and SSH connections prefer post-quantum key exchange. SSH needs OpenSSH 9.9 or later on the server. If the other side does not support it, standard encryption is used.</p></div>
-        <div><h3>Multiple GitHub accounts</h3><p>Each project uses its own account to show commits and CI results and to pull code when deploying.</p></div>
+        <div><h3>Multiple GitHub accounts</h3><p>Each project uses its own account to pull code.</p></div>
       </div>
     </div>
   </section>
 
   <section id="start">
     <div class="wrap split">
-      <div class="head"><h2>Set up in five steps</h2><p>You need a machine with Docker and a domain that points to it. The HTTPS certificate is issued automatically. With several servers, use a separate one. With only one, install it there, as long as ports 80 and 443 are free.</p></div>
+      <div class="head"><h2>Set up in three steps</h2><p>You need a machine with Docker and a domain that points to it. With several servers, use a separate one. With only one, install it there, even if it already hosts a website.</p></div>
       <ol class="steps">
         <li>
-          <h3>Download the code</h3>
-          <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
-cd ops-relay-mcp
-cp .env.example .env</code></pre>
-          <p>Fill in <code>DOMAIN</code> in <code>.env</code>. Domain names are publicly recorded, so pick one that does not hint at its purpose.</p>
-        </li>
-        <li>
-          <h3>Generate the master key and entry path</h3>
-          <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
-docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
-          <p>Put the first output in <code>.env</code> as <code>MASTER_KEY</code> and keep a separate backup. Then set <code>PUBLIC_URL</code> to <code>https://your-domain/SECOND_OUTPUT</code>.</p>
-        </li>
-        <li>
-          <h3>Start it and create an admin</h3>
-          <pre><code>docker compose up -d --build
-docker compose exec app opsmcp init</code></pre>
-          <p>This shows the admin token and the address of the web panel. The token is shown only once, so save it right away.</p>
+          <h3>Download and install</h3>
+          <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git relay
+cd relay
+./install.sh</code></pre>
+          <p>Enter your domain when asked. The rest is automatic. Domain names are publicly recorded, so pick one that does not hint at its purpose. At the end you see the admin token and the address of the web panel. The token is shown only once, so save it right away.</p>
         </li>
         <li>
           <h3>Add servers and projects</h3>
-          <p>Log in to the web panel, generate an SSH key and run the command it gives you on your server. Then add the server, the project and where it is deployed.</p>
-          <details><summary>Many servers? Import them from a file</summary><p>Put your private key and inventory file in <code>./secrets/</code>, then run:</p><pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre><pre><code>ssh_keys:
-  - name: main
-    file: /secrets/id_ed25519
-github_accounts:
-  - name: company
-    token_env: GH_TOKEN_COMPANY  # name of the environment variable only
-servers:
-  - name: shop-web-1
-    host: 10.0.1.11
-    user: deploy
-    ssh_key: main
-    tags: [prod]
-projects:
-  - name: shop-api
-    repo: my-company/shop-api
-    branch: main
-    github_account: company
-    targets:
-      - server: shop-web-1
-        env: prod
-        workdir: /srv/shop-api
-        runtime: compose
-        service: api</code></pre></details>
+          <p>Log in to the web panel, add a server, then use “查找项目” (Find projects) and tick the ones you want. To let the AI deploy, fill in the deploy command you normally use.</p>
         </li>
         <li>
           <h3>Set the AI's permissions</h3>
@@ -205,28 +169,24 @@ projects:
 
   <section id="tools">
     <div class="wrap split">
-      <div class="head"><h2>Tools the AI can use</h2><p>Members cannot see the admin tools.</p></div>
+      <div class="head"><h2>Tools the AI can use</h2></div>
       <div>
         <details>
           <summary>Look up</summary>
           <dl>
-            <div><dt><code>find_issues</code></dt><dd>Check all projects and servers and list only problems</dd></div>
-            <div><dt><code>diagnose_project</code></dt><dd>Status, errors and recent deployments of one project</dd></div>
-            <div><dt><code>list_projects</code><code>get_project</code></dt><dd>Search projects and see their repository, branch and deployment settings</dd></div>
-            <div><dt><code>list_servers</code></dt><dd>Search servers and see which projects run on them</dd></div>
+            <div><dt><code>list_projects</code></dt><dd>Search projects and see their repository, branch and deployment settings</dd></div>
             <div><dt><code>get_logs</code></dt><dd>Read logs, filtered by number of lines, keyword and time</dd></div>
-            <div><dt><code>project_status</code></dt><dd>Process or container status and the deployed commit</dd></div>
-            <div><dt><code>server_health</code></dt><dd>Load, memory, disk and the busiest processes</dd></div>
-            <div><dt><code>github_commits</code><code>github_workflow_runs</code></dt><dd>Recent commits and GitHub Actions results</dd></div>
+            <div><dt><code>diagnose</code></dt><dd>Check one project, one server or everything, and find what is wrong</dd></div>
           </dl>
         </details>
         <details>
           <summary>Deploy</summary>
           <dl>
-            <div><dt><code>deploy</code></dt><dd>Update the code and restart, after you confirm</dd></div>
-            <div><dt><code>rollback</code></dt><dd>Return to the previous version, after you confirm</dd></div>
-            <div><dt><code>restart</code></dt><dd>Restart the service only, after you confirm</dd></div>
-            <div><dt><code>get_deployment</code><code>list_deployments</code></dt><dd>Deployment progress, output and history</dd></div>
+            <div><dt><code>deploy_project</code></dt><dd>Update the code and run the deploy command</dd></div>
+            <div><dt><code>rollback_project</code></dt><dd>Return to the previous version</dd></div>
+            <div><dt><code>restart_project</code></dt><dd>Run the restart command</dd></div>
+            <div><dt><code>get_deployment</code></dt><dd>Deployment progress, output and history</dd></div>
+            <div><dt><code>run_command</code></dt><dd>Run any command in the project folder. Needs its own permission</dd></div>
           </dl>
         </details>
         <details>
@@ -236,16 +196,6 @@ projects:
             <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>Create, change and delete files</dd></div>
             <div><dt><code>data_schema</code><code>query_data</code></dt><dd>See table structure and query one table at a time</dd></div>
             <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>Add, change and delete data</dd></div>
-          </dl>
-        </details>
-        <details>
-          <summary>Admin</summary>
-          <dl>
-            <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>Maintain the list of servers and projects in conversation, without credentials</dd></div>
-            <div><dt><code>admin_set_grant</code><code>admin_list_users</code></dt><dd>Grant access and list users</dd></div>
-            <div><dt><code>admin_list_credentials</code></dt><dd>See the names of stored credentials</dd></div>
-            <div><dt><code>admin_audit_log</code></dt><dd>Read the audit log</dd></div>
-            <div><dt><code>run_command</code></dt><dd>Run any command on a chosen server. Off by default</dd></div>
           </dl>
         </details>
       </div>
@@ -258,9 +208,9 @@ projects:
       <ul class="safe">
         <li><b>Limit who can log in to this machine</b>Install updates promptly. Back up both the data volume and <code>MASTER_KEY</code>, and store them separately.</li>
         <li><b>Do not use root</b>Create a separate SSH key for the relay and a dedicated deploy user on each server, with only the sudo rights it needs.</li>
-        <li><b>Give GitHub tokens minimal access</b>Use a fine-grained PAT with read-only access to Contents and Actions, only for the repositories you need.</li>
-        <li><b>Allow only what is needed</b>Deploying and restarting ask for confirmation first. File and data changes run right away and deletions cannot be undone, so back up your database.</li>
-        <li><b>Keep <code>run_command</code> off</b>When it is on, an admin's AI session can run any command on every server.</li>
+        <li><b>Give GitHub tokens minimal access</b>Use a fine-grained PAT with read-only access to Contents, only for the repositories you need.</li>
+        <li><b>Allow only what is needed</b>Deployments, restarts and changes to files and data run right away, without asking again. Deletions cannot be undone, so back up your database.</li>
+        <li><b>Be careful with <code>run_command</code></b>With it, the AI can run any command as the user the relay logs in with, not only within that project.</li>
       </ul>
     </div>
   </section>

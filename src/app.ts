@@ -15,9 +15,12 @@ import { buildMcpServer, type Ctx } from './tools.js';
 
 export function createContext(config: Config): Ctx {
   const store = new Store(config.dataDir, new Vault(config.masterKey));
-  store.interruptRunningDeployments();
-  const ssh = new SshPool(store, { requirePq: config.sshRequirePq });
-  return { store, ssh, deployer: new DeploymentRunner(store, ssh, createNotifier(config.notifyWebhookUrl, config.notifyOn)), config };
+  store.pruneHistory();
+  setInterval(() => store.pruneHistory(), 86_400_000).unref();
+  const ssh = new SshPool(store);
+  const deployer = new DeploymentRunner(store, ssh, createNotifier(config.notifyWebhookUrl));
+  deployer.resume();
+  return { store, ssh, deployer, config };
 }
 
 export function createApp(ctx: Ctx): Express {

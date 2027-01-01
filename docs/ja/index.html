@@ -68,9 +68,8 @@
       <div class="stage">
         <div class="talk" data-tab="デプロイ">
           <div class="ask">pay-bot を最新版にデプロイして</div>
-          <div class="call"><code>deploy</code> を呼び出し、まず計画だけを表示</div>
+          <div class="call"><code>deploy_project</code> を呼び出し、コードを更新してデプロイコマンドを実行</div>
           <div class="out">バージョン a41c9e2 → 7f03bd8<br>サーバー pay-1、次に pay-2</div>
-          <div class="ask">実行して</div>
           <div class="out">pay-1 <i>成功</i><br>pay-2 <i>成功</i></div>
         </div>
         <div class="talk" data-tab="ログ">
@@ -81,7 +80,7 @@
         </div>
         <div class="talk" data-tab="一括点検">
           <div class="ask">いま問題のあるプロジェクトは？</div>
-          <div class="call"><code>find_issues</code> を呼び出し、全プロジェクトとサーバーを点検</div>
+          <div class="call"><code>diagnose</code> を呼び出し、すべてのプロジェクトとサーバーを確認</div>
           <div class="out">shop-api <b>コンテナが再起動を繰り返し</b><br>shop-web-1 <b>ディスク使用率 91%</b></div>
           <p>問題が 2 件あります。まず shop-api のログを確認し、次に shop-web-1 のディスクを整理してください。</p>
         </div>
@@ -108,70 +107,35 @@
       <div class="head"><h2>公開したあとも、会話で</h2></div>
       <div class="feats">
         <div><h3>本番ログの確認</h3><p>Docker Compose、Docker、pm2、systemd、ログファイルに対応。よくある形式のパスワードやトークンは自動で伏せます。</p></div>
-        <div><h3>まとめて診断</h3><p>稼働状態、エラーログ、最近のデプロイ、GitHub の最新コミットとの差を一度に確認できます。</p></div>
+        <div><h3>まとめて診断</h3><p>稼働状態、現在のバージョン、エラーログ、最近のデプロイをまとめて取得します。</p></div>
         <div><h3>一括点検</h3><p>すべてのプロジェクトとサーバーを調べ、問題のあるものだけを表示します。</p></div>
-        <div><h3>デプロイとロールバック</h3><p>先に計画を確認し、承認してから実行。問題が起きたら、ひと言で前のバージョンに戻せます。</p></div>
-        <div><h3>ヘルスチェックと自動ロールバック</h3><p>デプロイ後に起動を確認し、失敗なら前のコードに自動で戻します。設定が必要です。データベースの移行は元に戻りません。</p></div>
+        <div><h3>デプロイとロールバック</h3><p>デプロイコマンドを設定すると、AI がプロジェクトを更新できます。未設定なら閲覧だけです。問題が起きたら、ひと言で前のバージョンに戻せます。</p></div>
+        <div><h3>ヘルスチェック</h3><p>デプロイ後にサービスが本当に起動したか確認します。起動しなければ失敗とし、残りのサーバーには進みません。設定が必要です。</p></div>
         <div><h3>デプロイ通知</h3><p>結果を Slack、Discord、Telegram、Feishu、DingTalk、WeCom に送信。設定が必要です。</p></div>
         <div><h3>ファイルとデータの読み書き</h3><p>許可した範囲で、プロジェクトのファイルと PostgreSQL、MySQL、SQLite のデータを閲覧、追加、変更、削除できます。</p></div>
         <div><h3>Web 管理画面で権限設定</h3><p>AI やメンバーごとにトークンを発行し、プロジェクト単位でできることを選びます。変更はすぐに反映され、操作はすべて記録されます。</p></div>
         <div><h3>認証情報は AI に渡しません</h3><p>SSH 秘密鍵と GitHub トークンは、Web 管理画面か中継サーバー上でのみ登録し、暗号化して保存。会話には名前だけが出ます。</p></div>
         <div><h3>スキャンで見つかりにくい</h3><p>入口はランダムなパスの下にあります。それ以外のアドレスは空の 404 を返すだけで、何のサービスか分かりません。</p></div>
         <div><h3>耐量子暗号</h3><p>HTTPS と SSH の接続では耐量子の鍵交換を優先します。SSH ではサーバーに OpenSSH 9.9 以上が必要です。相手が対応していない場合は、通常の暗号に切り替わります。</p></div>
-        <div><h3>複数の GitHub アカウント</h3><p>プロジェクトごとに別のアカウントで、コミットや CI 結果の確認、デプロイ時のコード取得ができます。</p></div>
+        <div><h3>複数の GitHub アカウント</h3><p>プロジェクトごとに別のアカウントでコードを取得します。</p></div>
       </div>
     </div>
   </section>
 
   <section id="start">
     <div class="wrap split">
-      <div class="head"><h2>5 ステップで導入</h2><p>Docker の入ったマシンと、そこに向けたドメインを用意してください。HTTPS 証明書は自動で取得されます。サーバーが複数あるなら専用の 1 台を、1 台だけなら同じマシンに導入できます（80 番と 443 番ポートが空いている場合）。</p></div>
+      <div class="head"><h2>3 ステップで導入</h2><p>Docker が入ったマシンと、それを指すドメインを用意します。サーバーが多い場合は専用の 1 台を推奨します。1 台だけなら、すでにサイトが動いていてもそこに導入できます。</p></div>
       <ol class="steps">
         <li>
-          <h3>コードを取得</h3>
-          <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
-cd ops-relay-mcp
-cp .env.example .env</code></pre>
-          <p><code>.env</code> に <code>DOMAIN</code> を記入します。ドメイン名は公開記録に残るため、用途が分からない名前にしてください。</p>
-        </li>
-        <li>
-          <h3>マスターキーと入口のパスを生成</h3>
-          <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
-docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
-          <p>1 つ目の出力は <code>.env</code> の <code>MASTER_KEY</code> に記入し、別の場所にもバックアップします。<code>PUBLIC_URL</code> は <code>https://あなたのドメイン/2つ目の出力</code> の形にします。</p>
-        </li>
-        <li>
-          <h3>起動して管理者を作成</h3>
-          <pre><code>docker compose up -d --build
-docker compose exec app opsmcp init</code></pre>
-          <p>管理者トークンと Web 管理画面のアドレスが表示されます。トークンは一度しか表示されないので、すぐに保存してください。</p>
+          <h3>ダウンロードしてインストール</h3>
+          <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git relay
+cd relay
+./install.sh</code></pre>
+          <p>案内に従ってドメインを入力すれば、残りは自動です。ドメインは公開記録に残るため、用途が分からない名前にしてください。最後に管理者トークンと管理画面のアドレスが表示されます。トークンの表示は一度だけなので、すぐに保存してください。</p>
         </li>
         <li>
           <h3>サーバーとプロジェクトを追加</h3>
-          <p>Web 管理画面にログインして SSH 鍵を生成し、表示されたコマンドを自分のサーバーで実行します。続けて、サーバー、プロジェクト、デプロイ先を追加します。</p>
-          <details><summary>サーバーが多い場合は、ファイルから一括登録</summary><p>秘密鍵と一覧ファイルを <code>./secrets/</code> に置き、次を実行します：</p><pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre><pre><code>ssh_keys:
-  - name: main
-    file: /secrets/id_ed25519
-github_accounts:
-  - name: company
-    token_env: GH_TOKEN_COMPANY  # 環境変数の名前だけを書く
-servers:
-  - name: shop-web-1
-    host: 10.0.1.11
-    user: deploy
-    ssh_key: main
-    tags: [prod]
-projects:
-  - name: shop-api
-    repo: my-company/shop-api
-    branch: main
-    github_account: company
-    targets:
-      - server: shop-web-1
-        env: prod
-        workdir: /srv/shop-api
-        runtime: compose
-        service: api</code></pre></details>
+          <p>管理画面にログインしてサーバーを追加し、「查找项目」（プロジェクトを検索）から既存のプロジェクトを選びます。AI にデプロイさせるには、普段使っているデプロイコマンドを入力します。</p>
         </li>
         <li>
           <h3>AI の権限を設定</h3>
@@ -205,28 +169,24 @@ projects:
 
   <section id="tools">
     <div class="wrap split">
-      <div class="head"><h2>AI が使えるツール</h2><p>管理者用ツールはメンバーには表示されません。</p></div>
+      <div class="head"><h2>AI が使えるツール</h2></div>
       <div>
         <details>
           <summary>確認</summary>
           <dl>
-            <div><dt><code>find_issues</code></dt><dd>全プロジェクトとサーバーを点検し、問題だけを表示</dd></div>
-            <div><dt><code>diagnose_project</code></dt><dd>1 つのプロジェクトの状態、エラー、最近のデプロイ</dd></div>
-            <div><dt><code>list_projects</code><code>get_project</code></dt><dd>プロジェクトを検索し、リポジトリ、ブランチ、デプロイ設定を表示</dd></div>
-            <div><dt><code>list_servers</code></dt><dd>サーバーを検索し、動いているプロジェクトを表示</dd></div>
-            <div><dt><code>get_logs</code></dt><dd>ログを行数、キーワード、時間で絞り込んで表示</dd></div>
-            <div><dt><code>project_status</code></dt><dd>プロセスやコンテナの状態と、デプロイ中のコミット</dd></div>
-            <div><dt><code>server_health</code></dt><dd>負荷、メモリ、ディスク、使用量の多いプロセス</dd></div>
-            <div><dt><code>github_commits</code><code>github_workflow_runs</code></dt><dd>最近のコミットと GitHub Actions の結果</dd></div>
+            <div><dt><code>list_projects</code></dt><dd>プロジェクトを検索し、リポジトリ、ブランチ、デプロイ設定を確認</dd></div>
+            <div><dt><code>get_logs</code></dt><dd>行数、キーワード、時間で絞り込んでログを取得</dd></div>
+            <div><dt><code>diagnose</code></dt><dd>プロジェクト、サーバー、または全体を確認し、問題を見つける</dd></div>
           </dl>
         </details>
         <details>
           <summary>デプロイ</summary>
           <dl>
-            <div><dt><code>deploy</code></dt><dd>コードを更新して再起動（確認後に実行）</dd></div>
-            <div><dt><code>rollback</code></dt><dd>前のバージョンに戻す（確認後に実行）</dd></div>
-            <div><dt><code>restart</code></dt><dd>サービスの再起動のみ（確認後に実行）</dd></div>
-            <div><dt><code>get_deployment</code><code>list_deployments</code></dt><dd>デプロイの進行状況、出力、履歴</dd></div>
+            <div><dt><code>deploy_project</code></dt><dd>コードを更新してデプロイコマンドを実行</dd></div>
+            <div><dt><code>rollback_project</code></dt><dd>前のバージョンに戻す</dd></div>
+            <div><dt><code>restart_project</code></dt><dd>再起動コマンドを実行</dd></div>
+            <div><dt><code>get_deployment</code></dt><dd>デプロイの進行状況、出力、履歴</dd></div>
+            <div><dt><code>run_command</code></dt><dd>プロジェクトのフォルダーで任意のコマンドを実行。個別の許可が必要</dd></div>
           </dl>
         </details>
         <details>
@@ -236,16 +196,6 @@ projects:
             <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>ファイルの作成、変更、削除</dd></div>
             <div><dt><code>data_schema</code><code>query_data</code></dt><dd>テーブル構造の確認と、1 つのテーブルごとの検索</dd></div>
             <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>データの追加、変更、削除</dd></div>
-          </dl>
-        </details>
-        <details>
-          <summary>管理者</summary>
-          <dl>
-            <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>会話でサーバーとプロジェクトの一覧を管理（認証情報は除く）</dd></div>
-            <div><dt><code>admin_set_grant</code><code>admin_list_users</code></dt><dd>権限の付与とユーザーの一覧</dd></div>
-            <div><dt><code>admin_list_credentials</code></dt><dd>登録済み認証情報の名前を表示</dd></div>
-            <div><dt><code>admin_audit_log</code></dt><dd>監査ログを表示</dd></div>
-            <div><dt><code>run_command</code></dt><dd>指定したサーバーで任意のコマンドを実行（初期設定はオフ）</dd></div>
           </dl>
         </details>
       </div>
@@ -258,9 +208,9 @@ projects:
       <ul class="safe">
         <li><b>このマシンにログインできる人を絞る</b>更新は早めに適用してください。データボリュームと <code>MASTER_KEY</code> は両方バックアップし、別々に保管します。</li>
         <li><b>root を使わない</b>中継サーバー専用の SSH 鍵を作り、各サーバーではデプロイ専用ユーザーに必要な sudo 権限だけを与えます。</li>
-        <li><b>GitHub トークンは最小限の権限に</b>fine-grained PAT を使い、必要なリポジトリの Contents と Actions の読み取りだけを許可します。</li>
-        <li><b>必要な権限だけを許可</b>デプロイと再起動は先に確認します。ファイルやデータの変更はすぐに実行され、削除は元に戻せません。先にデータベースをバックアップしてください。</li>
-        <li><b><code>run_command</code> はオフのままに</b>オンにすると、管理者の AI セッションが全サーバーで任意のコマンドを実行できます。</li>
+        <li><b>GitHub トークンは最小限の権限に</b>fine-grained PAT を使い、必要なリポジトリの Contents の読み取り権限だけを付けてください。</li>
+        <li><b>必要な権限だけを許可</b>デプロイ、再起動、ファイルやデータの変更は、確認なしですぐに実行されます。削除は元に戻せないため、先にデータベースをバックアップしてください。</li>
+        <li><b><code>run_command</code> は慎重に許可</b>許可すると、AI は中継サーバーのログインユーザーとして任意のコマンドを実行できます。そのプロジェクト内に限られません。</li>
       </ul>
     </div>
   </section>

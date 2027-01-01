@@ -147,7 +147,7 @@ function ruleView(user, grants, i, changed) {
   return el('div', { class: 'rule' },
     el('div', { class: 'row' },
       el('input', { type: 'text', class: 'grow', value: g.pattern, placeholder: '项目名，* 代表全部，shop-* 代表一类', 'aria-label': '项目', list: 'projects', oninput: (e) => { g.pattern = e.target.value.trim(); showMatch(); changed(); } }),
-      preset('只看', 'read'), preset('更新项目', 'deploy'), preset('全部', 'all'),
+      preset('只看', 'read'), preset('更新项目', 'deploy'), preset('全部（不含命令）', 'all'),
       button('移除', () => { grants.splice(i, 1); changed(true); }, 'small danger')),
     match, el('div', { class: 'perms' }, boxes));
 }
@@ -209,30 +209,26 @@ function accessTab() {
     el('section', { class: 'card' }, el('h2', {}, '给 AI 建一个接入'), el('p', { class: 'muted' }, '每个 AI 或每个人用一个接入，权限互不影响。在这里勾好之后，AI 就在这个范围内直接操作。'), el('div', { class: 'row' }, input, create)),
     !state.projects.length && el('p', { class: 'muted' }, '还没有项目。先到“服务器”添加服务器，再到“项目”添加项目，然后回来给 AI 勾权限。'),
     ...[...state.users].sort((a, b) => (a.role === 'admin') - (b.role === 'admin')).map(userCard),
-    el('p', { class: 'muted' }, '允许修改文件，等于允许改变这个程序的行为，包括下次部署时执行什么。只给信得过的接入。' + (state.runCommand ? ' 另外 ALLOW_RUN_COMMAND 已打开，管理员令牌可以在服务器上执行任意命令。' : '')),
+    el('p', { class: 'muted' }, '允许修改文件，等于允许改变这个程序的行为，包括下次部署时执行什么。只给信得过的接入。“执行任意命令”权限更大：AI 能做 SSH 登录用户能做的任何事，用 root 登录就等于交出整台服务器。'),
   ];
 }
 
 const EXAMPLES = { postgres: 'docker compose exec -T db psql -U app app', mysql: "docker compose exec -T db sh -c 'exec mysql -uroot -p\"$MYSQL_ROOT_PASSWORD\" app \"$@\"' --", sqlite: 'sqlite3 data/app.db' };
 
-function databaseTab() {
-  const targets = state.projects.flatMap((p) => p.targets.map((t) => ({ ...t, project: p.name })));
-  return [
-    el('section', { class: 'card' }, el('h2', {}, '数据库连接'), el('p', { class: 'muted' }, '填写在服务器的项目目录里打开数据库客户端的命令，填好后“数据”权限才有用。密码不要写在命令里，用服务器上已有的环境变量，例如 '), el('code', {}, 'set -a; . ./.env; psql "$DATABASE_URL"')),
-    ...(targets.length ? targets : [null]).map((t) => {
-      if (!t) return el('p', { class: 'muted' }, '还没有项目，先在“服务器”和“项目”里添加。');
-      const command = el('input', { type: 'text', class: 'grow', value: t.db_command, 'aria-label': '连接命令' });
-      const engine = el('select', { 'aria-label': '数据库类型' }, [['', '没有数据库'], ['postgres', 'PostgreSQL'], ['mysql', 'MySQL / MariaDB'], ['sqlite', 'SQLite']].map(([v, l]) => el('option', { value: v }, l)));
-      engine.value = t.db_engine;
-      const sync = () => { command.disabled = !engine.value; command.placeholder = EXAMPLES[engine.value] || ''; };
-      engine.onchange = sync;
-      sync();
-      const save = () => api('PUT', '/targets/' + t.id + '/database', { engine: engine.value, command: command.value.trim() });
-      return el('section', { class: 'card' }, el('div', { class: 'row' }, el('h2', {}, t.project), el('span', { class: 'muted' }, t.env + ' @ ' + t.server)), el('div', { class: 'row' }, engine, command),
-        el('div', { class: 'row' }, button('保存', async () => { await save(); toast('已保存'); }, 'main'),
-          button('保存并测试', async () => { await save(); if (!engine.value) return toast('已保存'); const r = await api('POST', '/targets/' + t.id + '/database/test'); toast('连接成功，看到 ' + r.tables + ' 张表'); })));
-    }),
-  ];
+/** 一个部署位置的数据库连接 */
+function databaseView(t) {
+  const command = el('input', { type: 'text', class: 'grow', value: t.db_command, 'aria-label': '连接命令' });
+  const engine = el('select', { 'aria-label': '数据库类型' }, [['', '没有数据库'], ['postgres', 'PostgreSQL'], ['mysql', 'MySQL / MariaDB'], ['sqlite', 'SQLite']].map(([v, l]) => el('option', { value: v }, l)));
+  engine.value = t.db_engine;
+  const sync = () => { command.disabled = !engine.value; command.placeholder = EXAMPLES[engine.value] || ''; };
+  engine.onchange = sync;
+  sync();
+  const save = () => api('PUT', '/targets/' + t.id + '/database', { engine: engine.value, command: command.value.trim() });
+  return fold('db:' + t.id, '数据库', t.db_engine || '没有配置',
+    el('p', { class: 'muted' }, '填写在项目目录里打开数据库客户端的命令，“数据”权限才有用。密码不要写在命令里，用服务器上已有的环境变量，例如 ', el('code', {}, 'set -a; . ./.env; psql "$DATABASE_URL"')),
+    el('div', { class: 'row' }, engine, command),
+    el('div', { class: 'row' }, button('保存', async () => { await save(); await reload(); toast('已保存'); }),
+      button('保存并测试', async () => { await save(); const r = engine.value && await api('POST', '/targets/' + t.id + '/database/test'); await reload(); toast(r ? '连接成功，看到 ' + r.tables + ' 张表' : '已保存'); })));
 }
 
 async function auditTab() {
@@ -305,6 +301,47 @@ function hostKeyView(s) {
     }, 'main'), button('先不管', async () => { hostKeys.delete(s.name); await render(); })));
 }
 
+/** 在服务器上找到、还没添加的项目，按服务器名存 */
+const discovered = new Map();
+async function discover(name) { discovered.set(name, await api('POST', path('servers', name, 'discover'))); opened.add('server:' + name); await render(); }
+
+function discoverView(s) {
+  const d = discovered.get(s.name);
+  if (!d) return null;
+  if (d.done) return el('div', { class: 'rule' },
+    el('b', {}, '已添加 ' + d.done.length + ' 个项目，现在只能查看日志和状态'),
+    el('p', { class: 'muted' }, '要能发布，先核对下面建议的命令，再到“项目”里填进部署命令并保存。然后到“接入与权限”给 AI 勾权限。'),
+    d.done.map((f) => f.suggest ? copyRow(f.name, f.suggest) : el('p', {}, f.name + '：没有找到发布方式，填平时用的命令')),
+    button('知道了', async () => { discovered.delete(s.name); await render(); }));
+  const rows = d.found.map((f) => {
+    // 只有代码目录的不知道怎么运行，默认不勾
+    const box = el('input', { type: 'checkbox', checked: f.runtime !== 'custom' });
+    const kind = f.runtime === 'custom' ? '只有代码' : RUNTIME_LABELS.find((r) => r[0] === f.runtime)[1];
+    return { f, box, row: el('label', { class: 'check' }, box, el('span', {}, el('b', {}, f.name), ' ', el('span', { class: 'muted' }, [kind, f.workdir, f.repo].filter(Boolean).join(' · ')))) };
+  });
+  return el('div', { class: 'rule' },
+    el('b', {}, d.found.length ? '找到 ' + d.found.length + ' 个还没添加的项目' : '没有找到新的项目'), d.added ? el('p', { class: 'muted' }, '另外 ' + d.added + ' 个已经添加过了。') : '',
+    d.notes.map((n) => el('p', { class: 'err' }, n)), rows.map((r) => r.row),
+    el('div', { class: 'row' }, rows.length ? button('添加选中的', async () => {
+      const failed = [], done = [];
+      const picked = rows.filter((r) => r.box.checked).map((r) => r.f);
+      for (const f of picked) {
+        try {
+          // 重名时加上服务器名；同一个仓库部署在多台服务器则算同一个项目
+          const same = state.projects.find((p) => p.name === f.name);
+          const reuse = same && f.repo && same.repo === f.repo && !same.targets.some((t) => t.server === s.name);
+          const name = same && !reuse ? f.name + '-' + s.name : f.name;
+          if (!reuse) await api('PUT', path('projects', name), { create: true, repo: f.repo, branch: f.branch });
+          await api('PUT', '/targets', { create: true, project: name, server: s.name, env: 'prod', runtime: f.runtime, workdir: f.workdir, service: f.service, git_update: !!f.branch });
+          done.push({ ...f, name });
+        } catch (e) { failed.push(f.name + '：' + e.message); }
+      }
+      discovered.set(s.name, { done });
+      await reload();
+      if (failed.length) toast(failed.join('；'), true);
+    }, 'main') : '', button('关闭', async () => { discovered.delete(s.name); await render(); })));
+}
+
 function serverForm(s) {
   const fields = [
     !s && { key: 'name', label: '名字', placeholder: '例如 web-1，保存后不能改' },
@@ -327,6 +364,7 @@ function serverForm(s) {
     toast('已保存');
     if (!state.servers.find((x) => x.name === name).fingerprint) { await readHostKey(name); await render(); }
   }, s && [
+    button('查找项目', () => discover(s.name)),
     button('测试连接', async () => {
       if (!s.fingerprint) { await readHostKey(s.name); return render(); }
       toast('连接成功：' + (await api('POST', path('servers', s.name, 'test'))).output);
@@ -345,8 +383,11 @@ function keyView(k) {
 
 function serversTab() {
   if (!state.servers.length) opened.add(state.sshKeys.length ? 'server:new' : 'keys');
+  // 只有一台服务器、还没有项目时，直接展开
+  if (state.servers.length === 1 && !state.projects.length) opened.add('server:' + state.servers[0].name);
   return [
     location.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(location.hostname) && el('p', { class: 'err' }, '现在不是 HTTPS，提交的私钥和密码可能被中途截获，请先配置 HTTPS。'),
+    !state.servers.length && el('p', { class: 'muted' }, '项目和中转站在同一台服务器上？在中转站的目录里执行 ./install.sh --local，会自动添加本机，不用在这里填。'),
     fold('keys', 'SSH 密钥', state.sshKeys.length ? state.sshKeys.length + ' 把' : '第一步：先添加一把',
       state.sshKeys.map(keyView),
       form([
@@ -361,13 +402,13 @@ function serversTab() {
         toast('已添加，接着在服务器上授权它');
       })),
     fold('server:new', '添加服务器', '', serverForm(null)),
-    ...state.servers.map((s) => fold('server:' + s.name, s.name, s.username + '@' + s.host + ':' + s.port + (s.fingerprint ? '' : '，还没核对指纹'), hostKeyView(s), serverForm(s))),
+    ...state.servers.map((s) => fold('server:' + s.name, s.name, s.username + '@' + s.host + ':' + s.port + (s.fingerprint ? '' : '，还没核对指纹'), hostKeyView(s), discoverView(s), serverForm(s))),
   ];
 }
 
 // ---------- 项目 ----------
 
-const RUNTIME_LABELS = [['compose', 'Docker Compose'], ['docker', '单个 Docker 容器'], ['pm2', 'PM2'], ['systemd', 'systemd 服务'], ['file', '只有日志文件'], ['custom', '全部自定义命令']];
+const RUNTIME_LABELS = [['compose', 'Docker Compose'], ['docker', '单个 Docker 容器'], ['pm2', 'PM2'], ['systemd', 'systemd 服务'], ['custom', '自定义命令']];
 const SERVICE_LABELS = { compose: '服务名（可不填）', docker: '容器名', pm2: '进程名', systemd: '单元名' };
 
 function targetForm(p, t) {
@@ -377,25 +418,26 @@ function targetForm(p, t) {
     { key: 'server', label: '服务器', type: 'select', value: t?.server ?? state.servers[0]?.name, options: t ? [t.server] : state.servers.map((s) => s.name) },
     t ? { key: 'env', label: '环境', type: 'select', value: t.env, options: [t.env] } : { key: 'env', label: '环境', value: 'prod' },
     { key: 'runtime', label: '运行方式', type: 'select', value: t?.runtime ?? 'compose', options: RUNTIME_LABELS },
-    { key: 'workdir', label: '项目目录', value: t?.workdir, placeholder: '/srv/my-app' },
+    { key: 'workdir', label: '项目目录', value: t?.workdir, placeholder: '/srv/my-app', hint: '新项目填一个还不存在的目录，第一次部署会先拉代码。' },
     { key: 'service', label: service, value: t?.service, show: (v) => { service.textContent = SERVICE_LABELS[v.runtime] || ''; return v.runtime in SERVICE_LABELS; } },
-    { key: 'log_path', label: '日志文件', value: t?.log_path, placeholder: '/var/log/my-app.log', show: (v) => v.runtime === 'file' },
     { key: 'git_update', label: '部署时先从 GitHub 更新代码', type: 'check', value: t ? t.git_update : true },
-    { key: 'more', label: '显示高级设置（自定义命令、健康检查、自动回滚）', type: 'check', value: !!t && !!(t.log_command || t.deploy_command || t.restart_command || t.status_command || t.health_url || t.health_command || t.auto_rollback) },
-    ...[['deploy_command', '部署命令', '留空用默认命令，例如 npm ci && npm run build && pm2 reload api'], ['restart_command', '重启命令', '留空用默认命令'], ['log_command', '日志命令', '留空用默认命令'], ['status_command', '状态命令', '留空用默认命令'], ['health_url', '健康检查地址', 'http://127.0.0.1:3000/health'], ['health_command', '健康检查命令', '没有地址时用，退出码 0 算健康']]
+    { key: 'deploy_command', label: '部署命令', value: t?.deploy_command, placeholder: './deploy.sh 或 docker compose up -d --build', hint: '在项目目录里执行。留空就不能部署和回滚。' },
+    { key: 'restart_command', label: '重启命令', value: t?.restart_command, placeholder: 'docker compose restart web', hint: '留空就不能重启。' },
+    { key: 'rollback_command', label: '回滚命令', value: t?.rollback_command, placeholder: './deploy.sh --rollback', hint: '留空就不能回滚。', show: (v) => !v.git_update },
+    { key: 'health_url', label: '健康检查地址（可不填）', value: t?.health_url, placeholder: 'http://127.0.0.1:3000/health', hint: '部署后从服务器上访问，最多等 60 秒，打不开算部署失败。' },
+    { key: 'more', label: '自定义日志命令', type: 'check', value: !!t && !!(t.log_command) },
+    ...[['log_command', '日志命令', '留空用默认命令；日志在文件里就写 tail -n "$LINES" /var/log/my-app.log']]
       .map(([key, label, placeholder]) => ({ key, label, placeholder, value: t?.[key], show: (v) => v.more })),
-    { key: 'health_timeout', label: '最多等几秒', value: t?.health_timeout ?? 60, show: (v) => v.more },
-    { key: 'auto_rollback', label: '部署失败时自动退回上一个版本', type: 'check', value: t?.auto_rollback, show: (v) => v.more },
   ];
   return el('div', { class: 'rule' }, t && el('b', {}, t.env + ' @ ' + t.server), form(fields, t ? '保存' : '添加部署位置', async (v) => {
-    await api('PUT', '/targets', { ...v, more: undefined, project: p.name, create: !t, health_timeout: Number(v.health_timeout) });
+    await api('PUT', '/targets', { ...v, more: undefined, project: p.name, create: !t });
     opened.delete('target:new:' + p.name);
     await reload();
     toast('已保存');
   }, t && [
     button('检查运行状态', async () => { result.textContent = '检查中…'; result.hidden = false; try { result.textContent = (await api('POST', '/targets/' + t.id + '/check')).output || '(没有输出)'; } catch (e) { result.textContent = '失败：' + e.message; } }),
     confirmButton('删除', '确定删除', async () => { await api('DELETE', '/targets/' + t.id); await reload(); }),
-  ]), result);
+  ]), result, t && databaseView(t));
 }
 
 function projectForm(p) {
@@ -403,7 +445,7 @@ function projectForm(p) {
     !p && { key: 'name', label: '名字', placeholder: '例如 shop-api，保存后不能改' },
     { key: 'repo', label: 'GitHub 仓库', value: p?.repo, placeholder: 'owner/name' },
     { key: 'branch', label: '部署分支', value: p?.branch ?? 'main' },
-    { key: 'github_account', label: 'GitHub 账号', type: 'select', value: p?.githubAccount, options: [['', '不关联'], ...state.githubAccounts.map((a) => a.name)], hint: '私有仓库，或要查看提交和 CI 时需要。' },
+    { key: 'github_account', label: 'GitHub 账号', type: 'select', value: p?.githubAccount, options: [['', '不关联'], ...state.githubAccounts.map((a) => a.name)], hint: '服务器要从私有仓库拉代码时需要。' },
     { key: 'description', label: '说明', value: p?.description, placeholder: '可不填' },
     { key: 'tags', label: '标签', value: p?.tags.join(', '), placeholder: '可不填，逗号分隔' },
   ].filter(Boolean), p ? '保存' : '添加项目', async (v) => {
@@ -422,7 +464,7 @@ function projectsTab() {
     fold('github', 'GitHub 账号', state.githubAccounts.length ? state.githubAccounts.length + ' 个' : '公开仓库可以不加',
       state.githubAccounts.map((a) => el('div', { class: 'row' }, el('span', { class: 'grow' }, a.name + ' ', el('span', { class: 'muted' }, a.projects + ' 个项目在用')),
         confirmButton('删除', '确定删除', async () => { await api('DELETE', path('github-accounts', a.name)); await reload(); }))),
-      form([{ key: 'name', label: '名字', placeholder: '例如 personal' }, { key: 'token', label: '令牌', type: 'password', hint: '建议用 fine-grained PAT，只给需要的仓库 Contents 和 Actions 的只读权限。填已有的名字会换成新令牌。' }], '验证并保存', async (v) => {
+      form([{ key: 'name', label: '名字', placeholder: '例如 personal' }, { key: 'token', label: '令牌', type: 'password', hint: '建议用 fine-grained PAT，只给需要的仓库 Contents 的只读权限。填已有的名字会换成新令牌。' }], '验证并保存', async (v) => {
         const r = await api('POST', '/github-accounts', v);
         await reload();
         toast('已保存，对应 GitHub 用户 ' + r.login);
@@ -433,7 +475,7 @@ function projectsTab() {
   ];
 }
 
-const TABS = { access: ['接入与权限', accessTab], servers: ['服务器', serversTab], projects: ['项目', projectsTab], database: ['数据库连接', databaseTab], audit: ['操作记录', auditTab] };
+const TABS = { access: ['接入与权限', accessTab], servers: ['服务器', serversTab], projects: ['项目', projectsTab], audit: ['操作记录', auditTab] };
 async function render() {
   $('nav').replaceChildren(...Object.entries(TABS).map(([id, [label]]) => {
     const b = button(label, async () => { tab = id; await reload(); });

@@ -3,10 +3,11 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { hashToken, newToken, Vault } from './crypto.js';
 import { DB_ENGINES, type DbEngine } from './data.js';
+import { sh } from './runtime.js';
 import { normalizePermissions, type Permission } from './permissions.js';
 
 export type Role = 'admin' | 'member';
-export const RUNTIMES = ['compose', 'docker', 'pm2', 'systemd', 'file', 'custom'] as const;
+export const RUNTIMES = ['compose', 'docker', 'pm2', 'systemd', 'custom'] as const;
 export type Runtime = (typeof RUNTIMES)[number];
 
 export interface User {
@@ -51,19 +52,14 @@ export interface Target {
   workdir: string;
   runtime: Runtime;
   service: string;
-  log_path: string;
   log_command: string;
   deploy_command: string;
   restart_command: string;
-  status_command: string;
+  /** git_update 关闭时用它回滚 */
+  rollback_command: string;
   git_update: number;
   /** 部署后从目标服务器上请求这个地址，2xx/3xx 算健康 */
   health_url: string;
-  /** 部署后在目标服务器上执行，退出码 0 算健康 */
-  health_command: string;
-  /** 最多等多少秒变健康 */
-  health_timeout: number;
-  auto_rollback: number;
   db_engine: DbEngine | '';
   /** 启动数据库客户端的 shell 命令，从 stdin 读 SQL；密码留在目标服务器上 */
   db_command: string;
@@ -174,12 +170,10 @@ function globToRegExp(pattern: string): RegExp {
 /** 老版本数据库里没有的列，启动时补上。 */
 const ADDED_COLUMNS: [table: string, column: string, ddl: string][] = [
   ['targets', 'health_url', `TEXT NOT NULL DEFAULT ''`],
-  ['targets', 'health_command', `TEXT NOT NULL DEFAULT ''`],
-  ['targets', 'health_timeout', 'INTEGER NOT NULL DEFAULT 60'],
-  ['targets', 'auto_rollback', 'INTEGER NOT NULL DEFAULT 0'],
   ['deployments', 'kind', `TEXT NOT NULL DEFAULT 'deploy'`],
   ['targets', 'db_engine', `TEXT NOT NULL DEFAULT ''`],
   ['targets', 'db_command', `TEXT NOT NULL DEFAULT ''`],
+  ['targets', 'rollback_command', `TEXT NOT NULL DEFAULT ''`],
   // 逗号分隔的权限点。旧的 level 列有 NOT NULL 约束，保留但不再读取
   ['grants', 'perms', `TEXT NOT NULL DEFAULT ''`],
   // 由哪个个人令牌登录得来，吊销时一起失效
@@ -204,6 +198,10 @@ export class Store {
       if (!exists) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
     }
     this.run(`UPDATE grants SET perms = CASE level WHEN 'deploy' THEN 'view,deploy,restart' ELSE 'view' END WHERE perms = ''`);
+    // “只有日志文件”已经并入自定义运行方式
+    for (const t of this.all(`SELECT id, log_path FROM targets WHERE runtime = 'file'`)) {
+      this.run(`UPDATE targets SET runtime = 'custom', log_command = CASE log_command WHEN '' THEN ? ELSE log_command END WHERE id = ?`, t.log_path ? `tail -n "$LINES" -- ${sh(t.log_path)}` : '', t.id);
+    }
   }
 
   private get<T = Row>(sql: string, ...params: any[]): T | undefined {
@@ -275,6 +273,9 @@ export class Store {
     this.run(`DELETE FROM api_tokens WHERE id = ? OR parent_id = ? OR (user_id = ? AND kind != 'pat' AND parent_id IS NULL)`, id, id, row.user_id);
     return true;
   }
+  revokeAllTokens(userId: number) {
+    this.run('DELETE FROM api_tokens WHERE user_id = ?', userId);
+  }
   listTokens(userId?: number) {
     return userId === undefined
       ? this.all<TokenRow>(`SELECT * FROM api_tokens WHERE kind = 'pat' ORDER BY id`)
@@ -290,9 +291,6 @@ export class Store {
       `INSERT INTO grants (user_id, pattern, level, perms) VALUES (?,?,'read',?) ON CONFLICT(user_id, pattern) DO UPDATE SET level = 'read', perms = excluded.perms`,
       userId, pattern, perms,
     );
-  }
-  removeGrant(userId: number, pattern: string) {
-    return this.run('DELETE FROM grants WHERE user_id = ? AND pattern = ?', userId, pattern).changes > 0;
   }
   /** 用一组新授权整体替换旧的；任何一条不合法就全部不生效。 */
   replaceGrants(userId: number, grants: { pattern: string; permissions: string[] }[]) {
@@ -525,16 +523,12 @@ export class Store {
     workdir?: string;
     runtime?: Runtime;
     service?: string;
-    log_path?: string;
     log_command?: string;
     deploy_command?: string;
     restart_command?: string;
-    status_command?: string;
+    rollback_command?: string;
     git_update?: boolean;
     health_url?: string;
-    health_command?: string;
-    health_timeout?: number;
-    auto_rollback?: boolean;
     db_engine?: DbEngine | '';
     db_command?: string;
   }): Target {
@@ -548,35 +542,29 @@ export class Store {
     if (!runtime) throw new Error(`新建部署目标必须提供 runtime（${RUNTIMES.join(' / ')}）`);
     if (!RUNTIMES.includes(runtime)) throw new Error(`runtime 必须是 ${RUNTIMES.join(' / ')} 之一`);
     if (input.health_url && !/^https?:\/\/\S+$/.test(input.health_url)) throw new Error('health_url 必须以 http:// 或 https:// 开头');
-    const healthTimeout = input.health_timeout ?? existing?.health_timeout ?? 60;
-    if (!Number.isInteger(healthTimeout) || healthTimeout < 5 || healthTimeout > 600) throw new Error('health_timeout 必须是 5 到 600 之间的整数（秒）');
     const dbEngine = input.db_engine ?? existing?.db_engine ?? '';
     if (dbEngine && !DB_ENGINES.includes(dbEngine)) throw new Error(`db_engine 必须是 ${DB_ENGINES.join(' / ')} 之一`);
     const vals = [
       input.workdir ?? existing?.workdir ?? '',
       runtime,
       input.service ?? existing?.service ?? '',
-      input.log_path ?? existing?.log_path ?? '',
       input.log_command ?? existing?.log_command ?? '',
       input.deploy_command ?? existing?.deploy_command ?? '',
       input.restart_command ?? existing?.restart_command ?? '',
-      input.status_command ?? existing?.status_command ?? '',
       input.git_update === undefined ? (existing?.git_update ?? 1) : input.git_update ? 1 : 0,
       input.health_url ?? existing?.health_url ?? '',
-      input.health_command ?? existing?.health_command ?? '',
-      healthTimeout,
-      input.auto_rollback === undefined ? (existing?.auto_rollback ?? 0) : input.auto_rollback ? 1 : 0,
       dbEngine,
       input.db_command ?? existing?.db_command ?? '',
+      input.rollback_command ?? existing?.rollback_command ?? '',
     ];
     if (existing) {
       this.run(
-        'UPDATE targets SET workdir=?, runtime=?, service=?, log_path=?, log_command=?, deploy_command=?, restart_command=?, status_command=?, git_update=?, health_url=?, health_command=?, health_timeout=?, auto_rollback=?, db_engine=?, db_command=? WHERE id=?',
+        'UPDATE targets SET workdir=?, runtime=?, service=?, log_command=?, deploy_command=?, restart_command=?, git_update=?, health_url=?, db_engine=?, db_command=?, rollback_command=? WHERE id=?',
         ...vals, existing.id,
       );
     } else {
       this.run(
-        'INSERT INTO targets (workdir, runtime, service, log_path, log_command, deploy_command, restart_command, status_command, git_update, health_url, health_command, health_timeout, auto_rollback, db_engine, db_command, project_id, server_id, env) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO targets (workdir, runtime, service, log_command, deploy_command, restart_command, git_update, health_url, db_engine, db_command, rollback_command, project_id, server_id, env) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
         ...vals, project.id, server.id, env,
       );
     }
@@ -600,22 +588,8 @@ export class Store {
       serverId,
     );
   }
-  /** 一次取出所有 (项目名, 服务器 id)，用于按权限过滤服务器列表。 */
-  projectServerPairs() {
-    return this.all<{ project_name: string; server_id: number; env: string }>(
-      'SELECT p.name AS project_name, t.server_id, t.env FROM targets t JOIN projects p ON p.id = t.project_id',
-    );
-  }
   deleteTargetById(id: number) {
     return this.run('DELETE FROM targets WHERE id = ?', id).changes > 0;
-  }
-  deleteTarget(project: string, server: string, env: string) {
-    return (
-      this.run(
-        'DELETE FROM targets WHERE env = ? AND project_id = (SELECT id FROM projects WHERE name = ?) AND server_id = (SELECT id FROM servers WHERE name = ?)',
-        env, project, server,
-      ).changes > 0
-    );
   }
 
   // ---------- 部署记录 ----------
@@ -633,9 +607,9 @@ export class Store {
       patch.status ?? null, JSON.stringify(patch.results), patch.output, patch.finished ? now() : null, id,
     );
   }
-  /** 只在服务启动时调用：进程重启后，上次没跑完的部署不可能再继续。CLI 也会打开数据库，不能放在构造函数里。 */
-  interruptRunningDeployments() {
-    this.run(`UPDATE deployments SET status='interrupted', finished_at=? WHERE status='running'`, now());
+  /** 上次进程退出时还没跑完的部署，启动时由 DeploymentRunner.resume 接着跟进。 */
+  runningDeployments() {
+    return this.all<Deployment>(`SELECT * FROM deployments WHERE status = 'running'`);
   }
   deploymentById(id: number) {
     return this.get<Deployment>('SELECT * FROM deployments WHERE id = ?', id);
@@ -674,6 +648,13 @@ export class Store {
     return this.all(`SELECT * FROM audit_log ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC LIMIT ?`, ...params, opts.limit);
   }
 
+  /** 操作记录留半年；部署记录要用来回滚，所以只清掉三个月前的输出。 */
+  pruneHistory() {
+    const before = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    this.run('DELETE FROM audit_log WHERE ts < ?', before(180));
+    this.run(`UPDATE deployments SET output = '' WHERE output != '' AND finished_at < ?`, before(90));
+  }
+
   // ---------- OAuth 客户端 ----------
 
   getOAuthClient(clientId: string): any | undefined {
@@ -682,10 +663,5 @@ export class Store {
   }
   saveOAuthClient(clientId: string, data: unknown) {
     this.run('INSERT OR REPLACE INTO oauth_clients (client_id, data, created_at) VALUES (?,?,?)', clientId, JSON.stringify(data), now());
-  }
-
-  counts() {
-    const n = (t: string) => this.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`)!.n;
-    return { projects: n('projects'), servers: n('servers'), targets: n('targets'), github_accounts: n('github_accounts'), ssh_keys: n('ssh_keys'), users: n('users') };
   }
 }

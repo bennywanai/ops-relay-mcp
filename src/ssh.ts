@@ -1,7 +1,7 @@
 import * as crypto from 'node:crypto';
 import { createHash } from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
-import { Client, type ConnectConfig } from 'ssh2';
+import ssh2, { Client, type ConnectConfig } from 'ssh2';
 import type { Server, Store } from './store.js';
 
 export interface ExecResult {
@@ -55,6 +55,21 @@ const launcher = (timeoutSec: number) =>
 const PQ_KEX = 'mlkem768x25519-sha256';
 export const PQ_SUPPORTED = 'encapsulate' in crypto;
 
+/** 和 ssh-keygen -l 显示的格式一样 */
+export const fingerprintOf = (key: Buffer): string => 'SHA256:' + createHash('sha256').update(key).digest('base64').replace(/=+$/, '');
+
+/** 生成一把新的 ed25519 私钥。 */
+export const newSshKey = (): string => ssh2.utils.generateKeyPairSync('ed25519').private;
+
+/** 校验私钥并算出公钥。格式不对、口令不对都会报错。 */
+export function publicKeyOf(privateKey: string, passphrase?: string): string {
+  const parsed = ssh2.utils.parseKey(privateKey, passphrase);
+  if (parsed instanceof Error) throw new Error(/passphrase/i.test(parsed.message) ? '这把私钥有口令，口令没填或不对' : '看不懂这把私钥，请粘贴完整的私钥内容');
+  const key = Array.isArray(parsed) ? parsed[0] : parsed;
+  if (!key.isPrivateKey()) throw new Error('这是公钥，请粘贴私钥');
+  return `${key.type} ${key.getPublicSSH().toString('base64')}`;
+}
+
 export class SshPool {
   /** 每台服务器最近一次连接协商到的密钥交换算法 */
   private kex = new Map<number, string>();
@@ -62,10 +77,8 @@ export class SshPool {
 
   constructor(
     private readonly store: Store,
-    private readonly opts: { idleMs?: number; requirePq?: boolean } = {},
-  ) {
-    if (opts.requirePq && !PQ_SUPPORTED) throw new Error(`SSH_REQUIRE_PQ=true 需要 Node 24.7 以上，当前是 ${process.version}`);
-  }
+    private readonly opts: { idleMs?: number } = {},
+  ) {}
 
   /** 说明与这台服务器的 SSH 加密是否抗量子；还没连过则返回 undefined */
   kexInfo(serverId: number): string | undefined {
@@ -223,7 +236,6 @@ export class SshPool {
       readyTimeout: 20_000,
       keepaliveInterval: 20_000,
     };
-    if (this.opts.requirePq) cfg.algorithms = { kex: [PQ_KEX as any] };
     if (server.ssh_key_id !== null) {
       const key = this.store.sshKeyMaterial(server.ssh_key_id);
       if (key) {
@@ -240,7 +252,7 @@ export class SshPool {
     // 主机指纹：首次连接时记录（TOFU），之后必须一致，防止中间人
     let fingerprintMismatch: string | undefined;
     cfg.hostVerifier = (hostKey: Buffer) => {
-      const fp = 'SHA256:' + createHash('sha256').update(hostKey).digest('base64').replace(/=+$/, '');
+      const fp = fingerprintOf(hostKey);
       if (probe) {
         probe({ type: hostKey.toString('latin1', 4, 4 + hostKey.readUInt32BE(0)), fingerprint: fp });
         return false;
@@ -286,8 +298,8 @@ export class SshPool {
         reject(
           new Error(
             fingerprintMismatch
-              ? `服务器 ${server.name} 的主机指纹变了（现在是 ${fingerprintMismatch}）。如果是重装了系统，请管理员在网页后台重新核对指纹，或用 admin_upsert_server 的 reset_host_key 重置；否则可能存在中间人攻击。`
-              : `SSH 连接 ${server.name} (${server.username}@${server.host}:${server.port}) 失败: ${e.message}${this.opts.requirePq && /key exchange/i.test(e.message) ? '（已设置 SSH_REQUIRE_PQ=true，服务器需要 OpenSSH 9.9 以上）' : ''}`,
+              ? `服务器 ${server.name} 的主机指纹变了（现在是 ${fingerprintMismatch}）。如果是重装了系统，请管理员在网页后台重新核对指纹；否则可能存在中间人攻击。`
+              : `SSH 连接 ${server.name} (${server.username}@${server.host}:${server.port}) 失败: ${e.message}`,
           ),
         );
       };

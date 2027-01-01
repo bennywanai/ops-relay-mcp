@@ -39,16 +39,15 @@
     "deploy": {
       "tab": "Triển khai",
       "ask": "Triển khai bản mới nhất của pay-bot",
-      "call": "Gọi `deploy`, chỉ trả về kế hoạch, chưa thực hiện",
+      "call": "Gọi `deploy_project` để cập nhật mã và chạy lệnh triển khai",
       "version": "Phiên bản",
       "order": "Máy chủ pay-1, sau đó pay-2",
-      "confirm": "Làm đi",
       "ok": "thành công"
     },
     "scan": {
       "tab": "Kiểm tra",
       "ask": "Hiện dự án nào đang có vấn đề?",
-      "call": "Gọi `find_issues` để kiểm tra mọi dự án và máy chủ",
+      "call": "Gọi `diagnose` để kiểm tra mọi dự án và máy chủ",
       "restarting": "container liên tục khởi động lại",
       "disk": "ổ đĩa đã dùng 91%",
       "answer": "Có hai vấn đề. Hãy xem log của shop-api trước, sau đó dọn ổ đĩa trên shop-web-1."
@@ -76,19 +75,19 @@
       ],
       [
         "Chẩn đoán một bước",
-        "Xem cùng lúc trạng thái, log lỗi, các lần triển khai gần đây và so sánh với commit mới nhất trên GitHub."
+        "Xem cùng lúc trạng thái, phiên bản hiện tại, nhật ký lỗi và các lần triển khai gần đây."
       ],
       [
         "Kiểm tra toàn bộ",
         "Kiểm tra mọi dự án và máy chủ, chỉ liệt kê những nơi có vấn đề."
       ],
       [
-        "Triển khai và khôi phục",
-        "Bạn xem kế hoạch trước, và chỉ khi bạn xác nhận thì mới thực hiện. Nếu có sự cố, chỉ cần một câu để quay lại bản trước."
+        "Triển khai và quay lại",
+        "Điền lệnh triển khai thì AI có thể cập nhật dự án. Để trống thì chỉ xem được. Nếu có sự cố, chỉ cần một câu để quay lại phiên bản trước."
       ],
       [
-        "Kiểm tra và tự động khôi phục",
-        "Xác nhận dịch vụ đã thực sự chạy, nếu không thì tự quay về mã trước đó. Cần cấu hình. Không hoàn tác việc di chuyển cơ sở dữ liệu."
+        "Kiểm tra sức khỏe",
+        "Xác nhận dịch vụ thực sự đã chạy. Nếu không, lần triển khai bị coi là thất bại và các máy chủ còn lại không bị động tới. Cần cấu hình."
       ],
       [
         "Thông báo triển khai",
@@ -116,38 +115,27 @@
       ],
       [
         "Nhiều tài khoản GitHub",
-        "Mỗi dự án dùng tài khoản riêng để xem commit, kết quả CI và lấy mã khi triển khai."
+        "Mỗi dự án dùng tài khoản riêng để lấy mã."
       ]
     ]
   },
   "start": {
-    "h": "Cài đặt trong năm bước",
-    "p": "Bạn cần một máy có Docker và một tên miền trỏ tới máy đó. Chứng chỉ HTTPS được cấp tự động. Nếu có nhiều máy chủ, nên dùng riêng một máy. Nếu chỉ có một, bạn có thể cài ngay trên đó, miễn là cổng 80 và 443 còn trống.",
+    "h": "Cài đặt trong ba bước",
+    "p": "Bạn cần một máy có Docker và một tên miền trỏ tới máy đó. Nếu có nhiều máy chủ, nên dùng một máy riêng. Nếu chỉ có một, cứ cài ngay trên đó, kể cả khi đã có trang web.",
     "steps": [
       [
-        "Tải mã nguồn",
-        "Điền `DOMAIN` trong `.env`. Tên miền sẽ nằm trong hồ sơ công khai, nên hãy chọn tên không lộ mục đích sử dụng."
-      ],
-      [
-        "Tạo khóa chính và đường dẫn vào",
-        "Ghi kết quả thứ nhất vào `.env` ở mục `MASTER_KEY` và sao lưu riêng. Sau đó đặt `PUBLIC_URL` thành `https://ten-mien-cua-ban/KET_QUA_THU_HAI`."
-      ],
-      [
-        "Khởi động và tạo quản trị viên",
-        "Token quản trị và địa chỉ trang quản trị sẽ hiện ra. Token chỉ hiện một lần. Hãy lưu lại ngay."
+        "Tải về và cài đặt",
+        "Nhập tên miền khi được hỏi, phần còn lại là tự động. Tên miền được ghi công khai, nên hãy chọn tên không lộ mục đích. Cuối cùng, mã token quản trị và địa chỉ trang quản trị sẽ hiện ra. Token chỉ hiện một lần, hãy lưu ngay."
       ],
       [
         "Thêm máy chủ và dự án",
-        "Đăng nhập trang quản trị, tạo khóa SSH rồi chạy lệnh được hiển thị trên máy chủ của bạn. Sau đó lần lượt thêm máy chủ, dự án và nơi triển khai."
+        "Đăng nhập trang quản trị, thêm máy chủ, bấm “查找项目” (Tìm dự án) rồi chọn những dự án có sẵn. Để AI triển khai được, hãy điền lệnh triển khai bạn thường dùng."
       ],
       [
         "Đặt quyền cho AI",
         "Trên trang quản trị, tạo một kết nối và chọn quyền, rồi nhập token của kết nối đó vào ứng dụng AI. Không bao giờ đưa token quản trị cho AI."
       ]
-    ],
-    "example": "Có nhiều máy chủ? Nhập từ tệp",
-    "comment": "chỉ ghi tên biến môi trường",
-    "importNote": "Đặt khóa riêng và tệp danh sách vào `./secrets/`, rồi chạy:"
+    ]
   },
   "clients": {
     "h": "Kết nối ứng dụng AI",
@@ -168,28 +156,23 @@
   },
   "tools": {
     "h": "Công cụ dành cho AI",
-    "p": "Thành viên không thấy các công cụ quản trị.",
     "groups": [
       {
         "h": "Tra cứu",
         "items": [
-          "Kiểm tra mọi dự án và máy chủ, chỉ liệt kê vấn đề",
-          "Trạng thái, lỗi và các lần triển khai gần đây của một dự án",
           "Tìm dự án, xem kho mã, nhánh và cấu hình triển khai",
-          "Tìm máy chủ và xem các dự án đang chạy trên đó",
-          "Đọc log, lọc theo số dòng, từ khóa và thời gian",
-          "Trạng thái tiến trình hoặc container và commit hiện tại",
-          "Tải, bộ nhớ, ổ đĩa và các tiến trình tốn tài nguyên nhất",
-          "Commit gần đây và kết quả GitHub Actions"
+          "Đọc nhật ký, lọc theo số dòng, từ khóa và thời gian",
+          "Kiểm tra một dự án, một máy chủ hoặc tất cả để tìm vấn đề"
         ]
       },
       {
         "h": "Triển khai",
         "items": [
-          "Cập nhật mã và khởi động lại, sau khi xác nhận",
-          "Quay lại bản trước, sau khi xác nhận",
-          "Chỉ khởi động lại dịch vụ, sau khi xác nhận",
-          "Tiến độ, kết quả và lịch sử triển khai"
+          "Cập nhật mã và chạy lệnh triển khai",
+          "Quay lại phiên bản trước",
+          "Chạy lệnh khởi động lại",
+          "Tiến độ, kết quả và lịch sử triển khai",
+          "Chạy lệnh bất kỳ trong thư mục dự án. Cần cấp quyền riêng"
         ]
       },
       {
@@ -199,16 +182,6 @@
           "Tạo, sửa và xóa tệp",
           "Xem cấu trúc bảng và truy vấn từng bảng một",
           "Thêm, sửa và xóa dữ liệu"
-        ]
-      },
-      {
-        "h": "Quản trị",
-        "items": [
-          "Quản lý danh sách máy chủ và dự án trong hội thoại, không gồm thông tin đăng nhập",
-          "Cấp quyền và xem người dùng",
-          "Xem tên các thông tin đăng nhập đã lưu",
-          "Xem nhật ký thao tác",
-          "Chạy lệnh bất kỳ trên một máy chủ. Mặc định tắt"
         ]
       }
     ]
@@ -227,15 +200,15 @@
       ],
       [
         "Cấp quyền tối thiểu cho token GitHub",
-        "Dùng fine-grained PAT chỉ có quyền đọc Contents và Actions, cho đúng những kho mã cần thiết."
+        "Dùng fine-grained PAT chỉ có quyền đọc Contents, và chỉ cho những kho mã cần thiết."
       ],
       [
         "Chỉ cấp quyền cần thiết",
-        "Triển khai và khởi động lại sẽ hỏi xác nhận trước. Thay đổi tệp và dữ liệu được thực hiện ngay và không thể khôi phục khi đã xóa, nên hãy sao lưu cơ sở dữ liệu."
+        "Triển khai, khởi động lại và thay đổi tệp, dữ liệu đều chạy ngay, không hỏi lại. Dữ liệu đã xóa không khôi phục được, hãy sao lưu cơ sở dữ liệu trước."
       ],
       [
-        "Luôn tắt `run_command`",
-        "Khi bật, phiên AI của quản trị viên có thể chạy bất kỳ lệnh nào trên mọi máy chủ."
+        "Cẩn thận với `run_command`",
+        "Khi bật, AI có thể chạy lệnh bất kỳ với người dùng mà trạm trung chuyển đăng nhập, không chỉ trong dự án đó."
       ]
     ]
   },

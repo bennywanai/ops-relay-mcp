@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import express, { type Request, type Response, type Router } from 'express';
-import ssh2 from 'ssh2';
 import { z } from 'zod';
 import { adminPage, loginPage } from './admin-page.js';
 import { DB_ENGINES } from './data.js';
+import { DISCOVER_SCRIPT, parseDiscover } from './discover.js';
 import { checkToken } from './github.js';
 import { redact } from './redact.js';
 import { assertRef, statusScript } from './runtime.js';
+import { newSshKey, publicKeyOf } from './ssh.js';
 import { RUNTIMES, type Server, type Target, type User } from './store.js';
 import { runData, type Ctx } from './tools.js';
 
@@ -33,21 +34,12 @@ const projectBody = z.object({ create, description: optional, repo: optional, br
 const targetBody = z.object({
   create, project: z.string(), server: z.string().min(1, '请选择服务器'), env: name, runtime: z.enum(RUNTIMES),
   workdir: optional.refine((s) => !s || s.startsWith('/'), '项目目录要写完整路径，以 / 开头'),
-  service: optional, log_path: optional, log_command: optional, deploy_command: optional, restart_command: optional, status_command: optional,
-  git_update: z.boolean(), health_url: optional, health_command: optional, health_timeout: z.number('等待时间要填数字').int().min(5).max(600), auto_rollback: z.boolean(),
+  service: optional, log_command: optional, deploy_command: optional, restart_command: optional, rollback_command: optional,
+  git_update: z.boolean(), health_url: optional,
 });
 
 /** 这些字段只进不出：不返回给页面，也不写进操作记录 */
 const SECRET_FIELDS = ['private_key', 'passphrase', 'password', 'token'];
-
-/** 校验私钥并算出公钥。格式不对、口令不对都会报错。 */
-function publicKeyOf(privateKey: string, passphrase?: string): string {
-  const parsed = ssh2.utils.parseKey(privateKey, passphrase);
-  if (parsed instanceof Error) throw new Error(/passphrase/i.test(parsed.message) ? '这把私钥有口令，口令没填或不对' : '看不懂这把私钥，请粘贴完整的私钥内容');
-  const key = Array.isArray(parsed) ? parsed[0] : parsed;
-  if (!key.isPrivateKey()) throw new Error('这是公钥，请粘贴私钥');
-  return `${key.type} ${key.getPublicSSH().toString('base64')}`;
-}
 
 function sessionToken(req: Request): string {
   const m = /(?:^|;\s*)sid=([\w-]+)/.exec(req.headers.cookie ?? '');
@@ -149,7 +141,7 @@ export function adminRouter(ctx: Ctx): Router {
       const m = store.sshKeyMaterial(id)!;
       return publicKeyOf(m.privateKey, m.passphrase);
     } catch {
-      return null; // 命令行可以存入这里不认识的格式，不影响其它内容显示
+      return null; // 以前用命令行可以存入这里不认识的格式，不影响其它内容显示
     }
   };
 
@@ -167,7 +159,6 @@ export function adminRouter(ctx: Ctx): Router {
       })),
       me: res.locals.admin.name,
       mcpUrl: `${config.publicUrl}/mcp`,
-      runCommand: config.allowRunCommand,
       users: store.listUsers().map((u) => ({
         id: u.id,
         name: u.name,
@@ -235,7 +226,7 @@ export function adminRouter(ctx: Ctx): Router {
     const k = keyBody.parse(req.body);
     if (store.sshKeyIdByName(k.name) !== undefined) throw new Error(`密钥 ${k.name} 已经有了，请换个名字`);
     // 没有粘贴私钥就在这里生成，私钥从头到尾不离开中转站
-    const material = k.private_key.trim() ? k.private_key.trim() + '\n' : ssh2.utils.generateKeyPairSync('ed25519').private;
+    const material = k.private_key.trim() ? k.private_key.trim() + '\n' : newSshKey();
     publicKeyOf(material, k.passphrase || undefined);
     store.upsertSshKey(k.name, material, k.passphrase || undefined);
   });
@@ -290,6 +281,15 @@ export function adminRouter(ctx: Ctx): Router {
   action('post', '/servers/:name/test', 'web_test_server', async (req) => {
     const r = await ssh.exec(serverOf(req), 'echo "$(id -un)@$(hostname), $(uname -sr)"', { timeoutSec: 20, maxChars: 500 });
     return { output: r.output.trim() };
+  });
+
+  action('post', '/servers/:name/discover', 'web_discover', async (req) => {
+    const s = serverOf(req);
+    const r = await ssh.exec(s, DISCOVER_SCRIPT, { timeoutSec: 40, maxChars: 200_000 });
+    const { found, notes } = parseDiscover(r.output);
+    const known = store.targetsOnServer(s.id);
+    const added = (f: (typeof found)[number]) => known.some((t) => (f.workdir ? t.workdir === f.workdir : t.runtime === f.runtime) && t.service === f.service);
+    return { found: found.filter((f) => !added(f)), notes, added: found.filter(added).length };
   });
 
   action('put', '/projects/:name', 'web_save_project', (req) => {

@@ -68,9 +68,8 @@
       <div class="stage">
         <div class="talk" data-tab="배포">
           <div class="ask">pay-bot을 최신 버전으로 배포해 줘</div>
-          <div class="call"><code>deploy</code> 호출, 실행하지 않고 계획만 표시</div>
+          <div class="call"><code>deploy_project</code>를 호출해 코드를 업데이트하고 배포 명령 실행</div>
           <div class="out">버전 a41c9e2 → 7f03bd8<br>서버 pay-1, 그다음 pay-2</div>
-          <div class="ask">진행해</div>
           <div class="out">pay-1 <i>성공</i><br>pay-2 <i>성공</i></div>
         </div>
         <div class="talk" data-tab="로그">
@@ -81,7 +80,7 @@
         </div>
         <div class="talk" data-tab="전체 점검">
           <div class="ask">지금 문제 있는 프로젝트가 있어?</div>
-          <div class="call"><code>find_issues</code> 호출, 모든 프로젝트와 서버 점검</div>
+          <div class="call"><code>diagnose</code>를 호출해 모든 프로젝트와 서버 점검</div>
           <div class="out">shop-api <b>컨테이너가 계속 재시작됨</b><br>shop-web-1 <b>디스크 91% 사용</b></div>
           <p>문제가 두 건 있습니다. 먼저 shop-api 로그를 확인한 다음 shop-web-1의 디스크를 정리하세요.</p>
         </div>
@@ -108,70 +107,35 @@
       <div class="head"><h2>배포한 뒤에도 대화로</h2></div>
       <div class="feats">
         <div><h3>운영 로그 확인</h3><p>Docker Compose, Docker, pm2, systemd, 로그 파일을 지원합니다. 흔한 형식의 비밀번호와 토큰은 자동으로 가립니다.</p></div>
-        <div><h3>한 번에 진단</h3><p>실행 상태, 오류 로그, 최근 배포, GitHub 최신 커밋과의 차이를 한 번에 확인합니다.</p></div>
+        <div><h3>한 번에 진단</h3><p>실행 상태, 현재 버전, 오류 로그, 최근 배포를 한 번에 가져옵니다.</p></div>
         <div><h3>전체 점검</h3><p>모든 프로젝트와 서버를 점검하고 문제가 있는 것만 보여 줍니다.</p></div>
-        <div><h3>배포와 롤백</h3><p>계획을 먼저 보고, 확인한 뒤에만 실행합니다. 문제가 생기면 말 한마디로 이전 버전으로 돌아갑니다.</p></div>
-        <div><h3>상태 확인과 자동 롤백</h3><p>배포 후 서비스가 실제로 시작됐는지 확인하고, 실패하면 이전 코드로 자동 복구합니다. 설정이 필요하며 데이터베이스 마이그레이션은 되돌리지 않습니다.</p></div>
+        <div><h3>배포와 롤백</h3><p>배포 명령을 입력하면 AI가 프로젝트를 업데이트할 수 있습니다. 비워 두면 조회만 가능합니다. 문제가 생기면 한마디로 이전 버전으로 되돌립니다.</p></div>
+        <div><h3>상태 확인</h3><p>배포 후 서비스가 실제로 시작됐는지 확인합니다. 시작되지 않으면 실패로 처리하고 나머지 서버는 진행하지 않습니다. 설정이 필요합니다.</p></div>
         <div><h3>배포 알림</h3><p>결과를 Slack, Discord, Telegram, Feishu, DingTalk, WeCom으로 보냅니다. 설정이 필요합니다.</p></div>
         <div><h3>파일과 데이터 읽기와 쓰기</h3><p>허용한 범위 안에서 프로젝트 파일과 PostgreSQL, MySQL, SQLite 데이터를 조회, 추가, 수정, 삭제합니다.</p></div>
         <div><h3>웹 관리 화면에서 권한 설정</h3><p>AI나 팀원마다 토큰을 주고 프로젝트별로 할 수 있는 일을 선택합니다. 변경은 바로 적용되고 모든 작업이 기록됩니다.</p></div>
         <div><h3>자격 증명은 AI를 거치지 않습니다</h3><p>SSH 개인 키와 GitHub 토큰은 웹 관리 화면이나 중계 서버에서만 등록하고 암호화해 저장합니다. 대화에는 이름만 나옵니다.</p></div>
         <div><h3>스캔으로 찾기 어려움</h3><p>입구가 무작위 경로 아래에 있습니다. 다른 주소는 빈 404만 돌려주므로 어떤 서비스인지 알 수 없습니다.</p></div>
         <div><h3>양자 내성 암호화</h3><p>HTTPS와 SSH 연결에서 양자 내성 키 교환을 먼저 사용합니다. SSH는 서버에 OpenSSH 9.9 이상이 필요합니다. 상대가 지원하지 않으면 일반 암호화로 전환합니다.</p></div>
-        <div><h3>여러 GitHub 계정</h3><p>프로젝트마다 다른 계정으로 커밋과 CI 결과를 확인하고, 배포할 때 코드를 가져옵니다.</p></div>
+        <div><h3>여러 GitHub 계정</h3><p>프로젝트마다 자체 계정으로 코드를 가져옵니다.</p></div>
       </div>
     </div>
   </section>
 
   <section id="start">
     <div class="wrap split">
-      <div class="head"><h2>다섯 단계로 설치</h2><p>Docker가 설치된 서버와 그 서버를 가리키는 도메인이 필요합니다. HTTPS 인증서는 자동으로 발급됩니다. 서버가 여러 대면 전용 서버를 쓰고, 한 대뿐이면 80번과 443번 포트가 비어 있을 때 그 서버에 바로 설치할 수 있습니다.</p></div>
+      <div class="head"><h2>3단계로 설치</h2><p>Docker가 설치된 서버와 그 서버를 가리키는 도메인을 준비하세요. 서버가 많다면 별도 서버를 권장합니다. 한 대뿐이라면 이미 웹사이트가 있어도 그 서버에 설치할 수 있습니다.</p></div>
       <ol class="steps">
         <li>
-          <h3>코드 내려받기</h3>
-          <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git
-cd ops-relay-mcp
-cp .env.example .env</code></pre>
-          <p><code>.env</code>에 <code>DOMAIN</code>을 입력합니다. 도메인은 공개 기록에 남으므로 용도가 드러나지 않는 이름을 쓰세요.</p>
-        </li>
-        <li>
-          <h3>마스터 키와 입구 경로 생성</h3>
-          <pre><code>docker compose run --rm --no-deps app opsmcp gen-key
-docker compose run --rm --no-deps app opsmcp gen-path</code></pre>
-          <p>첫 번째 출력값은 <code>.env</code>의 <code>MASTER_KEY</code>에 넣고 따로 백업하세요. <code>PUBLIC_URL</code>은 <code>https://내-도메인/두번째-출력값</code> 형식으로 적습니다.</p>
-        </li>
-        <li>
-          <h3>시작하고 관리자 만들기</h3>
-          <pre><code>docker compose up -d --build
-docker compose exec app opsmcp init</code></pre>
-          <p>관리자 토큰과 웹 관리 화면 주소가 표시됩니다. 토큰은 한 번만 표시되니 바로 저장하세요.</p>
+          <h3>다운로드 및 설치</h3>
+          <pre><code>git clone https://github.com/bennywanai/ops-relay-mcp.git relay
+cd relay
+./install.sh</code></pre>
+          <p>안내에 따라 도메인을 입력하면 나머지는 자동입니다. 도메인은 공개 기록에 남으므로 용도를 알 수 없는 이름을 쓰세요. 마지막에 관리자 토큰과 웹 관리 화면 주소가 표시됩니다. 토큰은 한 번만 표시되니 바로 저장하세요.</p>
         </li>
         <li>
           <h3>서버와 프로젝트 추가</h3>
-          <p>웹 관리 화면에 로그인해 SSH 키를 생성하고, 화면에 나온 명령을 내 서버에서 실행합니다. 그런 다음 서버, 프로젝트, 배포 위치를 차례로 추가합니다.</p>
-          <details><summary>서버가 많다면 파일로 한꺼번에 가져오기</summary><p>개인 키와 목록 파일을 <code>./secrets/</code>에 넣고 실행합니다:</p><pre><code>docker compose exec app opsmcp import /secrets/inventory.yaml</code></pre><pre><code>ssh_keys:
-  - name: main
-    file: /secrets/id_ed25519
-github_accounts:
-  - name: company
-    token_env: GH_TOKEN_COMPANY  # 환경 변수 이름만 적습니다
-servers:
-  - name: shop-web-1
-    host: 10.0.1.11
-    user: deploy
-    ssh_key: main
-    tags: [prod]
-projects:
-  - name: shop-api
-    repo: my-company/shop-api
-    branch: main
-    github_account: company
-    targets:
-      - server: shop-web-1
-        env: prod
-        workdir: /srv/shop-api
-        runtime: compose
-        service: api</code></pre></details>
+          <p>웹 관리 화면에 로그인해 서버를 추가한 다음 “查找项目”(프로젝트 찾기)에서 기존 프로젝트를 선택합니다. AI가 배포하게 하려면 평소 쓰는 배포 명령을 입력하세요.</p>
         </li>
         <li>
           <h3>AI 권한 설정</h3>
@@ -205,28 +169,24 @@ projects:
 
   <section id="tools">
     <div class="wrap split">
-      <div class="head"><h2>AI가 쓸 수 있는 도구</h2><p>팀원에게는 관리자 도구가 보이지 않습니다.</p></div>
+      <div class="head"><h2>AI가 쓸 수 있는 도구</h2></div>
       <div>
         <details>
           <summary>조회</summary>
           <dl>
-            <div><dt><code>find_issues</code></dt><dd>모든 프로젝트와 서버를 점검하고 문제만 표시</dd></div>
-            <div><dt><code>diagnose_project</code></dt><dd>한 프로젝트의 상태, 오류, 최근 배포</dd></div>
-            <div><dt><code>list_projects</code><code>get_project</code></dt><dd>프로젝트 검색, 저장소와 브랜치, 배포 설정 확인</dd></div>
-            <div><dt><code>list_servers</code></dt><dd>서버 검색, 배포된 프로젝트 확인</dd></div>
-            <div><dt><code>get_logs</code></dt><dd>줄 수, 키워드, 시간으로 로그 필터링</dd></div>
-            <div><dt><code>project_status</code></dt><dd>프로세스나 컨테이너 상태와 현재 배포된 커밋</dd></div>
-            <div><dt><code>server_health</code></dt><dd>부하, 메모리, 디스크, 사용량이 높은 프로세스</dd></div>
-            <div><dt><code>github_commits</code><code>github_workflow_runs</code></dt><dd>최근 커밋과 GitHub Actions 결과</dd></div>
+            <div><dt><code>list_projects</code></dt><dd>프로젝트를 검색하고 저장소, 브랜치, 배포 설정 확인</dd></div>
+            <div><dt><code>get_logs</code></dt><dd>줄 수, 키워드, 시간으로 걸러 로그 읽기</dd></div>
+            <div><dt><code>diagnose</code></dt><dd>프로젝트 하나, 서버 하나 또는 전체를 점검해 문제 찾기</dd></div>
           </dl>
         </details>
         <details>
           <summary>배포</summary>
           <dl>
-            <div><dt><code>deploy</code></dt><dd>코드 업데이트 후 재시작, 확인 후 실행</dd></div>
-            <div><dt><code>rollback</code></dt><dd>이전 버전으로 롤백, 확인 후 실행</dd></div>
-            <div><dt><code>restart</code></dt><dd>서비스만 재시작, 확인 후 실행</dd></div>
-            <div><dt><code>get_deployment</code><code>list_deployments</code></dt><dd>배포 진행 상황, 출력, 기록</dd></div>
+            <div><dt><code>deploy_project</code></dt><dd>코드를 업데이트하고 배포 명령 실행</dd></div>
+            <div><dt><code>rollback_project</code></dt><dd>이전 버전으로 되돌리기</dd></div>
+            <div><dt><code>restart_project</code></dt><dd>재시작 명령 실행</dd></div>
+            <div><dt><code>get_deployment</code></dt><dd>배포 진행 상황, 출력, 기록</dd></div>
+            <div><dt><code>run_command</code></dt><dd>프로젝트 폴더에서 임의의 명령 실행. 별도 권한 필요</dd></div>
           </dl>
         </details>
         <details>
@@ -236,16 +196,6 @@ projects:
             <div><dt><code>write_file</code><code>edit_file</code><code>delete_file</code></dt><dd>파일 생성, 수정, 삭제</dd></div>
             <div><dt><code>data_schema</code><code>query_data</code></dt><dd>테이블 구조 확인, 한 번에 한 테이블씩 조회</dd></div>
             <div><dt><code>insert_data</code><code>update_data</code><code>delete_data</code></dt><dd>데이터 추가, 수정, 삭제</dd></div>
-          </dl>
-        </details>
-        <details>
-          <summary>관리자</summary>
-          <dl>
-            <div><dt><code>admin_upsert_server</code><code>admin_upsert_project</code><code>admin_upsert_target</code><code>admin_delete</code></dt><dd>대화로 서버와 프로젝트 목록 관리, 자격 증명 제외</dd></div>
-            <div><dt><code>admin_set_grant</code><code>admin_list_users</code></dt><dd>권한 부여와 사용자 목록</dd></div>
-            <div><dt><code>admin_list_credentials</code></dt><dd>등록된 자격 증명의 이름 확인</dd></div>
-            <div><dt><code>admin_audit_log</code></dt><dd>감사 로그 확인</dd></div>
-            <div><dt><code>run_command</code></dt><dd>지정한 서버에서 임의 명령 실행, 기본값은 꺼짐</dd></div>
           </dl>
         </details>
       </div>
@@ -258,9 +208,9 @@ projects:
       <ul class="safe">
         <li><b>이 서버에 로그인할 사람을 제한하세요</b>업데이트를 제때 설치하세요. 데이터 볼륨과 <code>MASTER_KEY</code>를 모두 백업하고 따로 보관하세요.</li>
         <li><b>root를 쓰지 마세요</b>중계 서버 전용 SSH 키를 만들고, 각 서버에는 필요한 sudo 권한만 가진 배포 전용 사용자를 두세요.</li>
-        <li><b>GitHub 토큰은 최소 권한으로</b>fine-grained PAT를 사용하고 필요한 저장소의 Contents와 Actions 읽기 권한만 허용하세요.</li>
-        <li><b>필요한 권한만 허용하세요</b>배포와 재시작은 먼저 확인합니다. 파일과 데이터 변경은 바로 실행되고 삭제는 되돌릴 수 없으니 데이터베이스를 먼저 백업하세요.</li>
-        <li><b><code>run_command</code>는 꺼 두세요</b>켜면 관리자의 AI 세션이 모든 서버에서 어떤 명령이든 실행할 수 있습니다.</li>
+        <li><b>GitHub 토큰은 최소 권한으로</b>fine-grained PAT를 사용하고 필요한 저장소의 Contents 읽기 권한만 허용하세요.</li>
+        <li><b>필요한 권한만 허용하세요</b>배포, 재시작, 파일과 데이터 변경은 다시 묻지 않고 바로 실행됩니다. 삭제는 되돌릴 수 없으니 먼저 데이터베이스를 백업하세요.</li>
+        <li><b><code>run_command</code>는 신중하게 허용</b>허용하면 AI가 중계 서버의 로그인 사용자로 임의의 명령을 실행할 수 있으며, 해당 프로젝트로 제한되지 않습니다.</li>
       </ul>
     </div>
   </section>

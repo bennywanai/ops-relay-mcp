@@ -39,16 +39,15 @@
     "deploy": {
       "tab": "Deploy",
       "ask": "Deploy the latest pay-bot",
-      "call": "Calls `deploy`, which returns a plan and changes nothing",
+      "call": "Calls `deploy_project` to update the code and run the deploy command",
       "version": "Version",
       "order": "Servers: pay-1, then pay-2",
-      "confirm": "Go ahead",
       "ok": "succeeded"
     },
     "scan": {
       "tab": "Check all",
       "ask": "Which projects have problems right now?",
-      "call": "Calls `find_issues` to check every project and server",
+      "call": "Calls `diagnose` to check every project and server",
       "restarting": "container keeps restarting",
       "disk": "disk 91% full",
       "answer": "Two problems found. Look at the shop-api logs first, then free up disk space on shop-web-1."
@@ -76,7 +75,7 @@
       ],
       [
         "One-step diagnosis",
-        "Get status, error logs, recent deployments and a comparison with the latest GitHub commit in one go."
+        "Get status, the current version, error logs and recent deployments in one go."
       ],
       [
         "Check everything",
@@ -84,11 +83,11 @@
       ],
       [
         "Deploy and roll back",
-        "See the plan first. Nothing runs until you confirm. If something breaks, go back to the previous version with one request."
+        "Fill in a deploy command and the AI can update the project. Leave it empty and it can only look. If something breaks, go back to the previous version with one request."
       ],
       [
-        "Health checks and auto rollback",
-        "Confirm the service really started, and return to the previous code if it did not. Requires setup. Database migrations are not undone."
+        "Health checks",
+        "Confirm the service really started. If it did not, the deployment fails and the remaining servers are left alone. Requires setup."
       ],
       [
         "Deployment notifications",
@@ -116,38 +115,27 @@
       ],
       [
         "Multiple GitHub accounts",
-        "Each project uses its own account to show commits and CI results and to pull code when deploying."
+        "Each project uses its own account to pull code."
       ]
     ]
   },
   "start": {
-    "h": "Set up in five steps",
-    "p": "You need a machine with Docker and a domain that points to it. The HTTPS certificate is issued automatically. With several servers, use a separate one. With only one, install it there, as long as ports 80 and 443 are free.",
+    "h": "Set up in three steps",
+    "p": "You need a machine with Docker and a domain that points to it. With several servers, use a separate one. With only one, install it there, even if it already hosts a website.",
     "steps": [
       [
-        "Download the code",
-        "Fill in `DOMAIN` in `.env`. Domain names are publicly recorded, so pick one that does not hint at its purpose."
-      ],
-      [
-        "Generate the master key and entry path",
-        "Put the first output in `.env` as `MASTER_KEY` and keep a separate backup. Then set `PUBLIC_URL` to `https://your-domain/SECOND_OUTPUT`."
-      ],
-      [
-        "Start it and create an admin",
-        "This shows the admin token and the address of the web panel. The token is shown only once, so save it right away."
+        "Download and install",
+        "Enter your domain when asked. The rest is automatic. Domain names are publicly recorded, so pick one that does not hint at its purpose. At the end you see the admin token and the address of the web panel. The token is shown only once, so save it right away."
       ],
       [
         "Add servers and projects",
-        "Log in to the web panel, generate an SSH key and run the command it gives you on your server. Then add the server, the project and where it is deployed."
+        "Log in to the web panel, add a server, then use “查找项目” (Find projects) and tick the ones you want. To let the AI deploy, fill in the deploy command you normally use."
       ],
       [
         "Set the AI's permissions",
         "In the panel, create an access entry and tick its permissions. Then give its token to your AI client. Never give the admin token to an AI."
       ]
-    ],
-    "example": "Many servers? Import them from a file",
-    "comment": "name of the environment variable only",
-    "importNote": "Put your private key and inventory file in `./secrets/`, then run:"
+    ]
   },
   "clients": {
     "h": "Connect your AI client",
@@ -168,28 +156,23 @@
   },
   "tools": {
     "h": "Tools the AI can use",
-    "p": "Members cannot see the admin tools.",
     "groups": [
       {
         "h": "Look up",
         "items": [
-          "Check all projects and servers and list only problems",
-          "Status, errors and recent deployments of one project",
           "Search projects and see their repository, branch and deployment settings",
-          "Search servers and see which projects run on them",
           "Read logs, filtered by number of lines, keyword and time",
-          "Process or container status and the deployed commit",
-          "Load, memory, disk and the busiest processes",
-          "Recent commits and GitHub Actions results"
+          "Check one project, one server or everything, and find what is wrong"
         ]
       },
       {
         "h": "Deploy",
         "items": [
-          "Update the code and restart, after you confirm",
-          "Return to the previous version, after you confirm",
-          "Restart the service only, after you confirm",
-          "Deployment progress, output and history"
+          "Update the code and run the deploy command",
+          "Return to the previous version",
+          "Run the restart command",
+          "Deployment progress, output and history",
+          "Run any command in the project folder. Needs its own permission"
         ]
       },
       {
@@ -199,16 +182,6 @@
           "Create, change and delete files",
           "See table structure and query one table at a time",
           "Add, change and delete data"
-        ]
-      },
-      {
-        "h": "Admin",
-        "items": [
-          "Maintain the list of servers and projects in conversation, without credentials",
-          "Grant access and list users",
-          "See the names of stored credentials",
-          "Read the audit log",
-          "Run any command on a chosen server. Off by default"
         ]
       }
     ]
@@ -227,15 +200,15 @@
       ],
       [
         "Give GitHub tokens minimal access",
-        "Use a fine-grained PAT with read-only access to Contents and Actions, only for the repositories you need."
+        "Use a fine-grained PAT with read-only access to Contents, only for the repositories you need."
       ],
       [
         "Allow only what is needed",
-        "Deploying and restarting ask for confirmation first. File and data changes run right away and deletions cannot be undone, so back up your database."
+        "Deployments, restarts and changes to files and data run right away, without asking again. Deletions cannot be undone, so back up your database."
       ],
       [
-        "Keep `run_command` off",
-        "When it is on, an admin's AI session can run any command on every server."
+        "Be careful with `run_command`",
+        "With it, the AI can run any command as the user the relay logs in with, not only within that project."
       ]
     ]
   },

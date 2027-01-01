@@ -6,7 +6,7 @@ export interface DeployEvent {
   ref: string;
   user: string;
   status: 'success' | 'failed';
-  results: { server: string; status: string; before?: string; after?: string; error?: string; auto_rollback?: 'success' | 'failed' }[];
+  results: { server: string; status: string; before?: string; after?: string; error?: string }[];
 }
 
 export function formatEvent(e: DeployEvent): string {
@@ -14,9 +14,8 @@ export function formatEvent(e: DeployEvent): string {
   const lines = [`${e.status === 'success' ? '✅' : '❌'} ${what}${e.status === 'success' ? '成功' : '失败'}：${e.project} (${e.env}) #${e.id}`, `版本：${e.ref || '默认分支'}　操作人：${e.user}`];
   for (const r of e.results) {
     const commits = r.before && r.after ? ` ${r.before.slice(0, 7)} → ${r.after.slice(0, 7)}` : '';
-    const rolled = r.auto_rollback === 'success' ? '，已自动回滚' : r.auto_rollback === 'failed' ? '，自动回滚也失败了，需要人工处理' : '';
     const label = { success: '成功', failed: '失败', skipped: '未执行' }[r.status] ?? r.status;
-    lines.push(`- ${r.server}: ${label}${commits}${r.error ? `（${r.error}）` : ''}${rolled}`);
+    lines.push(`- ${r.server}: ${label}${commits}${r.error ? `（${r.error}）` : ''}`);
   }
   return lines.join('\n');
 }
@@ -46,11 +45,10 @@ export function buildPayload(url: URL, e: DeployEvent): unknown {
 export type Notifier = (e: DeployEvent) => Promise<void>;
 
 /** 通知失败只记日志，不影响部署结果。webhook 地址里带密钥，所以报错时不打印地址。 */
-export function createNotifier(webhookUrl: string | undefined, on: 'all' | 'failure'): Notifier {
+export function createNotifier(webhookUrl: string | undefined): Notifier {
   if (!webhookUrl) return async () => {};
   const url = new URL(webhookUrl);
   return async (e) => {
-    if (on === 'failure' && e.status === 'success') return;
     try {
       const res = await fetch(url, {
         method: 'POST',
