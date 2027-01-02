@@ -64,7 +64,10 @@ if ! grep -q '^CADDY=' .env && [ -z "$(container caddy)" ]; then
 fi
 
 echo "正在构建和启动，第一次要几分钟…"
-compose up -d --build || die "启动失败，原因见上面。如果是 80 或 443 端口被占用，在 .env 里加上 CADDY=0 和 APP_PORT=8787 再运行"
+# 先取最新的 Node 和 Caddy 镜像，安全补丁才装得上；取不到就用本机已有的
+compose build --pull || compose build || die "构建失败，原因见上面"
+if ! grep -q '^CADDY=0' .env; then compose pull caddy || true; fi
+compose up -d || die "启动失败，原因见上面。如果是 80 或 443 端口被占用，在 .env 里加上 CADDY=0 和 APP_PORT=8787 再运行"
 # 等服务起来再运行管理命令，避免两边同时升级数据库
 i=0
 until compose exec -T app node -e 'fetch("http://127.0.0.1:"+(process.env.PORT||8787)).then(()=>process.exit(0),()=>process.exit(1))' >/dev/null 2>&1; do

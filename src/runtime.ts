@@ -227,12 +227,17 @@ const runFile = (t: Target) => `"$HOME/.ops-deploy/${createHash('sha256').update
 /** 这次部署的记录不在服务器上：没启动过，或者已经被后来的部署覆盖 */
 export const RUN_NOT_FOUND = 96;
 
+/** 部署进程还在不在。服务器重启后进程号会被别的程序用掉，所以还要看是不是同一次开机（macOS 没有这个文件，就只看进程号）。 */
+const ALIVE = `boot=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
+alive() { [ ! -s "$f.boot" ] || [ "$(cat "$f.boot")" = "$boot" ] || return 1; kill -0 "$(cat "$f.pid" 2>/dev/null)" 2>/dev/null; }`;
+
 /** 接着看一次部署的输出，直到结束，退出码就是部署的退出码。中转站重启、断线后也能用。 */
 export function followScript(t: Target, id: string): string {
   return `f=${runFile(t)}
+${ALIVE}
 [ "$(cat "$f.id" 2>/dev/null)" = ${sh(id)} ] || { echo "服务器上没有这次部署的记录"; exit ${RUN_NOT_FOUND}; }
 tail -n +1 -f "$f.log" & tail=$!
-while [ ! -s "$f.code" ] && kill -0 "$(cat "$f.pid")" 2>/dev/null; do sleep 1; done
+while [ ! -s "$f.code" ] && alive; do sleep 1; done
 sleep 1
 { kill "$tail"; wait "$tail"; } 2>/dev/null
 [ -s "$f.code" ] || { echo "部署进程已经不在，也没有留下结果（服务器重启过，或者超时被停掉）"; exit 1; }
@@ -246,9 +251,9 @@ exit "$(cat "$f.code")"`;
 export function startScript(script: string, t: Target, id: string): string {
   return `f=${runFile(t)}
 ( umask 077; mkdir -p "$HOME/.ops-deploy" && : >> "$f.log" ) || { echo "不能在 $HOME 里写文件"; exit 1; }
-old=$(cat "$f.pid" 2>/dev/null)
-if [ -n "$old" ] && [ ! -s "$f.code" ] && kill -0 "$old" 2>/dev/null; then echo "这个目录上一次的部署还在服务器上跑（进程 $old），等它结束再试"; exit 98; fi
-rm -f "$f.code"; : > "$f.log"; echo ${sh(id)} > "$f.id"
+${ALIVE}
+if [ ! -s "$f.code" ] && alive; then echo "这个目录上一次的部署还在服务器上跑（进程 $(cat "$f.pid")），等它结束再试"; exit 98; fi
+rm -f "$f.code"; : > "$f.log"; echo ${sh(id)} > "$f.id"; echo "$boot" > "$f.boot"
 # 套两层，让它脱离当前 shell，结束后不会留下僵尸进程
 ( (
 trap '' HUP

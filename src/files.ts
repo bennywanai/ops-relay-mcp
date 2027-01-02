@@ -2,7 +2,7 @@ import { sh } from './runtime.js';
 import type { Target } from './store.js';
 
 /** 单个文件的读写上限。这些工具是给配置和小文件用的，不是用来传大文件的。 */
-export const MAX_FILE_BYTES = 256 * 1024;
+const MAX_FILE_BYTES = 256 * 1024;
 
 /** 校验并规范化相对路径。符号链接在服务器上另外检查。 */
 export function normalizePath(input: string, allowRoot = false): string {

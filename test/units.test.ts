@@ -52,6 +52,12 @@ test('打码：不破坏排查问题需要的普通日志', () => {
 
 const entry = (kind: 'deploy' | 'rollback', before: string, after: string, extra = {}) => ({ kind, results: JSON.stringify([{ server: 's1', status: 'success', before, after, ...extra }]) });
 
+test('打码不会被特殊的长日志卡住', () => {
+  const started = Date.now();
+  for (const x of ['eyJ-', 'eyJabcdefgh-', 'token=', '-----BEGIN ', 'a://b:']) redact(x.repeat(200_000 / x.length));
+  assert.ok(Date.now() - started < 1000);
+});
+
 test('连续回滚一步步往前退，不会在两个版本之间来回切', () => {
   const history = [entry('deploy', 'bbb', 'ccc'), entry('deploy', 'aaa', 'bbb')];
   assert.equal(previousCommit(history, 's1', 'ccc'), 'bbb');
@@ -114,7 +120,7 @@ test('旧记录会清理，但保留回滚要用的部署历史', () => {
   for (const id of ids) store.saveDeployment(id, { status: 'success', results: [{ server: 's' }], output: 'log', finished: true });
   store.db.exec(`UPDATE deployments SET finished_at = '2020-01-01T00:00:00.000Z' WHERE id = ${ids[0]}`);
   store.pruneHistory();
-  assert.deepEqual(store.listAudit({ limit: 9 }).map((a) => a.tool), ['new']);
+  assert.deepEqual(store.listAudit(9).map((a) => a.tool), ['new']);
   assert.deepEqual(ids.map((id) => [store.deploymentById(id)!.output, store.deploymentById(id)!.results]), [['', '[{"server":"s"}]'], ['log', '[{"server":"s"}]']]);
   store.db.close();
 });

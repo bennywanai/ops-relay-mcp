@@ -1,6 +1,6 @@
 /** 每条授权由下面这些权限点组成，网页后台按 group 分组显示。 */
 export const PERMISSIONS = [
-  { id: 'view', group: '运行', label: '查看', hint: '日志、运行状态、部署历史、GitHub 提交' },
+  { id: 'view', group: '运行', label: '查看', hint: '日志、运行状态、当前版本、部署历史' },
   { id: 'deploy', group: '运行', label: '更新', hint: '部署新版本、回滚' },
   { id: 'restart', group: '运行', label: '重启', hint: '重启服务' },
   { id: 'file_read', group: '文件', label: '查', hint: '列出和读取项目目录里的文件' },
