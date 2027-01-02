@@ -170,7 +170,7 @@ function userCard(u) {
       el('div', { class: 'row' }, el('h2', {}, u.name), admin && el('span', { class: 'tag' }, '管理员'), u.disabled && el('span', { class: 'tag' }, '已停用'), el('span', { class: 'grow' }),
         u.name !== state.me && button(u.disabled ? '启用' : '停用', async () => { await api('PUT', '/users/' + u.id + '/disabled', { disabled: !u.disabled }); await reload(); }, 'small')),
       ...(admin
-        ? [el('p', { class: 'muted' }, '管理员有全部权限，还能登录后台。不要把管理员的令牌交给 AI。')]
+        ? [el('p', { class: 'muted' }, '管理员令牌只能登录这个后台，不能用来连接 AI。要连接 AI，就在上面新建一个接入。')]
         : [...grants.map((_, i) => ruleView(u, grants, i, changed)),
           grants.length ? '' : el('p', { class: 'muted' }, '还没有任何权限，看不到任何项目。'),
           el('div', { class: 'row' }, button('添加项目权限', () => { grants.push({ pattern: grants.length ? '' : '*', permissions: ['view'] }); changed(true); }), save, note)]),
@@ -310,8 +310,13 @@ function discoverView(s) {
   if (!d) return null;
   if (d.done) return el('div', { class: 'rule' },
     el('b', {}, '已添加 ' + d.done.length + ' 个项目，现在只能查看日志和状态'),
-    el('p', { class: 'muted' }, '要能发布，先核对下面建议的命令，再到“项目”里填进部署命令并保存。然后到“接入与权限”给 AI 勾权限。'),
-    d.done.map((f) => f.suggest ? copyRow(f.name, f.suggest) : el('p', {}, f.name + '：没有找到发布方式，填平时用的命令')),
+    el('p', { class: 'muted' }, '要能发布，就核对下面建议的部署命令，没问题再点“采用”。和平时用的不一样，就到“项目”里自己填。然后到“接入与权限”给 AI 勾权限。'),
+    d.done.map((f) => el('div', { class: 'row' }, el('span', { class: 'grow' }, el('b', {}, f.name), ' ', f.suggest ? el('code', {}, f.suggest) : '没有找到发布方式，请到“项目”里填平时用的命令'),
+      f.used ? el('span', { class: 'muted' }, '已采用') : f.suggest && button('采用', async () => {
+        await api('PUT', '/targets', { ...f.target, create: false, deploy_command: f.suggest });
+        f.used = true;
+        await reload();
+      }, 'small'))),
     button('知道了', async () => { discovered.delete(s.name); await render(); }));
   const rows = d.found.map((f) => {
     // 只有代码目录的不知道怎么运行，默认不勾
@@ -332,8 +337,9 @@ function discoverView(s) {
           const reuse = same && f.repo && same.repo === f.repo && !same.targets.some((t) => t.server === s.name);
           const name = same && !reuse ? f.name + '-' + s.name : f.name;
           if (!reuse) await api('PUT', path('projects', name), { create: true, repo: f.repo, branch: f.branch });
-          await api('PUT', '/targets', { create: true, project: name, server: s.name, env: 'prod', runtime: f.runtime, workdir: f.workdir, service: f.service, git_update: !!f.branch });
-          done.push({ ...f, name });
+          const target = { create: true, project: name, server: s.name, env: 'prod', runtime: f.runtime, workdir: f.workdir, service: f.service, git_update: !!f.branch };
+          await api('PUT', '/targets', target);
+          done.push({ ...f, name, target });
         } catch (e) { failed.push(f.name + '：' + e.message); }
       }
       discovered.set(s.name, { done });

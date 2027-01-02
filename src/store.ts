@@ -314,7 +314,6 @@ export class Store {
 
   /** 返回一个函数：给定项目名和权限点，判断该用户能不能做。多条授权匹配同一个项目时取并集。 */
   accessChecker(user: User): (projectName: string, need?: Permission) => boolean {
-    if (user.role === 'admin') return () => true;
     const rules = this.grantsOf(user.id).map((g) => ({ re: globToRegExp(g.pattern), permissions: g.permissions }));
     return (name, need = 'view') => rules.some((r) => r.permissions.includes(need) && r.re.test(name));
   }
@@ -449,18 +448,8 @@ export class Store {
   setServerFingerprint(id: number, fp: string) {
     this.run('UPDATE servers SET host_fingerprint = ? WHERE id = ?', fp, id);
   }
-  searchServers(q?: string, tag?: string): Server[] {
-    const where: string[] = [];
-    const params: any[] = [];
-    if (q) {
-      where.push(`(name LIKE ? ESCAPE '\\' OR host LIKE ? ESCAPE '\\' OR note LIKE ? ESCAPE '\\')`);
-      params.push(like(q), like(q), like(q));
-    }
-    if (tag) {
-      where.push(`tags LIKE ? ESCAPE '\\'`);
-      params.push(like(JSON.stringify(tag)));
-    }
-    return this.all<Server>(`SELECT * FROM servers ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY name`, ...params);
+  listServers() {
+    return this.all<Server>('SELECT * FROM servers ORDER BY name');
   }
   deleteServer(name: string) {
     const s = this.serverByName(name);
@@ -640,12 +629,8 @@ export class Store {
       now(), userName, tool, (typeof args === 'string' ? args : JSON.stringify(args ?? {})).slice(0, 4000), ok ? 1 : 0, error ? error.slice(0, 2000) : null, Math.round(durationMs),
     );
   }
-  listAudit(opts: { user?: string; tool?: string; limit: number }) {
-    const where: string[] = [];
-    const params: any[] = [];
-    if (opts.user) (where.push('user_name = ?'), params.push(opts.user));
-    if (opts.tool) (where.push('tool = ?'), params.push(opts.tool));
-    return this.all(`SELECT * FROM audit_log ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC LIMIT ?`, ...params, opts.limit);
+  listAudit(limit: number) {
+    return this.all('SELECT * FROM audit_log ORDER BY id DESC LIMIT ?', limit);
   }
 
   /** 操作记录留半年；部署记录要用来回滚，所以只清掉三个月前的输出。 */

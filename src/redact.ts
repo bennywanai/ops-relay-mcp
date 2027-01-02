@@ -15,7 +15,8 @@ const RULES: [RegExp, string][] = [
   [/\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/g, MASK],
   [/\bAIza[\w-]{30,}/g, MASK],
   [/\bops[ar]?_[\w-]{20,}/g, MASK],
-  [/\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*/g, MASK],
+  // 不用 \b：- 也算边界，遇到很长的一串 eyJ-eyJ-… 会反复重试，卡住整个进程
+  [/(?<![\w-])eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*/g, MASK],
 ];
 
 /** password=… 、"api_key": "…" 、DB_PASSWORD: … */

@@ -145,3 +145,16 @@ test('中转站重启后补记结果；没跑完前同一目录不能再部署',
   assert.equal(lost.status, 'failed');
   assert.match(lost.results, /没有这次部署的记录/);
 });
+
+test('服务器在部署中途重启过：旧进程号被别的程序占用，也不会一直提示还在部署', { skip: !fs.existsSync('/proc/sys/kernel/random/boot_id') }, async () => {
+  const p = project('reboot', { deploy_command: 'true' });
+  fs.mkdirSync(p.workdir);
+  assert.equal((await finished(p.run(runner()))).status, 'success');
+  const dir = path.join(home, '.ops-deploy');
+  const code = fs.readdirSync(dir).map((f) => path.join(dir, f)).filter((f) => f.endsWith('.code')).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+  fs.rmSync(code);
+  fs.writeFileSync(code.replace('.code', '.pid'), String(process.pid));
+  assert.match((await finished(p.run(runner()))).output, /还在服务器上跑/);
+  fs.writeFileSync(code.replace('.code', '.boot'), 'another-boot');
+  assert.equal((await finished(p.run(runner()))).status, 'success');
+});

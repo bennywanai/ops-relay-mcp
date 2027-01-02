@@ -32,7 +32,7 @@ interface Code {
 /**
  * 自带的 OAuth 2.1 授权服务器（动态客户端注册 + PKCE）。
  * claude.ai 网页/手机、ChatGPT 等只支持 OAuth 的客户端走这里：
- * 授权页让用户粘贴自己的个人令牌（管理员用 CLI 发的那个）来证明身份。
+ * 授权页让用户粘贴自己的个人令牌来证明身份。
  * 能自定义请求头的客户端（Claude Code、Codex、Gemini CLI…）可以直接把个人令牌当 Bearer 用，不经过这里。
  */
 export class OpsOAuthProvider implements OAuthServerProvider {
@@ -80,6 +80,10 @@ export class OpsOAuthProvider implements OAuthServerProvider {
       res.status(401).type('html').send(this.page(id, p.client, p.params, '令牌无效或已被禁用'));
       return;
     }
+    if (auth.user.role === 'admin') {
+      res.status(403).type('html').send(this.page(id, p.client, p.params, '这是管理员令牌，只能登录网页后台。请在后台给 AI 新建一个接入，用那个令牌'));
+      return;
+    }
     this.pending.delete(id);
     const code = randomBytes(32).toString('base64url');
     this.codes.set(code, {
@@ -114,7 +118,7 @@ export class OpsOAuthProvider implements OAuthServerProvider {
 
   async exchangeRefreshToken(client: OAuthClientInformationFull, refreshToken: string): Promise<OAuthTokens> {
     const auth = this.store.verifyToken(refreshToken, ['oauth_refresh']);
-    if (!auth || auth.row.client_id !== client.client_id) throw new InvalidGrantError('Refresh token is invalid or expired');
+    if (!auth || auth.user.role === 'admin' || auth.row.client_id !== client.client_id) throw new InvalidGrantError('Refresh token is invalid or expired');
     this.store.revokeTokenByValue(refreshToken); // 轮换
     return this.issue(auth.user.id, client.client_id, auth.row.parent_id);
   }
@@ -123,6 +127,8 @@ export class OpsOAuthProvider implements OAuthServerProvider {
     const auth = this.store.verifyToken(token, ['pat', 'oauth_access']);
     // 这条消息会被 SDK 写进 WWW-Authenticate 响应头，只能用 ASCII
     if (!auth) throw new InvalidTokenError('Token is invalid, expired, or the user is disabled');
+    // 管理员能登录后台改任何权限，令牌交给 AI 就等于没有权限控制。返回 401，旧连接会回到授权页，在那里说明原因
+    if (auth.user.role === 'admin') throw new InvalidTokenError('Admin tokens only work in the web panel. Create an access entry there and use its token');
     return {
       token,
       clientId: auth.row.client_id ?? 'pat',

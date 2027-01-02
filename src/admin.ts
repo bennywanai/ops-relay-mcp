@@ -148,7 +148,7 @@ export function adminRouter(ctx: Ctx): Router {
   api.get('/state', (_req, res) => {
     const keys = store.listSshKeys();
     const accounts = store.listGithubAccounts();
-    const servers = store.searchServers();
+    const servers = store.listServers();
     const nameOf = (list: { id: number; name: string }[], id: number | null) => list.find((x) => x.id === id)?.name ?? '';
     res.json({
       sshKeys: keys.map((k) => ({ name: k.name, servers: k.servers, publicKey: publicKey(k.id) })),
@@ -175,7 +175,7 @@ export function adminRouter(ctx: Ctx): Router {
   });
 
   api.get('/audit', (_req, res) => {
-    res.json(store.listAudit({ limit: 100 }));
+    res.json(store.listAudit(100));
   });
 
   action('post', '/logout', 'web_logout', (req) => store.revokeTokenByValue(sessionToken(req)));
@@ -262,7 +262,7 @@ export function adminRouter(ctx: Ctx): Router {
 
   action('delete', '/servers/:name', 'web_delete_server', (req) => {
     const s = serverOf(req);
-    const via = store.searchServers().filter((x) => x.jump_server_id === s.id).map((x) => x.name);
+    const via = store.listServers().filter((x) => x.jump_server_id === s.id).map((x) => x.name);
     if (via.length) throw new Error(`这些服务器要经过它连接，先改掉它们的跳板机：${via.join('、')}`);
     store.deleteServer(s.name);
   });

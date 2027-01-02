@@ -60,7 +60,6 @@ export function buildMcpServer(ctx: Ctx, user: User): McpServer {
   const { store, ssh, deployer } = ctx;
   const server = new McpServer({ name: 'ops-relay', version: '0.1.0' }, { instructions: INSTRUCTIONS });
   const can = store.accessChecker(user);
-  const isAdmin = user.role === 'admin';
   /** 所有来自线上服务器的输出都要经过它再返回 */
   const clean = redact;
 
@@ -297,7 +296,7 @@ export function buildMcpServer(ctx: Ctx, user: User): McpServer {
 
   async function serverHealth(name: string): Promise<Result> {
     const s = store.serverByName(name);
-    if (!s || (!isAdmin && !store.targetsOnServer(s.id).some((t) => can(t.project_name)))) throw new Error(`服务器 "${name}" 不存在或你没有权限。用 list_projects 看项目在哪台服务器上。`);
+    if (!s || !store.targetsOnServer(s.id).some((t) => can(t.project_name))) throw new Error(`服务器 "${name}" 不存在或你没有权限。用 list_projects 看项目在哪台服务器上。`);
     const r = await ssh.exec(s, HEALTH_SCRIPT, { timeoutSec: 30, maxChars: 12_000 });
     return text([clean(r.output.trim()), ssh.kexInfo(s.id)].filter(Boolean).join('\n\n'));
   }
@@ -420,7 +419,7 @@ export function buildMcpServer(ctx: Ctx, user: User): McpServer {
     async ({ id, project, limit, wait_seconds, tail_chars }) => {
       if (id === undefined) {
         if (project) getProject(project, 'view');
-        const rows = store.listDeployments(project, isAdmin || project ? limit : 500).filter((d) => can(d.project_name));
+        const rows = store.listDeployments(project, project ? limit : 500).filter((d) => can(d.project_name));
         return json(rows.slice(0, limit).map(({ project_name, user_name, results, ...d }) => ({ ...d, project: project_name, by: user_name, results: JSON.parse(results) })));
       }
       const find = () => {

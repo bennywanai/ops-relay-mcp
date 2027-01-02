@@ -65,7 +65,7 @@ async function local(store: Store, action: string | undefined, o: { name: string
   const existing = store.serverByName(o.name);
   if (existing && existing.host !== o.host) throw new Error(`已经有一台叫 ${o.name} 的服务器，地址是 ${existing.host}`);
   const trusted = fs.readFileSync(0, 'utf8').split('\n').map((l) => l.split(' ')[1]).filter(Boolean).map((k) => fingerprintOf(Buffer.from(k, 'base64')));
-  const same = store.searchServers().find((x) => x.name !== o.name && x.host_fingerprint && trusted.includes(x.host_fingerprint));
+  const same = store.listServers().find((x) => x.name !== o.name && x.host_fingerprint && trusted.includes(x.host_fingerprint));
   if (same) throw new Error(`这台机器已经添加过了，名字是 ${same.name}`);
   let keyId = store.sshKeyIdByName(o.name);
   if (action === 'key') {

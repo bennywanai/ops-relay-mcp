@@ -27,6 +27,8 @@ const git = (cwd: string, ...args: string[]) =>
 let ctx: Ctx;
 let baseUrl: string;
 let adminToken: string;
+/** 有全部项目全部权限的接入 */
+let aiToken: string;
 let memberToken: string;
 let sshServer: ssh2.Server;
 let httpServer: import('node:http').Server;
@@ -130,6 +132,9 @@ before(async () => {
   const { store } = ctx;
   const admin = store.createUser('admin', 'admin');
   adminToken = store.issueToken(admin.id, 'pat');
+  const ai = store.createUser('ai', 'member');
+  aiToken = store.issueToken(ai.id, 'pat');
+  store.setGrant(ai.id, '*', [...PRESETS.all, 'run_command']);
   const member = store.createUser('alice', 'member');
   memberToken = store.issueToken(member.id, 'pat');
   store.setGrant(member.id, 'shop-*', ['view']);
@@ -175,18 +180,27 @@ test('没有令牌会被拒绝，并告诉客户端去哪里走 OAuth', async ()
   assert.equal(bad.status, 401);
 });
 
-test('工具数量保持精简，管理员和成员看到的一样', async () => {
+test('管理员令牌不能用来连接 AI，以前用它登录得到的会话也不行', async () => {
+  const admin = ctx.store.userByName('admin')!;
+  for (const token of [adminToken, ctx.store.issueToken(admin.id, 'oauth_access', { clientId: 'x', ttlSec: 60 })]) {
+    const res = await fetch(`${baseUrl}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: '{}' });
+    assert.equal(res.status, 401);
+    assert.match(await res.text(), /Admin tokens only work in the web panel/);
+  }
+});
+
+test('工具数量保持精简，不同权限看到的一样', async () => {
   const names = async (t: string) => (await (await connect(t)).listTools()).tools.map((x) => x.name);
-  const tools = await names(adminToken);
+  const tools = await names(aiToken);
   assert.equal(tools.length, 18, tools.join(' '));
   // 旧版客户端不带 confirm 调用只为看计划，旧名字必须报错而不是执行
-  const c = await connect(adminToken);
+  const c = await connect(aiToken);
   for (const old of ['deploy', 'rollback', 'restart']) assert.ok((await call(c, old, { project: 'shop-api' })).isError);
   assert.deepEqual(await names(memberToken), tools);
 });
 
 test('通过 SSH 取日志，并能在服务器端 grep', async () => {
-  const c = await connect(adminToken);
+  const c = await connect(aiToken);
   const all = await call(c, 'get_logs', { project: 'shop-api', lines: 5 });
   assert.equal(all.isError, false);
   assert.match(all.text, /shop-api \(prod\) @ fake-1/);
@@ -201,7 +215,7 @@ test('通过 SSH 取日志，并能在服务器端 grep', async () => {
 });
 
 test('grep 参数不能注入 shell 命令', async () => {
-  const c = await connect(adminToken);
+  const c = await connect(aiToken);
   const marker = path.join(tmp, 'pwned');
   await call(c, 'get_logs', { project: 'shop-api', grep: `x'; touch ${marker}; echo '` });
   await call(c, 'get_logs', { project: 'shop-api', grep: `$(touch ${marker})` });
@@ -224,7 +238,7 @@ test('成员只能读被授权的项目，不能部署，也看不到别的项�
 });
 
 test('部署：更新代码并执行部署命令，返回实际步骤', async () => {
-  const c = await connect(adminToken);
+  const c = await connect(aiToken);
   const workdir = path.join(tmp, 'srv', 'shop-api');
   const beforeSha = git(workdir, 'rev-parse', 'HEAD');
 
@@ -250,7 +264,7 @@ test('部署：更新代码并执行部署命令，返回实际步骤', async ()
 });
 
 test('部署命令失败会如实报告', async () => {
-  const c = await connect(adminToken);
+  const c = await connect(aiToken);
   ctx.store.upsertTarget({ project: 'secret-billing', server: 'fake-1', workdir: tmp, git_update: false, deploy_command: 'echo about-to-fail; exit 3' });
   const started = JSON.parse((await call(c, 'deploy_project', { project: 'secret-billing' })).text);
   const done = JSON.parse((await call(c, 'get_deployment', { id: started.deployment_id, wait_seconds: 30 })).text);
@@ -260,7 +274,7 @@ test('部署命令失败会如实报告', async () => {
 });
 
 test('重启', async () => {
-  const c = await connect(adminToken);
+  const c = await connect(aiToken);
   assert.match((await call(c, 'restart_project', { project: 'shop-api' })).text, /fake-1: 成功/);
   assert.ok(fs.existsSync(path.join(tmp, 'srv', 'shop-api', 'restarted.txt')));
 });
@@ -272,7 +286,7 @@ async function deployAndWait(c: Client, tool: 'deploy_project' | 'rollback_proje
 }
 
 test('健康检查、一步回滚、通知', async () => {
-  const c = await connect(adminToken);
+  const c = await connect(aiToken);
   const origin = path.join(tmp, 'origin.git');
   const seed = path.join(tmp, 'seed');
   const workdir = path.join(tmp, 'srv', 'web');
@@ -316,7 +330,7 @@ test('健康检查、一步回滚、通知', async () => {
 });
 
 test('一键诊断与全局巡检能发现问题，日志里的密钥被打码', async () => {
-  const c = await connect(adminToken);
+  const c = await connect(aiToken);
   const d = await call(c, 'diagnose', { project: 'web' });
   assert.equal(d.isError, false, d.text);
   assert.match(d.text, /\[critical\] fake-1: 健康检查没有通过/);
@@ -354,7 +368,7 @@ test('执行命令：要单独授权，在项目目录里执行', async () => {
   const r = await call(await connectWith('shell', 'shop-api', ['run_command']), 'run_command', args);
   assert.match(r.text, /exit 4/);
   assert.ok(r.text.includes(`${path.join('srv', 'shop-api')}\nhi-3 password=***`), r.text);
-  assert.ok(!JSON.stringify(ctx.store.listAudit({ tool: 'run_command', limit: 5 })).includes('hunter2x'));
+  assert.ok(!JSON.stringify(ctx.store.listAudit(5)).includes('hunter2x'));
   assert.ok((await call(await connectWith('shell-2', 'shop-api', ['run_command']), 'run_command', { ...args, project: 'web' })).isError);
 });
 
@@ -396,7 +410,7 @@ test('文件：四种权限互相独立，读写改删都生效', async () => {
   assert.equal(fs.statSync(path.join(dir, 'app.env')).mode & 0o777, 0o640);
   assert.equal(fs.existsSync(path.join(dir, 'new/deep/it\'s $x.txt')), false);
 
-  const c = await connect(adminToken);
+  const c = await connect(aiToken);
   const listed = await call(c, 'list_files', args);
   assert.ok(/app\.env/.test(listed.text) && !/ \.git\/$/m.test(listed.text), listed.text);
   // 打码后的内容整体写回会丢密钥，要拒绝
@@ -411,7 +425,7 @@ test('文件：四种权限互相独立，读写改删都生效', async () => {
   assert.ok((await call(c, 'write_file', { ...args, path: 'escape/made/x', content: 'x', mode: 'create' })).isError);
   assert.deepEqual([fs.readFileSync(path.join(tmp, 'outside.txt'), 'utf8'), fs.existsSync(path.join(tmp, 'made'))], ['outside', false]);
   // 文件内容不进审计日志
-  assert.ok(!JSON.stringify(ctx.store.listAudit({ tool: 'write_file', limit: 50 })).includes('你好'));
+  assert.ok(!JSON.stringify(ctx.store.listAudit(50)).includes('你好'));
 });
 
 /** 每种数据库跑同一套；PostgreSQL 和 MySQL 需要用环境变量给出连接命令和建表用的空库。 */
@@ -444,7 +458,7 @@ for (const [engine, command, setup] of DATABASES) {
       assert.ok(!ok.isError && expected.test(ok.text), `${tool}: ${ok.text}`);
     }
 
-    const c = await connect(adminToken);
+    const c = await connect(aiToken);
     const { rows } = JSON.parse((await call(c, 'query_data', { ...args, order_by: [{ column: 'id', desc: true }] })).text);
     assert.deepEqual(rows.map((r: any) => [String(r.id), r.name, Number(r.qty)]), [[big, nasty, 9], ['2', null, 2]]);
     assert.equal(JSON.parse((await call(c, 'query_data', { ...args, where: [{ column: 'id', op: '=', value: 99 }] })).text).returned, 0);
@@ -565,7 +579,7 @@ test('网页后台：从密钥、服务器到项目都能添加，机密只进�
   assert.equal(state.sshKeys.find((k: any) => k.name === 'pasted').publicKey, pasted.public.split(' ').slice(0, 2).join(' '));
 
   // 私钥、口令、密码既不返回也不进操作记录
-  const visible = JSON.stringify(state) + JSON.stringify(ctx.store.listAudit({ limit: 200 }));
+  const visible = JSON.stringify(state) + JSON.stringify(ctx.store.listAudit(200));
   for (const secret of ['PRIVATE KEY', 'pp-secret-1', 'pw-secret-2', pasted.private.split('\n')[1]]) assert.ok(!visible.includes(secret), secret);
 
   // 还在用的删不掉
@@ -643,7 +657,7 @@ test('init --reset：令牌丢了能重发，旧令牌和它的会话都失效',
 });
 
 test('主机指纹变化时拒绝连接', async () => {
-  const c = await connect(adminToken);
+  const c = await connect(aiToken);
   const s = ctx.store.serverByName('fake-1')!;
   ctx.ssh.closeAll();
   ctx.store.setServerFingerprint(s.id, 'SHA256:somethingelse');
@@ -692,11 +706,15 @@ test('随机入口路径：路径外只有空 404，路径内 OAuth 全流程可
     const { authorizationUrl, codeVerifier } = await startAuthorization(issuer, { metadata, clientInformation, redirectUrl });
     const page = await (await fetch(authorizationUrl)).text();
     assert.ok(!/运维|牧码|ops/i.test(page), '授权页不应出现产品特征');
-    const login = await fetch(new URL(/action="([^"]+)"/.exec(page)![1], authorizationUrl), {
+    const submit = (token: string) => fetch(new URL(/action="([^"]+)"/.exec(page)![1], authorizationUrl), {
       method: 'POST',
       redirect: 'manual',
-      body: new URLSearchParams({ request_id: /name="request_id" value="([^"]+)"/.exec(page)![1], token: adminToken }),
+      body: new URLSearchParams({ request_id: /name="request_id" value="([^"]+)"/.exec(page)![1], token }),
     });
+    const refused = await submit(adminToken);
+    assert.equal(refused.status, 403);
+    assert.match(await refused.text(), /管理员令牌，只能登录网页后台/);
+    const login = await submit(aiToken);
     const authorizationCode = new URL(login.headers.get('location')!).searchParams.get('code')!;
     const tokens = await exchangeAuthorization(issuer, { metadata, clientInformation, authorizationCode, codeVerifier, redirectUri: redirectUrl });
     const client = new Client({ name: 'test', version: '0' });
@@ -710,7 +728,7 @@ test('随机入口路径：路径外只有空 404，路径内 OAuth 全流程可
 });
 
 test('SSH 抗量子：显示协商结果', async () => {
-  const { text } = await call(await connect(adminToken), 'diagnose', { server: 'fake-1' });
+  const { text } = await call(await connect(aiToken), 'diagnose', { server: 'fake-1' });
   assert.match(text, PQ_SUPPORTED ? /mlkem768x25519-sha256（抗量子）/ : /curve25519-sha256.*（不抗量子/);
 });
 

@@ -9,7 +9,7 @@ export interface DeployEvent {
   results: { server: string; status: string; before?: string; after?: string; error?: string }[];
 }
 
-export function formatEvent(e: DeployEvent): string {
+function formatEvent(e: DeployEvent): string {
   const what = e.kind === 'rollback' ? '回滚' : '部署';
   const lines = [`${e.status === 'success' ? '✅' : '❌'} ${what}${e.status === 'success' ? '成功' : '失败'}：${e.project} (${e.env}) #${e.id}`, `版本：${e.ref || '默认分支'}　操作人：${e.user}`];
   for (const r of e.results) {
